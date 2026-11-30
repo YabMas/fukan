@@ -17,6 +17,7 @@
             [fukan.cozo.query :as cq]
             ;; the composition root — registers the Clojure FACT extractor and the Cozo check engine
             [fukan.infra.model]
+            [fukan.common.typing.malli :as malli]
             [fukan.common.vocab.code.module :refer [Module]]
             [fukan.common.vocab.code.operation :refer [Operation]]
             [fukan.common.extraction.clojure.module :as clj-module]
@@ -243,6 +244,73 @@
             multi-arity function — the kinds differ before the arities are even compared"
     (let [db (build/vars->cozo [#'t-op-multi #'t-mod-multi #'t-fn-half #'t-ns-half])]
       (is (= #{["gates" "multi-thing"]} (offenders db :correspondence/signature-disagrees))))))
+
+;; ── every kind of disagreement, side by side with agreements ─────────────────
+;; One module, so the law's answer is read as a SET: each pair that disagrees is named, and each
+;; pair that agrees is absent. A comparison that went quietly permissive (an agreement relation
+;; that matched too much) or quietly strict would move this set. The design side names its
+;; parameters and the code side does not, so every pair here also crosses that spelling.
+
+(def ^:private guard-le '(fn [[[n] r]] (<= n r)))
+
+(Operation ^{:name "scale"} t-op-param {:signature [:=> [:catn [:n :int]] :int]})
+(Operation ^{:name "total"} t-op-result {:signature [:=> [:catn [:n :int]] :int]})
+(Operation ^{:name "clamp"} t-op-guard
+  {:signature [:=> [:catn [:n :int]] :int [:fn (fn [[[n] r]] (<= n r))]]})
+(Operation ^{:name "bound"} t-op-guard-dropped
+  {:signature [:=> [:catn [:n :int]] :int [:fn (fn [[[n] r]] (<= n r))]]})
+(Operation ^{:name "floor"} t-op-guard-same
+  {:signature [:=> [:catn [:n :int]] :int [:fn (fn [[[n] r]] (<= n r))]]})
+(Operation ^{:name "single"} t-op-one {:signature [:=> [:catn [:s :string]] :any]})
+(Operation ^{:name "route"} t-op-route
+  {:signature [:function [:=> [:catn [:s :string]] :any]
+                         [:=> [:catn [:s :string] [:n :int]] :any]]})
+(Operation ^{:name "dispatch"} t-op-dispatch
+  {:signature [:function [:=> [:catn [:s :string]] :any]
+                         [:=> [:catn [:s :string] [:n :int]] :any]]})
+(Module ^{:name "verdict-thing"} t-mod-verdict
+  {:child [t-op-param t-op-result t-op-guard t-op-guard-dropped t-op-guard-same
+           t-op-one t-op-route t-op-dispatch]})
+
+(clj-op/Fn ^{:name "scale"} t-fn-param {:signature [:=> [:cat :string] :int]})  ; a parameter differs
+(clj-op/Fn ^{:name "total"} t-fn-result {:signature [:=> [:cat :int] :string]}) ; the result differs
+(clj-op/Fn ^{:name "clamp"} t-fn-guard                                          ; the guard differs
+  {:signature [:=> [:cat :int] :int [:fn (fn [[[n] r]] (>= n r))]]})
+(clj-op/Fn ^{:name "bound"} t-fn-guard-dropped {:signature [:=> [:cat :int] :int]}) ; no guard at all
+(clj-op/Fn ^{:name "floor"} t-fn-guard-same                                     ; the same guard
+  {:signature [:=> [:cat :int] :int [:fn (fn [[[n] r]] (<= n r))]]})
+(clj-op/Fn ^{:name "single"} t-fn-one                                           ; one arity against two
+  {:signature [:function [:=> [:cat :string] :any] [:=> [:cat :string :int] :any]]})
+(clj-op/Fn ^{:name "route"} t-fn-route                                          ; one arity of two differs
+  {:signature [:function [:=> [:cat :string] :any] [:=> [:cat :string :string] :any]]})
+(clj-op/Fn ^{:name "dispatch"} t-fn-dispatch                                    ; both arities, reordered
+  {:signature [:function [:=> [:cat :string :int] :any] [:=> [:cat :string] :any]]})
+(clj-module/Ns ^{:name "app.verdict.thing"} t-ns-verdict
+  {:child [t-fn-param t-fn-result t-fn-guard t-fn-guard-dropped t-fn-guard-same
+           t-fn-one t-fn-route t-fn-dispatch]})
+
+(deftest each-disagreement-is-named-and-no-agreement-is
+  (let [db (build/vars->cozo [#'t-op-param #'t-op-result #'t-op-guard #'t-op-guard-dropped
+                              #'t-op-guard-same #'t-op-one #'t-op-route #'t-op-dispatch
+                              #'t-mod-verdict
+                              #'t-fn-param #'t-fn-result #'t-fn-guard #'t-fn-guard-dropped
+                              #'t-fn-guard-same #'t-fn-one #'t-fn-route #'t-fn-dispatch
+                              #'t-ns-verdict])]
+    (testing "the guard really is stored on both sides — a guard the reader dropped would make
+              `clamp` agree for the wrong reason"
+      (is (= [:fn guard-le] (last (malli/render db (ffirst (cq/q '[:find ?s :where
+                                                              [?f :entity/name "floor"]
+                                                              [?f :structure/of :fukan.common.extraction.clojure.operation/Fn]
+                                                              [?r :rel/from ?f] [?r :rel/kind :signature]
+                                                              [?r :rel/to ?s]] db)))))))
+    (is (= #{["scale" "verdict-thing"]       ; a parameter type differs
+             ["total" "verdict-thing"]       ; the result differs
+             ["clamp" "verdict-thing"]       ; the guards differ
+             ["bound" "verdict-thing"]       ; one side is guarded, the other is not
+             ["single" "verdict-thing"]      ; one arity against several
+             ["route" "verdict-thing"]}      ; one arity of a multi-arity pair has no partner
+           (offenders db :correspondence/signature-disagrees))
+        "`floor` (the same guard) and `dispatch` (the same arities in another order) agree")))
 
 ;; ── the pairing must be one-to-one ───────────────────────────────────────────
 ;; Matching by NAME is what makes adoption cheap — no module names the namespace realizing it —

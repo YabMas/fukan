@@ -49,15 +49,18 @@
                                      [?e :entity/name "alpha"]
                                      [?r :rel/from ?e] [?r :rel/kind :signature] [?r :rel/to ?s]]
                             db))
+          ;; the arrow's types sit on its ONE shape (`ArrowShape`), which is what agreement compares
           out (ffirst (cq/q '[:find ?k :in $ ?s
-                              :where [?r :rel/from ?s] [?r :rel/kind :out] [?r :rel/to ?o] [?o :val/kind ?k]]
+                              :where [?a :rel/from ?s] [?a :rel/kind :arrow-shape] [?a :rel/to ?h]
+                                     [?r :rel/from ?h] [?r :rel/kind :out] [?r :rel/to ?o] [?o :val/kind ?k]]
                             db sig))
           ins (cq/q '[:find [?k ...] :in $ ?s
-                      :where [?r :rel/from ?s] [?r :rel/kind :in] [?r :rel/to ?i] [?i :val/kind ?k]]
+                      :where [?a :rel/from ?s] [?a :rel/kind :arrow-shape] [?a :rel/to ?h]
+                             [?r :rel/from ?h] [?r :rel/kind :in] [?r :rel/to ?i] [?i :val/kind ?k]]
                     db sig)]
       (is (= "=>" (:val/kind (cq/entity db sig))) "alpha's signature is one arrow Schema")
-      (is (= "int" out) "whose :out is a Schema of kind int")
-      (is (= ["int"] ins) "and whose params are [int] — queryable, just one hop deeper"))))
+      (is (= "int" out) "whose result is a Schema of kind int")
+      (is (= ["int"] ins) "and whose params are [int] — queryable, on the arrow's shape"))))
 
 (deftest operations-are-owned-by-their-subsystem
   (testing "each namespace becomes an Ns (the Module codomain) that owns its Fns (via :child relations)"

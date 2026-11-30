@@ -245,6 +245,35 @@
    :props    [:? :string]}      ; the entry's other properties, opaque
   (reader read-field))
 
+(defn ^:export read-shape
+  "`{:in [type-form …] :out type-form :guard type-form-or-nil}` → ArrowShape clauses. Built only
+   by `read-malli`'s arrow cases (`arrow-clauses`); never written by an author."
+  [{:keys [in out guard] :as m}]
+  (when-not (and (map? m) (vector? in) (some? out))
+    (throw (ex-info (str "an arrow shape is {:in [T …] :out T :guard T?}, built by the arrow reader: "
+                         (pr-str m)) {:shape m})))
+  (cond-> (conj (mapv #(list 'in %) in) (list 'out out))
+    (some? guard) (conj (list 'guard guard))))
+
+(defstructure ^:value ArrowShape
+  "What a function type is MADE OF, and nothing else: its parameter types by position (`:in`,
+   ordered, never labelled), its result (`:out`) and, when malli's third child is written, its
+   guard. Content-deduplicated like every value, so two arrows have the same shape exactly when
+   they have the same parameter type at every position, the same result and the same guard —
+   whichever spelling (`:=>`/`:->`) each was written in, whatever their parameters are named,
+   whatever properties they carry. Those stay on the arrow `Schema`, which carries one shape.
+
+   This is how AGREEMENT is decided: two arrows agree exactly when they share a shape
+   (`arrow-agrees`). Before 2026-12-01 the parameters, result and guard sat on the arrow itself
+   and agreement was a positional comparison over every pair of arrows — which a multi-arity
+   check had to ask under a negation, where the engine computes it whole: 167.5 s on a model
+   with no Operations at all. Identity is the cheapest structure that decides it, and it holds
+   the arrow's content once rather than twice."
+  {:in    [:* Schema]
+   :out   Schema
+   :guard [:? Schema]}
+  (reader read-shape))
+
 (defn- props-clauses
   "A property map → clauses. `:min`/`:max` are leaves a law can compare when they are
    integers (as is `:re` on a `:string`, fukan's own spelling of a pattern constraint);
@@ -288,8 +317,9 @@
    sequence schema inside a `:cat` is spliced into it.
 
    A NAME is design documentation, and it is what the print-dual renders back; it is
-   deliberately NOT part of what adherence compares (`arrow-differs` below ignores it), so a
-   project may name its design parameters and leave its annotations positional."
+   deliberately NOT part of what adherence compares (the names stay on the arrow, off its
+   `ArrowShape`), so a project may name its design parameters and leave its annotations
+   positional."
   [input]
   (let [[op & more] (when (vector? input) input)
         [props args] (props+args more)
@@ -301,13 +331,17 @@
       (mapv (fn [[k t]] [(symbol (name k)) t]) args)
       :else                                       [[nil input]])))
 
-(defn- in-clauses
-  "Arrow parameters → `in` clauses. A NAMED param is a `[label target]` clause (the name rides
-   the edge as `:rel/label`); an unnamed one is the bare target. The name is therefore in the
-   arrow's value identity — which is why `arrow-differs` compares positions rather than node
-   identity."
-  [params]
-  (map (fn [[pname ptype]] (list 'in (if pname [pname (child ptype)] (child ptype)))) params))
+(defn- arrow-clauses
+  "An arrow's parameters, result and guard → the clauses of the arrow node: ONE `arrow-shape`
+   clause carrying everything the function's type is made of (see `ArrowShape`), and — when the
+   parameters are named — a `param-names` leaf. The names stay on the arrow because they are
+   what the print-dual renders back and NOT what agreement compares: an arrow is identified by
+   its spelling, its names, its properties and its shape; its shape by its types alone."
+  [params output guard]
+  (cond-> [(list 'arrow-shape {:in    (mapv (fn [[_ ptype]] (child ptype)) params)
+                               :out   (child output)
+                               :guard (some-> guard child)})]
+    (some first params) (conj (list 'param-names (text (mapv (comp str first) params))))))
 
 (defn- localize
   "Rewrite `form` so that every reference to a name in `locals` — the keys of a local
@@ -451,19 +485,17 @@
                        (when-not (or (keyword? target) (symbol? target) (string? target))
                          (throw (ex-info (str ":ref takes a name: " (pr-str data)) {:form data})))
                        (into (read-malli target) (props-clauses "ref" props))))
-        ;; a function type — the arrow's :in is ordered and (when named) LABELLED, :out is one
-        ;; schema, and a guard, when malli's third child is written, is the arrow's one :of.
+        ;; a function type — its parameter types in order, its result and (when malli's third
+        ;; child is written) its guard go on the arrow's ONE `ArrowShape`; the arrow itself keeps
+        ;; its spelling, its properties and its parameters' names.
         :arrow   (do (when-not (<= 2 (count args) 3)
                        (throw (ex-info (str "a function schema is [:=> INPUT OUTPUT] or [:=> INPUT OUTPUT GUARD]: "
                                             (pr-str data)) {:form data})))
                      (let [[input output guard] args]
-                       (apply node (list 'out (child output))
-                              (cond-> (vec (in-clauses (arrow-params (child input))))
-                                guard (conj (list 'of (child guard)))))))
+                       (apply node (arrow-clauses (arrow-params (child input)) output guard))))
         :flat-arrow (do (when (empty? args)
                           (throw (ex-info (str "[:-> …] needs at least its output: " (pr-str data)) {:form data})))
-                        (apply node (list 'out (child (last args)))
-                               (in-clauses (map (fn [t] [nil t]) (butlast args)))))
+                        (apply node (arrow-clauses (map (fn [t] [nil t]) (butlast args)) (last args) nil)))
         ;; not an op malli has
         (cond
           (= ::local op)
@@ -498,9 +530,10 @@
    union's alternatives, `:map-of`'s key then value, an arrow's guard); keyed entries in :field
    (a map's — unordered, like the map they describe) or :entry (every other entry schema's —
    ordered: `:orn`/`:altn` are tried in order, `:catn` is positional); literal values in
-   :choice (an enum's members, a comparator's bound, a `:fn` body); an arrow's parameters in
-   :in — ordered, each labelled with its name when it has one — and its result in :out. A
-   multi-arity `function` holds one arrow per arity in :of.
+   :choice (an enum's members, a comparator's bound, a `:fn` body). An ARROW (`:=>`/`:->`)
+   holds its parameter types, result and guard on its one `:arrow-shape` (see `ArrowShape`),
+   and its parameters' names, when it has them, in `:param-names` (their text). A multi-arity
+   `function` holds one arrow per arity in :of.
 
    Properties: `:min`/`:max` are integer leaves and `:regex` a pattern, all three queryable;
    every other property rides `:props` as text — kept, part of the value's identity, opaque.
@@ -522,8 +555,8 @@
    :field  [:set SchemaField]    ; map entries — unordered, like the map they describe
    :entry  [:* SchemaField]      ; the entries of every other entry schema — ordered
    :choice [:* SchemaChoice]     ; literal values in form order (round-trip faithful)
-   :in     [:* Schema]           ; arrow params — ordered, each :rel/label-ed with its name
-   :out    [:? Schema]}          ; arrow result
+   :arrow-shape [:? ArrowShape]  ; an arrow's params, result and guard — what agreement compares
+   :param-names [:? :string]}    ; an arrow's parameter names, as text — what agreement ignores
   (reader read-malli)
   ;; NO DANGLING REFS: a type-reference must resolve to a modelled NamedType (by name). A ref with
   ;; no :ref name, or a name no named type carries, is a violation — the design pressure that forces every
@@ -561,82 +594,41 @@
 ;; design one and a code one are checked against each other.
 
 (s/defrelation :arrow-param-at
-  "The ?i-th parameter TYPE of arrow schema ?s. The param NAME rides the edge as `:rel/label`
-   and is deliberately absent here: a name is design documentation — it is what the print-dual
-   renders back — and a code annotation written `[:cat …]` carries none, so comparing names
-   would make every positional annotation disagree with a named spec."
+  "The ?i-th parameter TYPE of arrow schema ?s, read off its shape. The param NAME is
+   deliberately absent here: a name is design documentation — it is what the print-dual renders
+   back — and a code annotation written `[:cat …]` carries none, so comparing names would make
+   every positional annotation disagree with a named spec."
   [?s ?i ?t]
-  [[?r :rel/from ?s] [?r :rel/kind :in] [?r :rel/to ?t] [?r :rel/order ?i]])
+  [(arrow-shape ?s ?h) [?r :rel/from ?h] [?r :rel/kind :in] [?r :rel/to ?t] [?r :rel/order ?i]])
 
 (s/defrelation :arrow
   "A single-arity function type, in either of malli's spellings: `[:=> [:cat A] B]` or the
-   flat `[:-> A B]`. Both store their parameters in `:in` and their result in `:out`, so
-   everything below compares one against the other without knowing which was written."
+   flat `[:-> A B]`. Both carry one `ArrowShape`, so everything below compares one against the
+   other without knowing which was written."
   [?s]
   [[?s :val/kind "=>"]]
   [[?s :val/kind "->"]])
 
-(s/defrelation :arrow-differs
-  "Two arrow schemas that do not describe the same function: a parameter type at a position the
-   other does not have there, or a different result. POSITIONAL — a set of parameter types can
-   see neither a reordering nor an arity difference among same-typed params.
+;; AGREEMENT IS SHAPE IDENTITY. Every arrow carries exactly one `ArrowShape`, deduplicated by
+;; content, so two arrows describe the same function exactly when they point at the same shape
+;; node: one definition, read by a join and never by a comparison. Until 2026-12-01 these two
+;; relations compared positions (six bodies, each negating a parameter, result or guard of one
+;; side against the other), and the multi-arity case had to restate that comparison over every
+;; pair of arities — evaluated whole under `signature-differs`' negation, quadratic in a count a
+;; consumer's inline signatures drive (22,801 arity pairs on brian, with no Operation to judge).
 
-   Both ends are bound positively (`arrow`) in every body, and they have to be: a var appearing
-   ONLY under negation is not range-restricted, and the engine rejects the rule rather than
-   quietly ranging it over the universe. That makes this a product over DISTINCT arrow schemas —
-   `Schema` is content-deduped, so it is the number of distinct signatures in the model, not the
-   number of functions."
+(s/defrelation :arrow-differs
+  "Two arrow schemas that do not describe the same function: their shapes differ — a parameter
+   type at some position, the number of parameters, the result or the guard. Over a pair the
+   caller has bound it is two lookups; asked of nothing bound it is every pair of arrows, which is
+   why `signature-differs` reaches it only positively."
   [?a ?b]
-  [(arrow ?a) (arrow ?b) (arrow-param-at ?a ?i ?t) (not-join [?b ?i ?t] (arrow-param-at ?b ?i ?t))]
-  [(arrow ?a) (arrow ?b) (arrow-param-at ?b ?i ?t) (not-join [?a ?i ?t] (arrow-param-at ?a ?i ?t))]
-  [(arrow ?a) (arrow ?b) (out ?a ?t) (not-join [?b ?t] (out ?b ?t))]
-  [(arrow ?a) (arrow ?b) (out ?b ?t) (not-join [?a ?t] (out ?a ?t))]
-  ;; a GUARD (`[:=> in out guard]`, the arrow's one `:of`) is part of what the function accepts
-  [(arrow ?a) (arrow ?b) (of ?a ?g) (not-join [?b ?g] (of ?b ?g))]
-  [(arrow ?a) (arrow ?b) (of ?b ?g) (not-join [?a ?g] (of ?a ?g))])
+  [(arrow-shape ?a ?h) (arrow-shape ?b ?k) [(not= ?h ?k)]])
 
 (s/defrelation :arrow-agrees
-  "Two arrow schemas describing the same function."
+  "Two arrow schemas describing the same function: they share a shape."
   [?a ?b]
-  [(arrow ?a) (arrow ?b) (not (arrow-differs ?a ?b))])
-
-;; The multi-arity comparison below asks, UNDER A NEGATION, whether an arity has an agreeing
-;; arity on the other side. Cozo restricts a positively-called rule to the caller's bindings, but
-;; not across a negation: whatever a `not`/`not-join` reaches is evaluated over its whole domain.
-;; Reached through `arrow-agrees`, that was `arrow-differs` over EVERY pair of distinct arrow
-;; schemas in the model — measured on nido (~2,200 signature schemas) at 114s and ~2 GB of native
-;; memory for one law, against 0.5s with the bodies below. So arity agreement is a relation of its
-;; own whose every body LEADS with a pair of arities of two function schemas, and the general
-;; arrow relations stay outside every negation in `signature-differs`' cone.
-
-(s/defrelation :arity-pair
-  "?x and ?y are arities of two multi-arity function schemas (`[:function …]`'s `:of` children).
-   The domain arity agreement is decided over: never a pair of arrows that are not both arities."
-  [?x ?y]
-  [[?a :val/kind "function"] [?b :val/kind "function"] (of ?a ?x) (of ?b ?y) (arrow ?x) (arrow ?y)])
-
-(s/defrelation :arity-differs
-  "Two arities of function schemas that do not describe the same function — `arrow-differs`
-   restricted to `arity-pair`, its six bodies restated each led by the pair. Restated rather than
-   called, because a call would put `arrow-differs` under `signature-differs`' negation.
-
-   ⚠ PERMANENT SEAM: the negation in `signature-differs` evaluates this over EVERY arity pair, so
-   the multi-arity check stays quadratic in the number of arities the model's multi-arity function
-   schemas hold together (27 of nido's 2,203 signature schemas are multi-arity). Closing it needs
-   the law to supply the pairs to compare — demand machinery fukan does not have. A defaults chain
-   is better modelled as one arrow with `[:? T]` params, which keeps it out of this product."
-  [?x ?y]
-  [(arity-pair ?x ?y) (arrow-param-at ?x ?i ?t) (not-join [?y ?i ?t] (arrow-param-at ?y ?i ?t))]
-  [(arity-pair ?x ?y) (arrow-param-at ?y ?i ?t) (not-join [?x ?i ?t] (arrow-param-at ?x ?i ?t))]
-  [(arity-pair ?x ?y) (out ?x ?t) (not-join [?y ?t] (out ?y ?t))]
-  [(arity-pair ?x ?y) (out ?y ?t) (not-join [?x ?t] (out ?x ?t))]
-  [(arity-pair ?x ?y) (of ?x ?g) (not-join [?y ?g] (of ?y ?g))]
-  [(arity-pair ?x ?y) (of ?y ?g) (not-join [?x ?g] (of ?x ?g))])
-
-(s/defrelation :arity-agrees
-  "Two arities of function schemas describing the same function — `arrow-agrees` over `arity-pair`."
-  [?x ?y]
-  [(arity-pair ?x ?y) (not (arity-differs ?x ?y))])
+  [(arrow-shape ?a ?h) (arrow-shape ?b ?h)])
 
 (s/defrelation :signature-shaped
   "A schema that can be a signature: one arity, or several."
@@ -647,9 +639,15 @@
 (s/defrelation :signature-differs
   "Two signatures that do not say the same thing — the comparison an adherence law is written
    against. A signature is an arrow (`:=>`) or a multi-arity function (`[:function …]`), and for
-   the multi-arity case each arity must have an agreeing arity on the other side. Arities are
-   matched by SHAPE rather than by position, because `[:function A B]` and `[:function B A]`
-   declare the same function."
+   the multi-arity case each arity must have an arity on the other side with its shape. Arities
+   are matched by SHAPE rather than by position, because `[:function A B]` and `[:function B A]`
+   declare the same function.
+
+   ⚠ What the two multi-arity bodies NEGATE relates one function schema to the shapes of its
+   arities — never two arities, nor two schemas, to each other. The engine evaluates a negated
+   relation over its whole domain, with no caller binding reaching inside it, so that is what it
+   costs: linear in the model's child edges and arrows. A pairwise relation under these
+   negations is what made the law cost 167.5 s with nothing to judge."
   [?a ?b]
   ;; one arity against several: never the same statement. (Asked of the two SHAPES, not of
   ;; the stored kind — `[:=> …]` and `[:-> …]` are two kinds and one shape.)
@@ -657,18 +655,18 @@
   [[?a :val/kind "function"] (arrow ?b)]
   [(arrow-differs ?a ?b)]
   [[?a :val/kind "function"] [?b :val/kind "function"]
-   (of ?a ?x) (not-join [?b ?x] (of ?b ?y) (arity-agrees ?x ?y))]
+   (of ?a ?x) (arrow-shape ?x ?h) (not-join [?b ?h] (of ?b ?y) (arrow-shape ?y ?h))]
   [[?a :val/kind "function"] [?b :val/kind "function"]
-   (of ?b ?y) (not-join [?a ?y] (of ?a ?x) (arity-agrees ?x ?y))])
+   (of ?b ?y) (arrow-shape ?y ?h) (not-join [?a ?h] (of ?a ?x) (arrow-shape ?x ?h))])
 
 (s/defrelation :signature-type
   "A type a signature mentions at a parameter or result position — directly for an arrow, and
    through each arity for a multi-arity function. What a cross-module data-dependency reads."
   [?sig ?t]
-  [(in ?sig ?t)]
-  [(out ?sig ?t)]
-  [(of ?sig ?arrow) (in ?arrow ?t)]
-  [(of ?sig ?arrow) (out ?arrow ?t)])
+  [(arrow-shape ?sig ?h) (in ?h ?t)]
+  [(arrow-shape ?sig ?h) (out ?h ?t)]
+  [(of ?sig ?arrow) (arrow-shape ?arrow ?h) (in ?h ?t)]
+  [(of ?sig ?arrow) (arrow-shape ?arrow ?h) (out ?h ?t)])
 
 ;; Where a signature's parameter and result types sit, through each arity of a multi-arity one.
 ;; Told apart, where `signature-type` deliberately is not: what a function TAKES and what it GIVES
@@ -676,14 +674,14 @@
 (s/defrelation :signature-in
   "A type a signature takes at a parameter position."
   [?sig ?t]
-  [(in ?sig ?t)]
-  [(of ?sig ?arrow) (in ?arrow ?t)])
+  [(arrow-shape ?sig ?h) (in ?h ?t)]
+  [(of ?sig ?arrow) (arrow-shape ?arrow ?h) (in ?h ?t)])
 
 (s/defrelation :signature-out
   "The type a signature gives as its result."
   [?sig ?t]
-  [(out ?sig ?t)]
-  [(of ?sig ?arrow) (out ?arrow ?t)])
+  [(arrow-shape ?sig ?h) (out ?h ?t)]
+  [(of ?sig ?arrow) (arrow-shape ?arrow ?h) (out ?h ?t)])
 
 (s/defrelation :names-type
   "A ref Schema ?sch whose name resolves to the named type ?t, of whatever sort — a Kind, or
@@ -697,12 +695,13 @@
 ;; a map's field or an `:orn` branch.
 (s/defrelation :schema-part
   "Schema ?c is a direct part of schema ?s: a child (`:of`), a keyed entry's schema (a map's
-   field, an `:orn`/`:catn`/`:multi` entry), or a function type's parameter or result.
-   `schema-part+` is everything a schema is made of, at any depth."
+   field, an `:orn`/`:catn`/`:multi` entry), or a function type's parameter, result or guard
+   (read off its shape). `schema-part+` is everything a schema is made of, at any depth."
   [?s ?c]
   [(of ?s ?c)]
-  [(in ?s ?c)]
-  [(out ?s ?c)]
+  [(arrow-shape ?s ?h) (in ?h ?c)]
+  [(arrow-shape ?s ?h) (out ?h ?c)]
+  [(arrow-shape ?s ?h) (guard ?h ?c)]
   [(field ?s ?f) (schema ?f ?c)]
   [(entry ?s ?f) (schema ?f ?c)])
 
@@ -727,9 +726,9 @@
 
 (defn- sorted-rel-rows
   "The reified `rel` relations of `from` as `[?r ?to]` rows sorted by :rel/order (relations with no
-   :rel/order sort as 0 — harmless for unordered slots) — the shared fetch behind `children`/
-   `labelled-children`. Targets and orders are read in two queries and merged in Clojure — `cq/q`
-   (Cozo) has no `get-else` builtin to default order."
+   :rel/order sort as 0 — harmless for unordered slots) — the fetch behind `children`. Targets
+   and orders are read in two queries and merged in Clojure — `cq/q` (Cozo) has no `get-else`
+   builtin to default order."
   [db from rel]
   (let [tos  (cq/q '[:find ?r ?to :in $ ?from ?k :where
                      [?r :rel/from ?from] [?r :rel/kind ?k] [?r :rel/to ?to]] db from rel)
@@ -742,13 +741,16 @@
   [db from rel]
   (mapv second (sorted-rel-rows db from rel)))
 
-(defn- labelled-children
-  "Like `children` but returns [to label] pairs in :rel/order order — for arrow :in params
-   (absent label → \"\"). The shared sorted fetch, plus the per-relation labels."
-  [db from rel]
-  (let [lbls (into {} (cq/q '[:find ?r ?lbl :in $ ?from ?k :where
-                              [?r :rel/from ?from] [?r :rel/kind ?k] [?r :rel/label ?lbl]] db from rel))]
-    (mapv (fn [[r to]] [to (get lbls r "")]) (sorted-rel-rows db from rel))))
+(declare render)
+
+(defn- shape-parts
+  "The rendered parameter types (in order), result and guard (or nil) of the arrow at `eid`,
+   read off its `ArrowShape`."
+  [db eid]
+  (let [h (first (children db eid :arrow-shape))]
+    {:in    (mapv #(render db %) (children db h :in))
+     :out   (render db (first (children db h :out)))
+     :guard (some->> (first (children db h :guard)) (render db))}))
 
 (defn- choice-value
   "The literal value a SchemaChoice node holds."
@@ -834,15 +836,15 @@
         ;; one the author did not write would be rewriting their code — the same rule `:maybe`
         ;; follows. A partly-named arrow cannot arise: `arrow-params` names all of a `:catn`'s
         ;; params or none of a `:cat`'s.
-        :arrow         (let [params (labelled-children db eid :in)
-                             ;; `labelled-children` reports an absent label as "", not nil
-                             named? (every? (fn [[_ lbl]] (seq (str lbl))) params)]
-                         (form :=> (into [(if (and named? (seq params))
-                                            (into [:catn] (map (fn [[ieid lbl]] [(keyword lbl) (render db ieid)]) params))
-                                            (into [:cat]  (map (fn [[ieid _]] (render db ieid)) params)))
-                                          (render db (first (children db eid :out)))]
-                                         (kids :of))))
-        :flat-arrow    (form :-> (concat (kids :in) (kids :out)))
+        :arrow         (let [{:keys [in out guard]} (shape-parts db eid)
+                             names  (some-> (:val/param-names ent) untext)]
+                         (form :=> (cond-> [(if (and (seq names) (= (count names) (count in)))
+                                              (into [:catn] (map (fn [nm t] [(keyword nm) t]) names in))
+                                              (into [:cat] in))
+                                            out]
+                                     guard (conj guard))))
+        :flat-arrow    (let [{:keys [in out]} (shape-parts db eid)]
+                         (form :-> (conj (vec in) out)))
         ;; TOTAL: an unknown kind cannot occur for a Schema built through `read-malli`, so render
         ;; a visible structured placeholder instead of throwing — keeps the read side total (a
         ;; marker that can never pass as a real malli type), rather than leaking partiality
@@ -867,8 +869,8 @@
 ;; Opting into this grammar wires the dialect: requiring this ns self-registers its bridges + its
 ;; value-structure tag `:reflect-tag` (the kernel's `reflect-type` builds Schema subgraphs through it —
 ;; no reflect bridge needed). Merge-per-key, so a composition root could still override any single
-;; bridge. (There is no `:adheres?` bridge — signature adherence is STRUCTURAL, the `:signature`
-;; comparator comparing decomposed :in/:out node identities; see fukan.common.vocab.code.operation.)
+;; bridge. (There is no `:adheres?` bridge — signature adherence is STRUCTURAL: `signature-differs`
+;; above, which reads two arrows as agreeing when they share an `ArrowShape` node.)
 (typing/register-type-dialect! {:valid?      valid?
                                 :reflect-tag ::Schema
                                 :render      render})
