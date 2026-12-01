@@ -6,13 +6,17 @@
    whether an arity had an agreeing arity on the other side through `arrow-agrees` — and Cozo
    evaluates what a negation reaches over its whole domain, so the law paid for every pair of
    distinct arrow schemas in the model: 114 s and ~2 GB of native memory on nido's 2,203, for
-   a law whose answer was empty. What it may cost is what its pairs cost, plus the one product
-   left standing by design — the arities of multi-arity function schemas against each other
-   (`arity-differs`' docstring states it).
+   a law whose answer was empty. The fix of 2026-11-27 left one product standing under that
+   negation — the arities of multi-arity function schemas against each other — and a consumer's
+   inline signatures drive that count too: 167.5 s on brian, which declares no Operation at all.
+   Since 2026-12-01 two arrows agree exactly when they share an `ArrowShape`, so what the
+   negations reach relates one function schema to the shapes of its arities, and the law costs
+   what its pairs cost.
 
-   This model holds that line: a thousand distinct arrow signatures, three of them paired with
-   an Operation, a handful of multi-arity schemas. Written the old way the whole check here took
-   13.8 s, against 0.95 s now; the budget below gives each law 5, which the old law outran."
+   Two models hold that line. One: a thousand distinct arrow signatures, three of them paired
+   with an Operation, a handful of multi-arity schemas — written the 2026-11-26 way the whole
+   check here took 13.8 s. Two: no Operation at all and several hundred arities, the shape of
+   brian's model, where the law has nothing to judge. The budget below gives the law 5 s."
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :as s]
             [fukan.canvas.core.substrate :as sub]
@@ -88,3 +92,43 @@
             "and its answer is still the comparison: the one pair that disagrees, and not the
              multi-arity pair whose arities are written the other way round")
         (is (< secs 5.0) (str "the check took " secs " s"))))))
+
+;; ── nothing to judge: no Operations, several hundred arities ─────────────────
+
+(def ^:private n-multi
+  "Multi-arity function schemas, each with `arities-each` distinct arities: several hundred
+   arities in all, no two schemas alike, so every arity pair is a pair the old comparison
+   decided whole."
+  120)
+
+(def ^:private arities-each 4)
+
+(defn- multi
+  "The `i`-th multi-arity signature: `arities-each` arities of growing arity, each made distinct
+   from every other schema's by `i` (a lower bound on the first parameter)."
+  [i]
+  (into [:function]
+        (for [k (range arities-each)]
+          [:=> (into [:cat [:int {:min i}]] (repeat k :string)) :string])))
+
+(defn- unpaired-model []
+  (let [fns (for [i (range n-multi)] (fn-root (str "m" i) (multi i)))
+        ns  ["ns/app.unpaired.thing"
+             (node ::clj-module/Ns "app.unpaired.thing"
+                   [[:child :many (mapv (comp sub/->Ref first) fns)]])]]
+    (build/instances->cozo (vec (concat fns [ns])))))
+
+(deftest with-no-operations-the-law-costs-next-to-nothing
+  (let [db (unpaired-model)]
+    (testing "the model is the one described: several hundred distinct arities, no Operation"
+      (is (<= (* n-multi arities-each)
+              (count (cq/q '[:find ?x :in $ % :where [?f :val/kind "function"] (of ?f ?x) (arrow ?x)]
+                           db (s/vocab-rules)))))
+      (is (empty? (cq/q '[:find ?o :in $ % :where (Operation ?o)] db (s/vocab-rules)))))
+    (testing "the law decides inside 5 s, and finds nothing — there is no pair to judge"
+      (let [t0   (System/nanoTime)
+            rows (binding [law/*law-budget-ms* 5000]
+                   (law/violation-rows db :correspondence/signature-disagrees))
+            secs (/ (- (System/nanoTime) t0) 1e9)]
+        (is (= #{} rows))
+        (is (<= secs 5.0) (str "the law took " secs " s"))))))

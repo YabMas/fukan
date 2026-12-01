@@ -114,9 +114,14 @@ structure substrate **is** the model (no separate model-map).
   `signature-differs` asked `arrow-agrees` under a `not-join`, which negates `arrow-differs`, so one
   law paid for every pair of distinct arrow schemas in the model — 114s and ~2 GB of native memory,
   for an empty answer. Restricting only the negated relation left it at ~100s; giving the negated
-  side bodies of its own, each LED by the pair it may relate (`arity-differs`), took it to 0.5s.
-  So a relation reachable from a negation must carry its own restriction in every body;
-  `fukan.common.typing.signature-scale-test` holds that one;
+  side bodies of its own, each LED by the pair it may relate, took it to 0.5s — and still left a
+  product of every ARITY against every arity under the negation, which a consumer's inline
+  signatures drive: 167.5s on brian (2026-12-01), which declares no Operation at all. So the
+  stronger rule: NOTHING reached through a negation may relate two things pairwise. Since
+  2026-12-01 an arrow's types sit on one content-deduped `ArrowShape` and two arrows agree exactly
+  when they share it, so what `signature-differs` negates is a join of one function schema to its
+  arities' shapes — linear in the model. `fukan.common.typing.signature-scale-test` holds it,
+  with and without Operations;
   `cozo/law.clj` — compiles every defstructure law → CozoScript and registers the
   check-engine plug-point (so `structure/check` runs on Cozo). It also gives each law a WALL-CLOCK
   (`*law-budget-ms*`, 120s): a law that outruns it is abandoned and reported as UNDECIDABLE naming
@@ -317,7 +322,7 @@ SPECIALIZED vocabulary + its mechanism together, not scattered into general voca
 - `common/fukan/common/typing/malli.clj` (ns `fukan.common.typing.malli`) — the malli type DIALECT,
   one honest file: the whole dialect is malli top-to-bottom, so it lives under the malli name (not a
   generic `typing` layer — the neutral SPI is the kernel's `fukan.canvas.core.typing`). Three sections:
-  the shape VOCABULARY (`Schema`/`SchemaChoice`/`SchemaField` — malli modelled as content-deduped
+  the shape VOCABULARY (`Schema`/`SchemaChoice`/`SchemaField`/`ArrowShape` — malli modelled as content-deduped
   `^:value` structures — + the authoring readers), the runtime BRIDGES (`render`/`valid?`), and the
   dialect wiring. The HOOK side of the `typing` SPI; requiring it self-registers the full dialect at load.
   `common/fukan/common/typing/` is the dialect AREA (room for a sibling realization if one ever appears).
