@@ -556,7 +556,15 @@
 ;; negation, which Cozo evaluates unrestricted. Terms 295→309 (+14), none removed:
 ;; `arity-pair` (1 + 2 closure), `arity-differs` (6 + 2), `arity-agrees` (1 + 2).
 ;; `signature-differs`' two multi-arity bodies now call `arity-agrees`, so the hash moves there.
-(def ^:private golden-terms {:count 309 :hash -126479015})
+;; 2026-12-01 (agreement is identity of shape): an arrow's parameter types, result and guard move
+;; onto one content-deduped `ArrowShape`, and two arrows agree exactly when they share it. Terms
+;; 309→299 (−10). Gone: `arity-pair`, `arity-differs`, `arity-agrees` with their closures (−14) and
+;; five of `arrow-differs`' six positional bodies (−5). New: `ArrowShape`'s kind rule and its value
+;; reflexivity (+2), the `arrow-shape` and `guard` slot rules with their closures (+6), and
+;; `schema-part` reads a shape's guard too (+1). `arrow-agrees`, `arrow-param-at`,
+;; `signature-differs`/`-in`/`-out`/`-type` and the rest of `schema-part` read through the shape,
+;; so the hash moves there.
+(def ^:private golden-terms {:count 299 :hash 864594048})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -576,7 +584,11 @@
 ;; `Vocabulary` — a view a classpath library declares is declared in its vocabulary, since the
 ;; library's code is not extracted. Count unchanged; the hash moves on that slot's target-type
 ;; check, which now checks the disjunction.
-(def ^:private golden-laws  {:count 124 :hash -383394633})
+;; 2026-12-01 (agreement is identity of shape): laws 124→130, all generated. `ArrowShape` brings
+;; six (the target types of `:in`/`:out`/`:guard`, `:out`'s exactly-one pair, `:guard`'s at most
+;; one); `Schema` trades its `:in`/`:out` checks (−3) for `:arrow-shape`'s target type and at most
+;; one, and `:param-names`' type check (+3).
+(def ^:private golden-laws  {:count 130 :hash -720466163})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]
