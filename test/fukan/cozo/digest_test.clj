@@ -117,6 +117,24 @@
                                          [{:rel/id "r" :rel/from [:entity/id "n"] :rel/kind :k :rel/to to}]))]
     (is (not= (d [:entity/id 1]) (d [:entity/id "1"])) "nor do two relation targets of one printed id")))
 
+(deftest a-model-reference-to-a-reflected-node-is-refused
+  (testing "the model is written before the grammar, so a model relation can name only a model node"
+    (let [roots [["x/a" (fact :fukan.cozo.digest-test/Part "a"
+                              [{:rk :holds :card :many :targets [(sub/->Ref "vocabulary:fukan.cozo.digest-test")]}])]]
+          e     (try (build/model->cozo ['fukan.cozo.digest-test] {:roots roots}) nil
+                     (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :dangling-reference (:refused (ex-data e))))
+      (is (= [{:from "x/a" :slot :holds :missing "vocabulary:fukan.cozo.digest-test"}] (:dangling (ex-data e)))))))
+
+(deftest a-model-node-under-a-reflected-id-is-refused
+  (testing "reflection would hang its edges on the model node and leave its digest describing less"
+    (let [e (try (build/model->cozo ['fukan.cozo.digest-test]
+                                    {:roots [["vocabulary:fukan.cozo.digest-test" (fact :fukan.cozo.digest-test/Part "v" [])]]})
+                 nil
+                 (catch clojure.lang.ExceptionInfo e e))]
+      (is (= :id-collision (:refused (ex-data e))))
+      (is (= ["vocabulary:fukan.cozo.digest-test"] (map :id (:collisions (ex-data e))))))))
+
 (deftest an-id-collision-is-refused
   (testing "two distinct roots under one id"
     (let [e (try (build/model->cozo [] {:roots [["x/a" (fact :fukan.cozo.digest-test/Part "a" [])]

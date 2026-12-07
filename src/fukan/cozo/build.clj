@@ -132,27 +132,6 @@ alle[e] := *t_bool[e, _, _]
 ?[max(e)] := alle[e]"))
       -1))
 
-(defn ^:test-support fold-vars->cozo
-  "Add the instance-bearing `vars` to an already-built Cozo db `cdb`. Assembles the vars, UPSERTS nodes by
-   `:entity/id` (a var-ref to an entity already in `cdb` REUSES its eid; a genuinely-new node takes a fresh eid above the current max)
-   and rels by `:rel/id`, resolving every `[:entity/id id]` ref to its existing-or-new eid, then
-   inserts. Returns `cdb`. (Mirrors `with-grammar`'s upsert, over emitted instances.)"
-  [cdb vars]
-  (let [{:keys [nodes rels]} (assemble/emit-instances (roots-of vars))
-        exist     (into {} (db/q cdb "?[id, e] := *t_str[e, 'entity/id', id]"))
-        by-id     (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
-        new-ids   (vec (remove exist (keys by-id)))
-        base      (inc (max-eid cdb))
-        new-eid   (zipmap new-ids (map #(+ base %) (range)))
-        node-eid  (merge exist new-eid)
-        rel-by-id (reduce (fn [m r] (assoc m (:rel/id r) r)) {} rels)
-        rel-eid   (zipmap (keys rel-by-id) (map #(+ base (count new-ids) %) (range)))
-        ref->eid  (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))]
-    (mirror/insert-datoms
-     cdb
-     (concat (for [id new-ids, [a v] (by-id id) :when (some? v)] [(new-eid id) a v])
-             (for [[id r] rel-by-id, [a v] r] [(rel-eid id) a (ref->eid v)])))))
-
 (defn- refuse-dangling!
   "Throw, before anything is written, when a relation in `rels` names an `:entity/id` that is
    neither in `ids` nor a node of `nodes`. Names the referring node, the slot and the missing id of
@@ -196,22 +175,47 @@ alle[e] := *t_bool[e, _, _]
   [cdb]
   (map (comp keyword first) (db/q cdb "?[t] := *t_str[_, 'structure/of', t]")))
 
-(defn- insert-grammar
-  "Write the reflected `grammar` ({:nodes :rels}) into `cdb`, UPSERTING by `:entity/id`: a node
-   whose id already exists (a `^:value` Schema shared with the model) REUSES that eid; only the
-   genuinely new grammar nodes take fresh eids above the current max, each stamped with its
-   `:digest/self` (`assemble/node-digest`, recomputed whether or not the assembler stamped it).
-   Refuses a dangling relation end before writing. Returns `cdb`."
-  [cdb {:keys [nodes rels]}]
+(defn- refuse-onto-held!
+  "Throw, before anything is written, when `{:nodes :rels}` maps (the reflected grammar, or folded
+   instances) cannot be written onto nodes already held, given as `{entity/id → stored
+   :digest/self}`: a relation end naming an id neither held nor among the maps (the set
+   `insert-onto` resolves against), or a node REUSING a held id with other content — reuse is meant
+   for a `^:value` held already, whose content is its id; anything else would merge two nodes and
+   leave the held node's digest describing less than it then holds. The one gate every write onto
+   held nodes passes."
+  [held {:keys [nodes rels]}]
+  (refuse-dangling! (keys held) nodes rels)
+  (let [out        (group-by (comp second :rel/from) rels)
+        by-id      (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
+        collisions (for [[id n] by-id
+                         :when (contains? held id)
+                         :when (not= (held id) (assemble/node-digest n (get out id [])))]
+                     {:id id :roots ["(held node)" (str "(reflected " (some-> (:structure/of n) name) ")")]})]
+    (when (seq collisions)
+      (throw (ex-info (str "the build refuses " (count collisions) " reflected node(s) reusing a held id with other content: "
+                           (clojure.string/join "; " (map :id (take 5 collisions))))
+                      {:refused :id-collision :collisions (vec collisions)})))))
+
+(defn- insert-onto
+  "Write `{:nodes :rels}` maps (the reflected grammar, or folded instances) into `cdb`, UPSERTING by
+   `:entity/id`: a node whose id already exists (a `^:value` Schema shared with the model) REUSES
+   that eid and is written nothing — `refuse-onto-held!` has held its content to be what is stored,
+   edges included — while the genuinely new nodes take fresh eids above the current max, each
+   stamped with its `:digest/self` (`assemble/node-digest`, recomputed whether or not the assembler
+   stamped it). Refuses before writing what `refuse-onto-held!` refuses. Returns `cdb`."
+  [cdb {:keys [nodes rels] :as grammar}]
   (let [exist    (into {} (db/q cdb "?[id, e] := *t_str[e, 'entity/id', id]"))   ; existing {entity/id → eid}
-        _        (refuse-dangling! (keys exist) nodes rels)
+        held     (into (zipmap (keys exist) (repeat nil))
+                       (db/q cdb "?[id, d] := *t_str[e, 'entity/id', id], *t_str[e, 'digest/self', d]"))
+        _        (refuse-onto-held! held grammar)
         out      (group-by (comp second :rel/from) rels)
         by-id    (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
         new-ids  (vec (remove exist (keys by-id)))
         base     (inc (max-eid cdb))
         new-eid  (zipmap new-ids (map #(+ base %) (range)))
         node-eid (merge exist new-eid)                                          ; reused (model) + new (grammar)
-        rel-by-id (reduce (fn [m r] (assoc m (:rel/id r) r)) {} rels)
+        rel-by-id (reduce (fn [m r] (assoc m (:rel/id r) r))
+                          {} (remove #(exist (second (:rel/from %))) rels))   ; a reused node's edges are held already
         rel-eid  (zipmap (keys rel-by-id) (map #(+ base (count new-ids) %) (range)))
         ref->eid (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))
         stamped  (fn [id] (assoc (by-id id) :digest/self (assemble/node-digest (by-id id) (get out id []))))]
@@ -219,6 +223,13 @@ alle[e] := *t_bool[e, _, _]
      cdb
      (concat (for [id new-ids, [a v] (stamped id) :when (some? v)] [(new-eid id) a v])
              (for [[id r] rel-by-id, [a v] r] [(rel-eid id) a (ref->eid v)])))))
+
+(defn ^:test-support fold-vars->cozo
+  "Add the instance-bearing `vars` to an already-built Cozo db `cdb`: assembled, then written
+   through `insert-onto` as the grammar is — a var-ref to an entity already in `cdb` REUSES its
+   eid, a genuinely-new node takes a fresh one. Returns `cdb`."
+  [cdb vars]
+  (insert-onto cdb (assemble/emit-instances (roots-of vars))))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb :any] :CozoDb]}
   with-grammar
@@ -228,7 +239,7 @@ alle[e] := *t_bool[e, _, _]
    current max, each stamped with its `:digest/self`. Then every (new) grammar rel resolves its refs
    and inserts. Returns `cdb`."
   [cdb extra-seeds]
-  (insert-grammar cdb (grammar/reflect (grammar-tags cdb) extra-seeds)))
+  (insert-onto cdb (grammar/reflect (grammar-tags cdb) extra-seeds)))
 
 (defn- in-plane
   "`iv`, and every non-value instance nested in it, labelled as belonging to `plane`. A `^:value`
@@ -291,12 +302,15 @@ alle[e] := *t_bool[e, _, _]
         ;; model is — with a grounding hook as without one.
         grammar (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
                                  ns-syms)
-        _     (refuse-dangling! nil (concat nodes (:nodes grammar)) (concat rels (:rels grammar)))
+        ;; each refused against exactly the nodes its writer resolves against: the model's own
+        ;; (`maps->datoms`), and the grammar's — the model's and its own (`insert-onto`)
+        _     (refuse-dangling! nil nodes rels)
+        _     (refuse-onto-held! (into {} (map (juxt :entity/id :digest/self)) nodes) grammar)
         cdb   (mirror/load-datoms (maps->datoms nodes rels 0))]
     (if ground
       ;; the extractor's post-build grounding hook — the engine calls it generically, naming no
       ;; code-vocab — may add what reflection reads, so the grammar is reflected again after it;
-      ;; what the hook itself writes is its own, and `insert-grammar` refuses a dangling end of
+      ;; what the hook itself writes is its own, and `insert-onto` refuses a dangling end of
       ;; that reflection before writing it
       (-> cdb ground (with-grammar ns-syms))
-      (insert-grammar cdb grammar))))
+      (insert-onto cdb grammar))))
