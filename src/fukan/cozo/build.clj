@@ -270,7 +270,9 @@ alle[e] := *t_bool[e, _, _]
 
    REFUSES, by throwing before anything is written, a build in which two distinct roots share an
    `:entity/id` (unless both are `^:value`s) or a relation end names an id no node has: either
-   used to load silently, as one merged node or as a relation to nothing."
+   used to load silently, as one merged node or as a relation to nothing. With a `:ground` hook,
+   what the hook writes is opaque to the build: only the grammar reflected after it is refused
+   before ITS write, which follows the model's."
   [ns-syms {:keys [roots planes ground]}]
   (let [roots (vec (concat (roots-of (collect ns-syms))
                            ;; provenance is the KERNEL's: every non-value node arriving through the
@@ -286,14 +288,15 @@ alle[e] := *t_bool[e, _, _]
         ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
         ;; stratum still reflects. Reflected from the ASSEMBLED tags — the ones the db is about to
         ;; hold — so a dangling grammar end is refused before anything is written, not after the
-        ;; model is.
-        grammar (when-not ground
-                  (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
-                                   ns-syms))
+        ;; model is — with a grounding hook as without one.
+        grammar (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
+                                 ns-syms)
         _     (refuse-dangling! nil (concat nodes (:nodes grammar)) (concat rels (:rels grammar)))
         cdb   (mirror/load-datoms (maps->datoms nodes rels 0))]
     (if ground
       ;; the extractor's post-build grounding hook — the engine calls it generically, naming no
-      ;; code-vocab — may add what reflection reads, so the grammar is reflected after it
+      ;; code-vocab — may add what reflection reads, so the grammar is reflected again after it;
+      ;; what the hook itself writes is its own, and `insert-grammar` refuses a dangling end of
+      ;; that reflection before writing it
       (-> cdb ground (with-grammar ns-syms))
       (insert-grammar cdb grammar))))

@@ -5,10 +5,13 @@
    moves one moves what every consumer holding a recorded digest sees, so it must be deliberate."
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.string :as str]
+            [fukan.canvas.core.assemble :as assemble]
+            [fukan.canvas.core.reflect :as reflect]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.common.extraction.core :as tc]
             [fukan.cozo.build :as build]
+            [fukan.cozo.mirror :as mirror]
             [fukan.cozo.query :as cq]))
 
 (defstructure Part
@@ -32,10 +35,10 @@
 
 (deftest a-recorded-digest-is-the-one-the-build-stores
   (testing "an authored node"
-    (is (= "07e81d038c59e6e7e00c2ea4d8665bf55423978573cd63a8c224f5e382f2968a"
+    (is (= "e43059ed865a6c945b5a4406d48b1f607c97f946af2d91d4573b5cda896eb7a7"
            (digest-of (authored-model) "fukan.cozo.digest-test/car"))))
   (testing "an extracted function"
-    (is (= "d92c7add6bd9372553639109d2e7fe10d942bbf80822008b04b8a08bf26613db"
+    (is (= "7559d76f21ad09c905b5ea57bf4db3db7e177660b21e8ef81c9ea9cd9a739435"
            (digest-of (extracted-model) "sample/beta")))))
 
 (deftest every-node-carries-a-digest
@@ -93,6 +96,26 @@
     (is (= [{:from "x/a" :slot :holds :missing "x/nowhere"}] (:dangling (ex-data e)))
         "naming the referring node, the slot and the missing id")
     (is (str/includes? (ex-message e) "x/a :holds → x/nowhere"))))
+
+(deftest a-dangling-grammar-end-is-refused-before-a-grounded-build-writes
+  (let [writes (atom 0)
+        e      (with-redefs [reflect/reflect      (fn [_ _] {:nodes [] :rels [{:rel/id "g|x" :rel/kind :child
+                                                                              :rel/from [:entity/id "g/nowhere"]
+                                                                              :rel/to   [:entity/id "g/nowhere"]}]})
+                             mirror/load-datoms   (fn [_] (swap! writes inc) (throw (ex-info "wrote" {})))
+                             mirror/insert-datoms (fn [_ _] (swap! writes inc) (throw (ex-info "wrote" {})))]
+                 (try (build/model->cozo [] {:roots [] :ground identity}) nil
+                      (catch clojure.lang.ExceptionInfo e e)))]
+    (is (= :dangling-reference (:refused (ex-data e))))
+    (is (zero? @writes) "with a grounding hook as without one, nothing is written first")))
+
+(deftest a-node-scalar-is-never-read-as-a-reference
+  (let [d (fn [v] (assemble/node-digest {:entity/id "n" :val/x v} []))]
+    (is (not= (d [:entity/id 1]) (d [:entity/id "1"])) "an id's type counts")
+    (is (not= (d [:entity/id "a"]) (d [:entity/id "a" "b"])) "and every entry of the vector"))
+  (let [d (fn [to] (assemble/node-digest {:entity/id "n"}
+                                         [{:rel/id "r" :rel/from [:entity/id "n"] :rel/kind :k :rel/to to}]))]
+    (is (not= (d [:entity/id 1]) (d [:entity/id "1"])) "nor do two relation targets of one printed id")))
 
 (deftest an-id-collision-is-refused
   (testing "two distinct roots under one id"

@@ -73,17 +73,19 @@
 (defn- canonical-value
   "A node- or rel-map value as the substrate will hold it, as `[kind text]`, so a digest taken over
    the map before it is written equals one taken over what is read back: a keyword is its name
-   without the colon and any compound value its printed form, exactly as the mirror stores them,
-   and a `[:entity/id id]` reference is the id it names — the eid the build resolves it to is an
-   accident of assembly order and no part of content."
-  [v]
+   without the colon and any compound value its printed form, exactly as the mirror stores them.
+   Where `refs?` (a RELATION's attributes, which the build resolves), a `[:entity/id id]` reference
+   is the id it names — the eid the build resolves it to is an accident of assembly order and no
+   part of content. A node's own scalar is never a reference: the build writes it as it is, so a
+   vector there counts whole, by its printed form."
+  [refs? v]
   (cond
-    (and (vector? v) (= :entity/id (first v))) ["r" (str (second v))]
-    (boolean? v)                               ["b" (str v)]
-    (integer? v)                               ["i" (str v)]
-    (string? v)                                ["s" v]
-    (keyword? v)                               ["s" (subs (str v) 1)]
-    :else                                      ["s" (pr-str v)]))
+    (and refs? (vector? v) (= :entity/id (first v))) ["r" (pr-str (second v))]
+    (boolean? v)                                     ["b" (str v)]
+    (integer? v)                                     ["i" (str v)]
+    (string? v)                                      ["s" v]
+    (keyword? v)                                     ["s" (subs (str v) 1)]
+    :else                                            ["s" (pr-str v)]))
 
 (defn- put!
   "Append `s` to `sb` length-prefixed, so no text a value holds can be read as a boundary."
@@ -92,13 +94,14 @@
 
 (defn- canonical-attrs
   "The attributes of `m` outside `skip`, in attribute-name order, as one length-prefixed string of
-   name, kind and value. A nil value is no attribute — the build writes none."
-  [m skip]
+   name, kind and value (`canonical-value`, reading references only where `refs?`). A nil value is
+   no attribute — the build writes none."
+  [m skip refs?]
   (let [sb (StringBuilder.)]
     (doseq [[a v] (sort-by first (keep (fn [[a v]] (when (and (some? v) (not (skip a)))
                                                    [(subs (str a) 1) v]))
                                      m))
-            :let [[kind text] (canonical-value v)]]
+            :let [[kind text] (canonical-value refs? v)]]
       (put! sb a) (put! sb kind) (put! sb text))
     (.toString sb)))
 
@@ -115,8 +118,8 @@
    digest."
   [node rels]
   (let [sb (StringBuilder.)]
-    (put! sb (canonical-attrs node #{:entity/id digest-attr}))
-    (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from})
+    (put! sb (canonical-attrs node #{:entity/id digest-attr} false))
+    (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from} true)
                          (vals (into {} (map (juxt :rel/id identity)) rels))))]
       (put! sb r))
     (.formatHex (java.util.HexFormat/of)
