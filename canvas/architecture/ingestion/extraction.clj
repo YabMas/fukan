@@ -15,15 +15,15 @@
     :string)
   (Kind Unit)
   (Kind Facts
-    "The extraction facts {:roots :ground} — the Module/Operation roots plus a post-build :ground
-     closure ((db)→db) the extractor supplies to ground engine-specific derived edges (the :calls
-     graph). What the native Cozo build consumes, produced by the registered fact extractor."
+    "The extraction facts {:roots :planes} — the extracted roots, unlabelled or under a plane
+     label. Everything an extractor knows arrives as roots (the :calls graph included); what the
+     native Cozo build consumes, produced by the registered fact extractor."
     :map)
   (Operation register-fact-extractor! "Register the project's FACT extractor (a fn Path → Facts)."
     {:signature [:=> [:catn [:f :any]] Unit]
      :performs  [:state]})
   (Operation extract-facts
-    "Run the registered fact extractor over a code-root → its {:roots :ground} facts (or empty
+    "Run the registered fact extractor over a code-root → its {:roots :planes} facts (or empty
      facts when none is registered). Routes to the registered project extractor, a `fukan.common.vocab`
      tool (the Clojure extractor) outside this built-system self-model — the dispatch seam points
      beyond what `architecture/` models."

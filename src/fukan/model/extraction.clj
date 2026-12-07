@@ -16,20 +16,20 @@
 
 (defn ^{:malli/schema [:=> [:cat :any] :Unit]}
   register-fact-extractor!
-  "Register the project's FACT extractor: a fn `code-root -> {:roots :ground}` (the
-   engine-agnostic extraction facts the native Cozo build consumes). `:ground` is a
-   post-build `(cozo-db) -> cozo-db` closure (or nil) that grounds engine-specific
-   derived edges (e.g. the `:calls` graph). A project registers one; this replaces
-   any previous."
+  "Register the project's FACT extractor: a fn `code-root -> {:roots :planes}` (the
+   engine-agnostic extraction facts the native Cozo build consumes — unlabelled roots, and
+   roots under a plane label). Everything an extractor knows arrives as roots; the build
+   runs no extractor code after assembly. A project registers one; this replaces any
+   previous."
   [f]
   (reset! fact-extractor f)
   nil)
 
 (defn ^{:malli/schema [:=> [:cat :Path] :Facts]}
   extract-facts
-  "Run the registered fact extractor over `code-root`, returning its `{:roots :ground}`
-   facts — or `{:roots [] :ground nil}` when none is registered (a design-only build)."
+  "Run the registered fact extractor over `code-root`, returning its `{:roots :planes}`
+   facts — or `{:roots []}` when none is registered (a design-only build)."
   [code-root]
   (if-let [f @fact-extractor]
     (f code-root)
-    {:roots [] :ground nil}))
+    {:roots []}))

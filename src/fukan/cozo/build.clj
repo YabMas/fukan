@@ -42,10 +42,23 @@
      (for [[id r] rel-by-id, [a v] r]
        [(rel-eid id) a (ref->eid v)]))))
 
-(defn- instances->datoms
-  "`[id InstanceValue]` roots → a seq of `[eid attr v]` datoms (the assembler + `maps->datoms`)."
+(declare refuse-dangling! refuse-id-collisions!)
+
+(defn- emit-refused
+  "`[id InstanceValue]` roots → the assembler's `{:nodes :rels}` maps, REFUSED (thrown, before
+   anything is written) when two distinct roots share an id or a relation end names an id no node
+   has. The one path every instance build takes into the substrate."
   [id+ivs]
-  (let [{:keys [nodes rels]} (assemble/emit-instances id+ivs)]
+  (let [roots (vec id+ivs)
+        _     (refuse-id-collisions! roots)
+        {:keys [nodes rels] :as emitted} (assemble/emit-instances roots)]
+    (refuse-dangling! nil nodes rels)
+    emitted))
+
+(defn- instances->datoms
+  "`[id InstanceValue]` roots → a seq of `[eid attr v]` datoms (`emit-refused` + `maps->datoms`)."
+  [id+ivs]
+  (let [{:keys [nodes rels]} (emit-refused id+ivs)]
     (maps->datoms nodes rels 0)))
 
 (defn ^{:malli/schema [:=> [:cat [:vector :any]] :CozoDb]}
@@ -80,6 +93,7 @@
    low-level entry for hand-building a substrate (e.g. a test exercising a rule in isolation).
    Dedups + resolves `[:entity/id id]` refs via `maps->datoms`, then loads. Returns the open db."
   [node-maps rel-maps]
+  (refuse-dangling! nil node-maps rel-maps)
   (mirror/load-datoms (maps->datoms node-maps rel-maps 0)))
 
 (defn ^:test-support tx-maps->cozo
@@ -101,7 +115,14 @@
         id->eid   (into {} (for [[[t v] e] key->eid :when (= t :id)] [v e]))
         resolve   (fn [v] (cond (and (vector? v) (= :entity/id (first v))) (id->eid (second v))
                                 (integer? v)                               (tmp->eid v)
-                                :else                                      v))]
+                                :else                                      v))
+        dangling  (for [r rels, end [:rel/from :rel/to]
+                        :let [v (end r)]
+                        :when (and (some? v) (nil? (resolve v)))]
+                    {:from (:rel/from r) :slot (:rel/kind r) :missing v})]
+    (when (seq dangling)
+      (throw (ex-info (str "the build refuses " (count dangling) " relation(s) naming a node that does not exist")
+                      {:refused :dangling-reference :dangling (vec dangling)})))
     (mirror/load-datoms
      (concat
       (for [[k attrs] merged, [a v] (dissoc attrs :db/id) :when (some? v)] [(key->eid k) a v])
@@ -273,18 +294,15 @@ alle[e] := *t_bool[e, _, _]
 (defn ^{:malli/schema [:=> [:cat [:vector :symbol] :map] :CozoDb]}
   model->cozo
   "Native FULL build: the instance-vars of canvas `ns-syms` + the
-   extraction `{:roots :ground?}` facts → one native Cozo substrate, and the grammar reflected.
+   extraction `{:roots :planes}` facts → one native Cozo substrate, and the grammar reflected.
    Assembling canvas + extraction roots in one native pass resolves ALL cross-refs — including the
    extracted `:calls` graph, wired as natural-key `Ref`s — without a union/merge or a post-build
-   grounding pass. The optional `:ground` closure remains a generic post-build seam (a different
-   extractor may need one; the Clojure extractor no longer does). Returns the open Cozo db.
+   pass: whatever a producer knows, it supplies as roots. Returns the open Cozo db.
 
    REFUSES, by throwing before anything is written, a build in which two distinct roots share an
    `:entity/id` (unless both are `^:value`s) or a relation end names an id no node has: either
-   used to load silently, as one merged node or as a relation to nothing. With a `:ground` hook,
-   what the hook writes is opaque to the build: only the grammar reflected after it is refused
-   before ITS write, which follows the model's."
-  [ns-syms {:keys [roots planes ground]}]
+   used to load silently, as one merged node or as a relation to nothing."
+  [ns-syms {:keys [roots planes]}]
   (let [roots (vec (concat (roots-of (collect ns-syms))
                            ;; provenance is the KERNEL's: every non-value node arriving through the
                            ;; extraction plug-point is stamped fact-stratum HERE — extractors no longer
@@ -294,23 +312,16 @@ alle[e] := *t_bool[e, _, _]
                            ;; The label is whatever the composition named; nothing here reads it.
                            (for [[plane rs] planes, [id iv] rs]
                              [id (in-plane plane (sub/stamp-stratum iv))])))
-        _     (refuse-id-collisions! roots)
-        {:keys [nodes rels]} (assemble/emit-instances roots)
+        ;; refused (id collisions, dangling ends) before anything is written
+        {:keys [nodes rels]} (emit-refused roots)
         ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
         ;; stratum still reflects. Reflected from the ASSEMBLED tags — the ones the db is about to
         ;; hold — so a dangling grammar end is refused before anything is written, not after the
-        ;; model is — with a grounding hook as without one.
+        ;; model is.
         grammar (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
                                  ns-syms)
-        ;; each refused against exactly the nodes its writer resolves against: the model's own
-        ;; (`maps->datoms`), and the grammar's — the model's and its own (`insert-onto`)
-        _     (refuse-dangling! nil nodes rels)
+        ;; the grammar refused against exactly the nodes its writer resolves against: the
+        ;; model's and its own (`insert-onto`); the model's own were refused by `emit-refused`
         _     (refuse-onto-held! (into {} (map (juxt :entity/id :digest/self)) nodes) grammar)
         cdb   (mirror/load-datoms (maps->datoms nodes rels 0))]
-    (if ground
-      ;; the extractor's post-build grounding hook — the engine calls it generically, naming no
-      ;; code-vocab — may add what reflection reads, so the grammar is reflected again after it;
-      ;; what the hook itself writes is its own, and `insert-onto` refuses a dangling end of
-      ;; that reflection before writing it
-      (-> cdb ground (with-grammar ns-syms))
-      (insert-onto cdb grammar))))
+    (insert-onto cdb grammar)))

@@ -6,12 +6,10 @@
   (:require [clojure.test :refer [deftest is testing]]
             [clojure.string :as str]
             [fukan.canvas.core.assemble :as assemble]
-            [fukan.canvas.core.reflect :as reflect]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.common.extraction.core :as tc]
             [fukan.cozo.build :as build]
-            [fukan.cozo.mirror :as mirror]
             [fukan.cozo.query :as cq]))
 
 (defstructure Part
@@ -97,18 +95,6 @@
         "naming the referring node, the slot and the missing id")
     (is (str/includes? (ex-message e) "x/a :holds → x/nowhere"))))
 
-(deftest a-dangling-grammar-end-is-refused-before-a-grounded-build-writes
-  (let [writes (atom 0)
-        e      (with-redefs [reflect/reflect      (fn [_ _] {:nodes [] :rels [{:rel/id "g|x" :rel/kind :child
-                                                                              :rel/from [:entity/id "g/nowhere"]
-                                                                              :rel/to   [:entity/id "g/nowhere"]}]})
-                             mirror/load-datoms   (fn [_] (swap! writes inc) (throw (ex-info "wrote" {})))
-                             mirror/insert-datoms (fn [_ _] (swap! writes inc) (throw (ex-info "wrote" {})))]
-                 (try (build/model->cozo [] {:roots [] :ground identity}) nil
-                      (catch clojure.lang.ExceptionInfo e e)))]
-    (is (= :dangling-reference (:refused (ex-data e))))
-    (is (zero? @writes) "with a grounding hook as without one, nothing is written first")))
-
 (deftest a-node-scalar-is-never-read-as-a-reference
   (let [d (fn [v] (assemble/node-digest {:entity/id "n" :val/x v} []))]
     (is (not= (d [:entity/id 1]) (d [:entity/id "1"])) "an id's type counts")
@@ -146,3 +132,21 @@
   (testing "two values sharing an id are one value, not a collision"
     (let [v (sub/->InstanceValue :fukan.cozo.digest-test/Part nil nil {:val/n 1} [] true)]
       (is (some? (build/model->cozo [] {:roots [["v" v] ["v" (assoc v :scalars {:val/n 1})]]}))))))
+
+(deftest every-entry-point-refuses
+  (testing "the refusals hold on every route that writes nodes, not only model->cozo"
+    (let [refused   (fn [f] (try (f) nil (catch clojure.lang.ExceptionInfo e (:refused (ex-data e)))))
+          dangling  [["x/a" (fact :fukan.cozo.digest-test/Part "a"
+                                  [{:rk :holds :card :many :targets [(sub/->Ref "x/nowhere")]}])]]
+          colliding [["x/a" (fact :fukan.cozo.digest-test/Part "a" [])]
+                     ["x/a" (fact :fukan.cozo.digest-test/Part "b" [])]]]
+      (is (= :dangling-reference (refused #(build/instances->cozo dangling))))
+      (is (= :id-collision (refused #(build/instances->cozo colliding))))
+      (is (= :dangling-reference
+             (refused #(build/maps->cozo [{:entity/id "x/a"}]
+                                         [{:rel/id "r" :rel/from [:entity/id "x/a"] :rel/kind :holds
+                                           :rel/to [:entity/id "x/nowhere"]}]))))
+      (is (= :dangling-reference
+             (refused #(build/tx-maps->cozo [{:entity/id "x/a"}
+                                             {:rel/id "r" :rel/from [:entity/id "x/a"] :rel/kind :holds
+                                              :rel/to [:entity/id "x/nowhere"]}])))))))
