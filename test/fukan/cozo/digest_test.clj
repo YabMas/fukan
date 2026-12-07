@@ -9,7 +9,9 @@
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.common.extraction.core :as tc]
+            [fukan.canvas.core.reflect :as reflect]
             [fukan.cozo.build :as build]
+            [fukan.cozo.mirror :as mirror]
             [fukan.cozo.query :as cq]))
 
 (defstructure Part
@@ -150,3 +152,16 @@
              (refused #(build/tx-maps->cozo [{:entity/id "x/a"}
                                              {:rel/id "r" :rel/from [:entity/id "x/a"] :rel/kind :holds
                                               :rel/to [:entity/id "x/nowhere"]}])))))))
+
+(deftest a-reflection-refusal-precedes-every-write
+  (testing "a build that reflects throws from reflection before it loads anything"
+    (let [loads (atom 0)
+          load  mirror/load-datoms]
+      (with-redefs [reflect/reflect     (fn [& _] (throw (ex-info "reflection refuses" {:refused :reflection})))
+                    mirror/load-datoms  (fn [ds] (swap! loads inc) (load ds))]
+        (doseq [[route build-it] {"plane-vars->cozo" #(build/plane-vars->cozo [#'car] {"p" [#'wheel]})
+                                  "model->cozo"      #(build/model->cozo ['fukan.cozo.digest-test] {:roots []})}]
+          (reset! loads 0)
+          (is (= :reflection (try (build-it) nil (catch clojure.lang.ExceptionInfo e (:refused (ex-data e)))))
+              route)
+          (is (zero? @loads) (str route " wrote nothing")))))))

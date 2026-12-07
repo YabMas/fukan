@@ -278,18 +278,33 @@ alle[e] := *t_bool[e, _, _]
                                   (fn [ts] (mapv #(if (sub/instance-value? %) (in-plane plane %) %) ts))))
                         cs))))))
 
+(defn- roots->cozo
+  "`[id InstanceValue]` roots → one native Cozo substrate with the grammar reflected, reflection
+   seeded with `ns-syms`. EVERY refusal runs before the first write: the roots' (`emit-refused`),
+   reflection itself (a throw there is thrown before the model is loaded), and the grammar's
+   against the model it is written onto (`refuse-onto-held!`). The one build path that reflects,
+   so no route can load a model and refuse its grammar after. Returns the open Cozo db."
+  [roots ns-syms]
+  (let [{:keys [nodes rels]} (emit-refused roots)
+        ;; reflected from the ASSEMBLED tags — the ones the db is about to hold
+        grammar (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
+                                 ns-syms)
+        ;; the grammar refused against exactly the nodes its writer resolves against: the
+        ;; model's and its own (`insert-onto`); the model's own were refused by `emit-refused`
+        _       (refuse-onto-held! (into {} (map (juxt :entity/id :digest/self)) nodes) grammar)
+        cdb     (mirror/load-datoms (maps->datoms nodes rels 0))]
+    (insert-onto cdb grammar)))
+
 (defn ^:test-support plane-vars->cozo
   "Build a Cozo substrate from `design-vars` plus, for each `[label vars]` of `planes`, those vars
    produced on that plane — stamped and labelled as `model->cozo` stamps a producer's roots, so a
    test can place a node on a plane without running a producer. Returns the open db, grammar
    reflected."
   [design-vars planes]
-  (-> (mirror/load-datoms
-       (instances->datoms
-        (concat (roots-of design-vars)
-                (for [[plane vars] planes, [id iv] (roots-of vars)]
-                  [id (in-plane plane (sub/stamp-stratum iv))]))))
-      (with-grammar nil)))
+  (roots->cozo (concat (roots-of design-vars)
+                       (for [[plane vars] planes, [id iv] (roots-of vars)]
+                         [id (in-plane plane (sub/stamp-stratum iv))]))
+               nil))
 
 (defn ^{:malli/schema [:=> [:cat [:vector :symbol] :map] :CozoDb]}
   model->cozo
@@ -311,17 +326,7 @@ alle[e] := *t_bool[e, _, _]
                            ;; facts arriving under a PLANE are stamped the same way and labelled with it.
                            ;; The label is whatever the composition named; nothing here reads it.
                            (for [[plane rs] planes, [id iv] rs]
-                             [id (in-plane plane (sub/stamp-stratum iv))])))
-        ;; refused (id collisions, dangling ends) before anything is written
-        {:keys [nodes rels]} (emit-refused roots)
-        ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
-        ;; stratum still reflects. Reflected from the ASSEMBLED tags — the ones the db is about to
-        ;; hold — so a dangling grammar end is refused before anything is written, not after the
-        ;; model is.
-        grammar (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
-                                 ns-syms)
-        ;; the grammar refused against exactly the nodes its writer resolves against: the
-        ;; model's and its own (`insert-onto`); the model's own were refused by `emit-refused`
-        _     (refuse-onto-held! (into {} (map (juxt :entity/id :digest/self)) nodes) grammar)
-        cdb   (mirror/load-datoms (maps->datoms nodes rels 0))]
-    (insert-onto cdb grammar)))
+                             [id (in-plane plane (sub/stamp-stratum iv))])))]
+    ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
+    ;; stratum still reflects; every refusal runs before the first write (`roots->cozo`)
+    (roots->cozo roots ns-syms)))
