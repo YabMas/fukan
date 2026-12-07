@@ -1,15 +1,17 @@
 (ns fukan.common.extraction.clojure.effect
   "Clojure grounding for the generic code `Effect` vocabulary.
 
-   This namespace is the PL-specific classifier: given clj-kondo var-usages, it
-   attributes direct effects to caller Operations. The generic `Effect` structure
+   This namespace is the PL-specific classifier: given clj-kondo var-usages — and, for Java
+   interop, its class usages and instance invocations — it attributes direct effects to caller
+   Operations. The generic `Effect` structure
    and direct `effectful` predicate live in `fukan.common.vocab.code.effect`; consumers
    express transitive reach with path composition."
   (:refer-clojure :exclude []))
 
 (def ^:private effect-by-callee
   "Fully-qualified callee var -> the effect it performs.
-   CONSEQUENTIAL effects: :io/:state. CODE-LOADING: :require. REFLECTION: :reflect. PARTIALITY: :throws.
+   CONSEQUENTIAL effects: :io/:state/:spawn. CODE-LOADING: :require. REFLECTION: :reflect.
+   PARTIALITY: :throws.
    Logging/monitoring (println/print/prn/pr/printf/flush, clojure.tools.logging,
    tap>) is deliberately absent: observational, not a hazard."
   (merge
@@ -20,6 +22,12 @@
              clojure.core/alter clojure.core/alter-var-root clojure.core/ref-set clojure.core/vreset!
              clojure.core/commute clojure.core/send clojure.core/send-off]
            (repeat :state))
+   ;; PROCESS START — runs another program. Distinct from :io: what the started program does is
+   ;; outside this one's model entirely. `clojure.java.shell/sh` is listed by var, so it wins over
+   ;; the namespace's :io below.
+   (zipmap '[babashka.process/process babashka.process/shell babashka.process/sh
+             babashka.process/exec clojure.java.shell/sh]
+           (repeat :spawn))
    ;; CODE-LOADING — runs the loaded namespace's top-level forms (requiring-resolve loads too).
    (zipmap '[clojure.core/require clojure.core/use clojure.core/load clojure.core/load-file
              clojure.core/load-string clojure.core/requiring-resolve]
@@ -39,6 +47,55 @@
   [to nm]
   (or (effect-by-callee (symbol (str to) (str nm)))
       (effect-by-ns (str to))))
+
+(def ^:private effect-by-constructor
+  "Constructed Java class -> the effect constructing it performs."
+  {"java.lang.ProcessBuilder" :spawn})
+
+(def ^:private effect-by-instance-method
+  "[receiver class, instance method name] -> the effect calling it performs.
+
+   clj-kondo reports an instance invocation by METHOD NAME alone — it knows no receiver type — so
+   one of these is recognised only in a function that also NAMES the receiver class: a call on it
+   (`(Runtime/getRuntime)`), a type hint (`^Runtime rt`), a construction. That reads
+   `(.exec (Runtime/getRuntime) …)` and `(.exec ^Runtime rt …)`, and cannot read an `.exec` whose
+   receiver's class is known only somewhere else (a parameter typed by its caller); guessing from
+   the name alone would make every `.exec` a process start."
+  {["java.lang.Runtime" "exec"] :spawn})
+
+(defn- constructs?
+  "Is this clj-kondo class usage a CONSTRUCTION — `(C. …)`, `(new C …)`, `(C/new …)`?
+
+   A construction is reported as a non-call usage whose form extent is WIDER than the class name
+   (it opens at the form's paren); every other non-call usage — a type hint, `(instance? C x)`, the
+   class as a value, the `:import` — spans exactly the name."
+  [{:keys [call method-name row col name-row name-col]}]
+  (if call
+    (= "new" method-name)
+    (boolean (and name-row (or (not= row name-row) (not= col name-col))))))
+
+(defn op-interop-effects
+  "Map {[caller-ns-str caller-fn-str] #{effect-kw ...}} from clj-kondo's `java-class-usages` and
+   `instance-invocations`, neither of which names its enclosing var. `owner-of` places one: it maps
+   a file and a `[row col]` position to the `[ns-str fn-str]` of the function whose form holds it,
+   or nil. A construction of a classified class, and a classified instance method called in a
+   function that names its receiver class (see `effect-by-instance-method`), attribute that effect."
+  [java-class-usages instance-invocations owner-of]
+  (let [owned  (fn [pos us]
+                 (keep (fn [u] (when-let [o (and (first (pos u)) (owner-of (:filename u) (pos u)))]
+                                 [o u]))
+                       us))
+        cls-us (owned (juxt :row :col) java-class-usages)
+        names  (reduce (fn [m [o u]] (update m o (fnil conj #{}) (:class u))) {} cls-us)
+        ctors  (for [[o u] cls-us
+                     :let  [e (and (constructs? u) (effect-by-constructor (:class u)))]
+                     :when e]
+                 [o e])
+        meths  (for [[o u] (owned (juxt :name-row :name-col) instance-invocations)
+                     [[cls m] e] effect-by-instance-method
+                     :when (and (= m (:method-name u)) (contains? (names o) cls))]
+                 [o e])]
+    (reduce (fn [acc [o e]] (update acc o (fnil conj #{}) e)) {} (concat ctors meths))))
 
 (defn op-effects
   "Map {[caller-ns-str caller-fn-str] #{effect-kw ...}} from clj-kondo var-usages.
