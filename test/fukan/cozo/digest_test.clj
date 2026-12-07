@@ -165,3 +165,22 @@
           (is (= :reflection (try (build-it) nil (catch clojure.lang.ExceptionInfo e (:refused (ex-data e)))))
               route)
           (is (zero? @loads) (str route " wrote nothing")))))))
+
+(deftest every-defining-form-counts-in-a-function-source-digest
+  (testing "a `.cljc` defining `f` once per reader-conditional branch: editing EITHER branch moves
+            `f`'s source digest, not only its namespace's"
+    (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-cljc"
+                                                               (make-array java.nio.file.attribute.FileAttribute 0)))
+          file   (str dir "/twice.cljc")
+          digest (fn [clj-body cljs-body]
+                   (spit file (str "(ns twice)\n\n#?(:clj (defn f [x] " clj-body ")\n"
+                                   "   :cljs (defn f [x] " cljs-body "))\n"))
+                   (into {} (for [[id iv] (:roots (tc/extract-roots [dir]))
+                                  :when (#{"twice" "twice/f"} id)]
+                              [id (get-in iv [:scalars :digest/source])])))
+          before (digest "(inc x)" "(dec x)")]
+      (is (some? (before "twice/f")))
+      (doseq [[branch after] {"clj"  (digest "(+ x 2)" "(dec x)")
+                              "cljs" (digest "(inc x)" "(- x 2)")}]
+        (is (not= (before "twice") (after "twice")) (str branch ": the namespace's moves"))
+        (is (not= (before "twice/f") (after "twice/f")) (str branch ": and so does the function's"))))))

@@ -73,7 +73,7 @@
   (testing "the gate is not politeness to non-adopters, it is what the rule MEANS: a project with
             no bands makes no claim of a partition, and every law here must be vacuous for it —
             otherwise merely loading `fukan.common` would turn every consumer's check red"
-    (let [db (build/vars->cozo (conj fact-vars #'t-ns-orphan))]
+    (let [db (build/vars->cozo (into fact-vars [#'t-orphan-fn #'t-ns-orphan]))]
       (is (empty? (offenders db :band/namespace-unclaimed)))
       (is (empty? (offenders db :band/undeclared-dependency)))
       (is (empty? (offenders db :band/may-depend-cyclic))))))

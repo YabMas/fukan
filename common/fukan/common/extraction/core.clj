@@ -346,21 +346,30 @@
                                [(clip (lines (dec end-row)) 0 (dec end-col))]))))))
 
 (defn- source-digests
-  "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each function's
-   defining form and of each namespace's file text (several files, as a `.clj` beside a `.cljs`,
-   hashed in filename order). Positions are not hashed, so editing one function's body moves exactly
-   that function's digest and its namespace's."
-  [namespace-definitions fn-defs]
+  "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each var's
+   defining forms (every one of `var-defs` under its name, whatever macro wrote it, in filename then
+   source order) and of each namespace's file text
+   (several files, as a `.clj` beside a `.cljs`, hashed in filename order). Positions order the
+   texts but are not hashed, so editing one function's body moves exactly that function's digest
+   and its namespace's."
+  [namespace-definitions var-defs]
   (let [texts (memoize (fn [file] (try (slurp file) (catch Exception _ nil))))
         lines (memoize (fn [file] (some-> (texts file) (str/split #"\n" -1) vec)))
         files (reduce (fn [m {:keys [name filename]}] (update m (str name) (fnil conj #{}) filename))
                       {}
                       (concat namespace-definitions
-                              (map (fn [v] {:name (:ns v) :filename (:filename v)}) fn-defs)))]
-    {:fn (into {} (for [v fn-defs
-                        :let [t (some-> (lines (:filename v)) (form-text v))]
-                        :when t]
-                    [[(str (:ns v)) (str (:name v))] (text-digest t)]))
+                              (map (fn [v] {:name (:ns v) :filename (:filename v)}) var-defs)))]
+    {:fn (into {} (for [[k vs] (group-by (juxt (comp str :ns) (comp str :name)) var-defs)
+                        ;; EVERY defining form of one name (a `.cljc`'s reader-conditional
+                        ;; branches, a redefinition) in source order, each once — a `.cljc` form both
+                        ;; languages report is one text
+                        :let [ts (->> vs
+                                      (map (fn [v] [[(:filename v) (:row v) (:col v)] v]))
+                                      (into (sorted-map))
+                                      vals
+                                      (keep #(some-> (lines (:filename %)) (form-text %))))]
+                        :when (seq ts)]
+                    [k (text-digest (str/join "\u0000" ts))]))
      :ns (into {} (for [[n fs] files
                         :let [ts (keep texts (sort fs))]
                         :when (seq ts)]
@@ -393,7 +402,9 @@
                                        (keys ops-by-ns)))
         op-effs      (clj-effect/op-effects var-usages)
         inline-sigs  (inline-signatures var-definitions)
-        src-digests  (source-digests namespace-definitions (apply concat (vals ops-by-ns)))
+        ;; EVERY var definition, not only the ones `fn-defining` keeps: a form defining an extracted
+        ;; function's name under another macro (a `.cljc`'s `cljs.core/defn` branch) is its text too
+        src-digests  (source-digests namespace-definitions var-definitions)
         op-id        (fn [mname nm] (str mname "/" nm))
         by-key       (into {} (for [[mname vs] ops-by-ns, v vs]
                                 [[(str mname) (str (:name v))] (op-id mname (:name v))]))
