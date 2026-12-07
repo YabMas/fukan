@@ -3,7 +3,8 @@
    by `:entity/id` (value-identity) and rels by `:rel/id`, assign integer eids, and resolve
    `:rel/from`/`:rel/to` lookup-refs — then write the datoms through the shared
    `mirror/load-datoms`. Eids are opaque (assigned here); every query is name-based."
-  (:require [fukan.canvas.core.assemble :as assemble]
+  (:require [clojure.string]
+            [fukan.canvas.core.assemble :as assemble]
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.core.reflect :as grammar]
             [fukan.cozo.db :as db]
@@ -152,16 +153,59 @@ alle[e] := *t_bool[e, _, _]
      (concat (for [id new-ids, [a v] (by-id id) :when (some? v)] [(new-eid id) a v])
              (for [[id r] rel-by-id, [a v] r] [(rel-eid id) a (ref->eid v)])))))
 
-(defn ^{:malli/schema [:=> [:cat :CozoDb :any] :CozoDb]}
-  with-grammar
-  "Reflect the model's grammar into the already-built Cozo db `cdb`. UPSERT by `:entity/id`: a
-   reflected node whose id already exists (a `^:value` Schema shared with the model) REUSES that
-   eid; only the genuinely-new grammar nodes (Structure/Vocabulary/Law) take fresh eids above the
-   current max. Then every (new) grammar rel resolves its refs and inserts. Returns `cdb`."
-  [cdb extra-seeds]
-  (let [tags     (map (comp keyword first) (db/q cdb "?[t] := *t_str[_, 'structure/of', t]"))
-        {:keys [nodes rels]} (grammar/reflect tags extra-seeds)
-        exist    (into {} (db/q cdb "?[id, e] := *t_str[e, 'entity/id', id]"))   ; existing {entity/id → eid}
+(defn- refuse-dangling!
+  "Throw, before anything is written, when a relation in `rels` names an `:entity/id` that is
+   neither in `ids` nor a node of `nodes`. Names the referring node, the slot and the missing id of
+   each — a dangling end used to load as a relation to nothing, and read as no relation at all."
+  [ids nodes rels]
+  (let [known    (into (set ids) (map :entity/id) nodes)
+        end-id   (fn [v] (when (and (vector? v) (= :entity/id (first v))) (second v)))
+        dangling (for [r rels, end [:rel/from :rel/to]
+                       :let [id (end-id (end r))]
+                       :when (and id (not (known id)))]
+                   {:from (end-id (:rel/from r)) :slot (:rel/kind r) :missing id})]
+    (when (seq dangling)
+      (throw (ex-info (str "the build refuses " (count dangling) " relation(s) naming a node that does not exist: "
+                           (->> dangling
+                                (take 5)
+                                (map (fn [{:keys [from slot missing]}]
+                                       (str from " " slot " → " missing)))
+                                (clojure.string/join "; ")))
+                      {:refused :dangling-reference :dangling (vec dangling)})))))
+
+(defn- refuse-id-collisions!
+  "Throw, before anything is written, when two distinct `[id InstanceValue]` roots share an id —
+   the build would otherwise merge them into one node, silently. Two `^:value` roots sharing one
+   are exempt: for a value, equal content is one node, which is what its id means."
+  [roots]
+  (let [label      (fn [iv] (str "(" (some-> (:tag iv) name) (when (:name iv) (str " " (:name iv))) ")"))
+        collisions (for [[id group] (group-by first roots)
+                         :let [ivs (distinct (map second group))]
+                         :when (and (< 1 (count ivs)) (not (every? :value? ivs)))]
+                     {:id id :roots (mapv label ivs)})]
+    (when (seq collisions)
+      (throw (ex-info (str "the build refuses " (count collisions) " id(s) shared by distinct roots: "
+                           (->> collisions
+                                (take 5)
+                                (map (fn [{:keys [id roots]}] (str id " — " (clojure.string/join " and " roots))))
+                                (clojure.string/join "; ")))
+                      {:refused :id-collision :collisions (vec collisions)})))))
+
+(defn- grammar-tags
+  "The structure tags in use in `cdb`, as reflection takes them."
+  [cdb]
+  (map (comp keyword first) (db/q cdb "?[t] := *t_str[_, 'structure/of', t]")))
+
+(defn- insert-grammar
+  "Write the reflected `grammar` ({:nodes :rels}) into `cdb`, UPSERTING by `:entity/id`: a node
+   whose id already exists (a `^:value` Schema shared with the model) REUSES that eid; only the
+   genuinely new grammar nodes take fresh eids above the current max, each stamped with its
+   `:digest/self` (`assemble/node-digest`) when reflection minted it without the assembler.
+   Refuses a dangling relation end before writing. Returns `cdb`."
+  [cdb {:keys [nodes rels]}]
+  (let [exist    (into {} (db/q cdb "?[id, e] := *t_str[e, 'entity/id', id]"))   ; existing {entity/id → eid}
+        _        (refuse-dangling! (keys exist) nodes rels)
+        out      (group-by (comp second :rel/from) rels)
         by-id    (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
         new-ids  (vec (remove exist (keys by-id)))
         base     (inc (max-eid cdb))
@@ -169,11 +213,23 @@ alle[e] := *t_bool[e, _, _]
         node-eid (merge exist new-eid)                                          ; reused (model) + new (grammar)
         rel-by-id (reduce (fn [m r] (assoc m (:rel/id r) r)) {} rels)
         rel-eid  (zipmap (keys rel-by-id) (map #(+ base (count new-ids) %) (range)))
-        ref->eid (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))]
+        ref->eid (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))
+        stamped  (fn [id] (let [n (by-id id)]
+                            (if (:digest/self n) n (assoc n :digest/self (assemble/node-digest n (get out id []))))))]
     (mirror/insert-datoms
      cdb
-     (concat (for [id new-ids, [a v] (by-id id) :when (some? v)] [(new-eid id) a v])
+     (concat (for [id new-ids, [a v] (stamped id) :when (some? v)] [(new-eid id) a v])
              (for [[id r] rel-by-id, [a v] r] [(rel-eid id) a (ref->eid v)])))))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb :any] :CozoDb]}
+  with-grammar
+  "Reflect the model's grammar into the already-built Cozo db `cdb`. UPSERT by `:entity/id`: a
+   reflected node whose id already exists (a `^:value` Schema shared with the model) REUSES that
+   eid; only the genuinely-new grammar nodes (Structure/Vocabulary/Law) take fresh eids above the
+   current max, each stamped with its `:digest/self`. Then every (new) grammar rel resolves its refs
+   and inserts. Returns `cdb`."
+  [cdb extra-seeds]
+  (insert-grammar cdb (grammar/reflect (grammar-tags cdb) extra-seeds)))
 
 (defn- in-plane
   "`iv`, and every non-value instance nested in it, labelled as belonging to `plane`. A `^:value`
@@ -211,22 +267,34 @@ alle[e] := *t_bool[e, _, _]
    Assembling canvas + extraction roots in one native pass resolves ALL cross-refs — including the
    extracted `:calls` graph, wired as natural-key `Ref`s — without a union/merge or a post-build
    grounding pass. The optional `:ground` closure remains a generic post-build seam (a different
-   extractor may need one; the Clojure extractor no longer does). Returns the open Cozo db."
+   extractor may need one; the Clojure extractor no longer does). Returns the open Cozo db.
+
+   REFUSES, by throwing before anything is written, a build in which two distinct roots share an
+   `:entity/id` (unless both are `^:value`s) or a relation end names an id no node has: either
+   used to load silently, as one merged node or as a relation to nothing."
   [ns-syms {:keys [roots planes ground]}]
-  (-> (mirror/load-datoms
-       (instances->datoms
-        (concat (roots-of (collect ns-syms))
-                ;; provenance is the KERNEL's: every non-value node arriving through the
-                ;; extraction plug-point is stamped fact-stratum HERE — extractors no longer
-                ;; hand-stamp (`sub/stamp-stratum` skips ^:value targets)
-                (map (fn [[id iv]] [id (sub/stamp-stratum iv)]) roots)
-                ;; facts arriving under a PLANE are stamped the same way and labelled with it.
-                ;; The label is whatever the composition named; nothing here reads it.
-                (for [[plane rs] planes, [id iv] rs]
-                  [id (in-plane plane (sub/stamp-stratum iv))]))))
-      ;; the extractor's post-build grounding hook (e.g. grounding the :calls graph) — the engine
-      ;; calls it generically, naming no code-vocab
-      (cond-> ground ground)
-      ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
-      ;; stratum still reflects
-      (with-grammar ns-syms)))
+  (let [roots (vec (concat (roots-of (collect ns-syms))
+                           ;; provenance is the KERNEL's: every non-value node arriving through the
+                           ;; extraction plug-point is stamped fact-stratum HERE — extractors no longer
+                           ;; hand-stamp (`sub/stamp-stratum` skips ^:value targets)
+                           (map (fn [[id iv]] [id (sub/stamp-stratum iv)]) roots)
+                           ;; facts arriving under a PLANE are stamped the same way and labelled with it.
+                           ;; The label is whatever the composition named; nothing here reads it.
+                           (for [[plane rs] planes, [id iv] rs]
+                             [id (in-plane plane (sub/stamp-stratum iv))])))
+        _     (refuse-id-collisions! roots)
+        {:keys [nodes rels]} (assemble/emit-instances roots)
+        ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
+        ;; stratum still reflects. Reflected from the ASSEMBLED tags — the ones the db is about to
+        ;; hold — so a dangling grammar end is refused before anything is written, not after the
+        ;; model is.
+        grammar (when-not ground
+                  (grammar/reflect (sort-by #(subs (str %) 1) (distinct (keep :structure/of nodes)))
+                                   ns-syms))
+        _     (refuse-dangling! nil (concat nodes (:nodes grammar)) (concat rels (:rels grammar)))
+        cdb   (mirror/load-datoms (maps->datoms nodes rels 0))]
+    (if ground
+      ;; the extractor's post-build grounding hook — the engine calls it generically, naming no
+      ;; code-vocab — may add what reflection reads, so the grammar is reflected after it
+      (-> cdb ground (with-grammar ns-syms))
+      (insert-grammar cdb grammar))))

@@ -57,14 +57,14 @@
     {:signature [:=> [:catn [:violations :any] [:focus [:maybe [:vector substrate/Eid]]]] :any]})
   (Operation element-rows
     "Every AUTHORED element of the model as a row a consumer joins on: its identity, name and sort,
-     a digest of its rendered declaration, its docstring, the ids of the elements each relation slot
+     the content digest the build stored for it (:digest/self), its docstring, the ids of the elements each relation slot
      names, and — where its module pairs with code — the namespace and the source file under `src`
      it pairs with. Extracted facts and the reflection meta-grammar are not elements, and a slot
      naming an anonymous value names none. A member takes its module's namespace; an element whose
      module pairs with nothing carries none rather than a guessed one."
     {:signature [:=> [:catn [:db :any] [:opts :map]] :any]
      :performs  [:io :state :throws]               ; reads the model and the file system for the source path
-     :delegates [design/declared-nodes instance/instance-form]})
+     :delegates [design/declared-nodes]})
   (Operation -main
     "Entry point: dispatch the verb, build the model under the given spec-dirs, print the
      result — exit 0 satisfied, 1 unsatisfied, 2 undecidable. `report` never answers 1: it

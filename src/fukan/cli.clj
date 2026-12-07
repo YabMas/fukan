@@ -400,12 +400,6 @@
                (design/design-index db)
                (design/design-text db (if (= :forms format) :forms :prose) select))})))
 
-(defn- sha256-hex
-  "The SHA-256 of `s`, as lowercase hex."
-  [^String s]
-  (let [bs (.digest (java.security.MessageDigest/getInstance "SHA-256") (.getBytes s "UTF-8"))]
-    (apply str (map #(format "%02x" %) bs))))
-
 (defn- sort-of
   "A `:structure/of` cell as the keyword it names — Cozo hands the tag back as a string."
   [t]
@@ -430,10 +424,12 @@
    signature's type — or an extracted fact names no element and is left out, which makes every ref
    the id of a row this listing has when nothing narrows it.
 
-   The digest is of the element's rendered authored form, so it moves exactly when what was
-   declared about the element moves: a slot value, a member added to a module, a changed signature.
-   It is what lets a consumer holding its own record about an element tell that element changed
-   without reading the model.
+   The digest is the `:digest/self` the build stored for the element — the SHA-256 of its own
+   content (`assemble/node-digest`) — so it moves exactly when what was declared about the element
+   moves: its doc, a slot value, a member added to a module, a changed signature (a signature is a
+   value, counted by its content). It does not move when only an element it names changes. It is
+   what lets a consumer holding its own record about an element tell that element changed without
+   reading the model.
 
    Only an element's MODULE pairs with a namespace; a member takes its module's. An element whose
    module pairs with nothing carries no `:ns` rather than a guessed one, and `:file` is present only
@@ -470,7 +466,7 @@
                   (cond-> {:id          (:entity/id ent)
                            :name        (:entity/name ent)
                            :sort        (sort-of t)
-                           :declaration (sha256-hex (pr-str (inst/instance-form db e)))}
+                           :declaration (:digest/self ent)}
                     (:entity/doc ent) (assoc :doc (:entity/doc ent))
                     (seq rs)          (assoc :refs (into (sorted-map)
                                                          (map (fn [[k v]] [k (vec (sort v))]))

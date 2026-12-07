@@ -63,14 +63,86 @@
          (:clauses iv))]
     [nodes rels]))
 
+(def ^:private digest-attr
+  "Where a node's own content digest is stored. Outside `:val/`, so no law, print-dual or
+   description reads it as something an author wrote."
+  :digest/self)
+
+;; ── the content digest: the one function that says what a node's content is ──
+
+(defn- canonical-value
+  "A node- or rel-map value as the substrate will hold it, as `[kind text]`, so a digest taken over
+   the map before it is written equals one taken over what is read back: a keyword is its name
+   without the colon and any compound value its printed form, exactly as the mirror stores them,
+   and a `[:entity/id id]` reference is the id it names — the eid the build resolves it to is an
+   accident of assembly order and no part of content."
+  [v]
+  (cond
+    (and (vector? v) (= :entity/id (first v))) ["r" (str (second v))]
+    (boolean? v)                               ["b" (str v)]
+    (integer? v)                               ["i" (str v)]
+    (string? v)                                ["s" v]
+    (keyword? v)                               ["s" (subs (str v) 1)]
+    :else                                      ["s" (pr-str v)]))
+
+(defn- put!
+  "Append `s` to `sb` length-prefixed, so no text a value holds can be read as a boundary."
+  [^StringBuilder sb ^String s]
+  (-> sb (.append (.length s)) (.append \:) (.append s)))
+
+(defn- canonical-attrs
+  "The attributes of `m` outside `skip`, in attribute-name order, as one length-prefixed string of
+   name, kind and value. A nil value is no attribute — the build writes none."
+  [m skip]
+  (let [sb (StringBuilder.)]
+    (doseq [[a v] (sort-by first (keep (fn [[a v]] (when (and (some? v) (not (skip a)))
+                                                   [(subs (str a) 1) v]))
+                                     m))
+            :let [[kind text] (canonical-value v)]]
+      (put! sb a) (put! sb kind) (put! sb text))
+    (.toString sb)))
+
+(defn ^{:malli/schema [:=> [:cat :map [:vector :map]] :string]}
+  node-digest
+  "The SHA-256, as lowercase hex, of one node's CONTENT: every attribute `node` holds except its
+   `:entity/id` and its own `:digest/self` (a `:digest/source` counts), and its outgoing `rels`,
+   each counted once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from`.
+
+   A relation's target counts by its id, so a node's digest moves with what it holds and not
+   with what the nodes it points at hold — except that a `^:value` target's id IS its content.
+   Taken over the substrate's encoding (`canonical-value`), so the digest stored at build is the
+   one a reader recomputes from the stored datoms. The one function that computes a node's
+   digest."
+  [node rels]
+  (let [sb (StringBuilder.)]
+    (put! sb (canonical-attrs node #{:entity/id digest-attr}))
+    (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from})
+                         (vals (into {} (map (juxt :rel/id identity)) rels))))]
+      (put! sb r))
+    (.formatHex (java.util.HexFormat/of)
+                (.digest (java.security.MessageDigest/getInstance "SHA-256")
+                         (.getBytes (.toString sb) "UTF-8")))))
+
+(defn- stamp-digests
+  "Every node map in `nodes` carrying `:digest/self` — `node-digest` over the map and its outgoing
+   relations among `rels`, taken once per id: the maps one id is emitted as (a `^:value` met many
+   times, the inline children it carries) are one node's, and are merged into one."
+  [nodes rels]
+  (let [out (group-by (comp second :rel/from) rels)
+        by-id (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
+        digest (memoize (fn [id] (node-digest (by-id id) (get out id []))))]
+    (mapv (fn [n] (if (contains? n digest-attr) n (assoc n digest-attr (digest (:entity/id n)))))
+          nodes)))
+
 (defn ^{:malli/schema [:=> [:cat [:vector :any]] :any]}
   emit-instances
   "Walk explicit `[id InstanceValue]` roots into `{:nodes [...] :rels [...]}` maps
    WITHOUT transacting — for builders that merge into an EXISTING db (e.g. the
    grammar reflector). Inline-value children get owner-path / content-key ids, so
-   value dedup holds across separate emits into one db."
+   value dedup holds across separate emits into one db. Every node map carries its
+   `:digest/self` (`node-digest`)."
   [id+ivs]
   (let [[nodes rels] (reduce (fn [[nodes rels] [id iv]] (walk iv id nodes rels))
                              [[] []]
                              id+ivs)]
-    {:nodes nodes :rels rels}))
+    {:nodes (stamp-digests nodes rels) :rels rels}))

@@ -17,6 +17,13 @@
    positive `:structure/of` clause keeps the rule range-bound under negation). `(plane ?n ?p)`
    reads the label a produced node arrived under (`substrate/plane-attr` = `:val/plane`, embedded
    literally for the same reason) — a name the composition chose; the kernel knows none.
+   `(identity ?n ?id)` reads a node's stable `:entity/id` and `(digest ?n ?d)` the `:digest/self`
+   the build stored for it — the SHA-256 of its own content (`assemble/node-digest`), which for an
+   extracted function or namespace covers its `:digest/source` too, so one stored value answers
+   whether a node moved.
+
+   Every rule here is ONE body over stored attributes, so the query compiler inlines each at its
+   call site rather than emitting a rule (a rule is a view, and a view has no key).
 
    `contains` and `within` are NOT here and no longer anywhere in the kernel: they are declared by
    the VOCABULARY as relation elements (`fukan.common.vocab.grouping` / `…vocab.code.module`). Until
@@ -25,4 +32,6 @@
   '[[(named ?e ?n) [?e :entity/name ?n]]
     [(fact ?n) [?n :val/extracted true]]
     [(plane ?n ?p) [?n :val/plane ?p]]
+    [(identity ?n ?id) [?n :entity/id ?id]]
+    [(digest ?n ?d) [?n :digest/self ?d]]
     [(design ?n) [?n :structure/of ?_k] (not [?n :val/extracted true])]])
