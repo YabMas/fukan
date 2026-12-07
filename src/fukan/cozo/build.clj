@@ -200,7 +200,7 @@ alle[e] := *t_bool[e, _, _]
   "Write the reflected `grammar` ({:nodes :rels}) into `cdb`, UPSERTING by `:entity/id`: a node
    whose id already exists (a `^:value` Schema shared with the model) REUSES that eid; only the
    genuinely new grammar nodes take fresh eids above the current max, each stamped with its
-   `:digest/self` (`assemble/node-digest`) when reflection minted it without the assembler.
+   `:digest/self` (`assemble/node-digest`, recomputed whether or not the assembler stamped it).
    Refuses a dangling relation end before writing. Returns `cdb`."
   [cdb {:keys [nodes rels]}]
   (let [exist    (into {} (db/q cdb "?[id, e] := *t_str[e, 'entity/id', id]"))   ; existing {entity/id → eid}
@@ -214,8 +214,7 @@ alle[e] := *t_bool[e, _, _]
         rel-by-id (reduce (fn [m r] (assoc m (:rel/id r) r)) {} rels)
         rel-eid  (zipmap (keys rel-by-id) (map #(+ base (count new-ids) %) (range)))
         ref->eid (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))
-        stamped  (fn [id] (let [n (by-id id)]
-                            (if (:digest/self n) n (assoc n :digest/self (assemble/node-digest n (get out id []))))))]
+        stamped  (fn [id] (assoc (by-id id) :digest/self (assemble/node-digest (by-id id) (get out id []))))]
     (mirror/insert-datoms
      cdb
      (concat (for [id new-ids, [a v] (stamped id) :when (some? v)] [(new-eid id) a v])

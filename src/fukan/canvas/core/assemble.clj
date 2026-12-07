@@ -125,14 +125,14 @@
 
 (defn- stamp-digests
   "Every node map in `nodes` carrying `:digest/self` — `node-digest` over the map and its outgoing
-   relations among `rels`, taken once per id: the maps one id is emitted as (a `^:value` met many
+   relations among `rels`, always computed here (a `:digest/self` the map arrived with is
+   replaced, never trusted), taken once per id: the maps one id is emitted as (a `^:value` met many
    times, the inline children it carries) are one node's, and are merged into one."
   [nodes rels]
   (let [out (group-by (comp second :rel/from) rels)
         by-id (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
         digest (memoize (fn [id] (node-digest (by-id id) (get out id []))))]
-    (mapv (fn [n] (if (contains? n digest-attr) n (assoc n digest-attr (digest (:entity/id n)))))
-          nodes)))
+    (mapv #(assoc % digest-attr (digest (:entity/id %))) nodes)))
 
 (defn ^{:malli/schema [:=> [:cat [:vector :any]] :any]}
   emit-instances

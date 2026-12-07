@@ -55,6 +55,18 @@
     (is (= (digest-of db1 "fukan.cozo.digest-test/car") (digest-of db2 "fukan.cozo.digest-test/car"))
         "and not the digest of a node that only references it")))
 
+(deftest an-arriving-digest-is-replaced-by-the-computed-one
+  (let [roots  (:roots (tc/extract-roots ["test/fixtures/target/sample.clj"]))
+        id     (ffirst roots)
+        build  (fn [scalars]
+                 (build/model->cozo [] {:planes {"code" (assoc-in (vec roots) [0 1 :scalars]
+                                                                  (merge (get-in (vec roots) [0 1 :scalars]) scalars))}}))
+        honest (digest-of (build {}) id)]
+    (is (= honest (digest-of (build {:digest/self "stale"}) id))
+        "a producer root carrying its own :digest/self does not keep it")
+    (is (= honest (digest-of (build {:digest/self nil}) id))
+        "nor does one carrying a nil :digest/self go unstamped")))
+
 (deftest an-extracted-function-carries-its-source-digest
   (let [db (extracted-model)]
     (is (= #{"sample" "sample/alpha" "sample/beta" "sample/delta"}
