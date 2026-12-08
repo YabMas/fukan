@@ -47,8 +47,13 @@
                      ;; var: unless a project's own configuration says so, every function written
                      ;; with it is missing from the analysis. Said here, it never depends on that.
                      :config {:lint-as '{malli.experimental/defn schema.core/defn}
-                              :output {:analysis {:var-definitions {:meta true}
-                                                  :var-usages true}}}})
+                              ;; the two interop readings are for effect classification
+                              ;; alone: a construction or an instance method call is not a var
+                              ;; usage, and a process start is often written as one
+                              :output {:analysis {:var-definitions      {:meta true}
+                                                  :var-usages           true
+                                                  :java-class-usages    true
+                                                  :instance-invocations true}}}})
         unreadable (filter #(= :syntax (:type %)) findings)]
     (when (seq unreadable)
       (throw (ex-info (str "extraction could not read "
@@ -255,6 +260,21 @@
                   u))))
           var-usages)))
 
+(defn- var-owner
+  "`(fn [file [row col]])` → the `[ns-str name-str]` of the function definition in `vdefs` whose
+   form holds that position (the innermost, should definitions nest), or nil. The extent is
+   clj-kondo's own for the definition, so no file is re-read. For the analysis entries that name
+   no enclosing var — Java interop usages."
+  [vdefs]
+  (let [by-file (group-by :filename
+                          (for [v vdefs
+                                :when (and (:row v) (:end-row v))]
+                            {:line (:row v) :column (:col v) :end-line (:end-row v)
+                             :end-column (:end-col v) :filename (:filename v)
+                             ::key [(str (:ns v)) (str (:name v))]}))]
+    (fn [file pos]
+      (::key (innermost (by-file file) pos)))))
+
 (defn- call-graph
   "The intra-project call graph as `{caller-id [callee-op-id…]}` over the natural-key ids, from the
    (defmethod-attributed) clj-kondo var-usages. `key->id` maps a `[ns name]` pair to its op id (nil
@@ -396,11 +416,16 @@
    usages, before positional attribution runs) and a method body has no enclosing var. The build
    stamps stratum provenance at the merge (`stamp-stratum`)."
   [paths]
-  (let [{:keys [namespace-definitions var-definitions var-usages]} (analyze paths)
-        ops-by-ns    (group-by :ns (filter #(clj-operation/fn-defining (:defined-by %)) var-definitions))
+  (let [{:keys [namespace-definitions var-definitions var-usages
+                java-class-usages instance-invocations]} (analyze paths)
+        fn-defs      (filter #(clj-operation/fn-defining (:defined-by %)) var-definitions)
+        ops-by-ns    (group-by :ns fn-defs)
         module-names (distinct (concat (map :name namespace-definitions)
                                        (keys ops-by-ns)))
-        op-effs      (clj-effect/op-effects var-usages)
+        op-effs      (merge-with into
+                                 (clj-effect/op-effects var-usages)
+                                 (clj-effect/op-interop-effects java-class-usages instance-invocations
+                                                                (var-owner fn-defs)))
         inline-sigs  (inline-signatures var-definitions)
         ;; EVERY var definition, not only the ones `fn-defining` keeps: a form defining an extracted
         ;; function's name under another macro (a `.cljc`'s `cljs.core/defn` branch) is its text too
