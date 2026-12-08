@@ -16,7 +16,8 @@
             ;; the live-model signature test builds the real model (composition root + pipeline)
             [fukan.infra.model]
             [fukan.model.pipeline :as pipeline]
-            [fukan.canvas.core.structure :as s :refer [defstructure]]))
+            [fukan.canvas.core.structure :as s :refer [defstructure]]
+            [fukan.canvas.core.typing :as typing]))
 
 ;; ── fixture vocab: every cardinality, scalar + refined targets, a law ────────
 
@@ -119,6 +120,18 @@
     (is (= 1 (count (cq/q '[:find ?t :where [?t :structure/of :fukan.common.typing.malli/Schema]
                                            [?t :val/kind "string"]] db)))
         "every :string slot in the model shares ONE content-deduped ⟨Schema :string⟩")))
+
+(deftest a-scalar-slot-without-a-dialect-is-refused
+  ;; `reflect-type` answers nil with no dialect registered; reflection must not turn that into an
+  ;; edge to nowhere, nor drop the slot from the reflected grammar
+  (let [saved (typing/registered-dialect)]
+    (typing/clear-type-dialect!)
+    (try
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                            #"Node's scalar slot :title .* needs a registered type dialect"
+                            (reflected)))
+      (finally (typing/clear-type-dialect!)
+               (typing/register-type-dialect! saved)))))
 
 (deftest laws-reify-with-their-datalog-payload
   (let [db (reflected)

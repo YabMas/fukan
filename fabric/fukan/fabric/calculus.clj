@@ -1,0 +1,357 @@
+(ns fukan.fabric.calculus
+  "Fabric — the CALCULUS (fabric model v0.7 §9.5, cut to phase 2): which nodes are live, due or
+   moot, and which of the due are root causes. Every relation here is a closed derived relation —
+   definitional, nothing stored.
+
+   A NODE is a claim (one column, its eid) or an obligation (two columns, `?l ?c` — see
+   `fukan.fabric.realizes`). Each status therefore comes in a claim spelling and an `-ob`
+   spelling; justifications, rebuttals and elements, which are single eids too, share the claim
+   spellings where §9.5 gives them a status (`holds`, `met`, `wanted`, `undisputed`).
+
+   STRATIFICATION (§9.5): the ledger readings — `valid`, `latest`, `holds`, `accepted`,
+   `cleared`, `open`, `rebutted`/`disputed` (whose negations are `unrebutted`/`undisputed`) —
+   read no `wanted` or `met`. `wanted` and `met` are each positive in themselves. `due`, `moot`,
+   `waiting`, `rootcause` and the unit statuses sit above both.
+
+   COST. Evidence is the largest sort the tier holds, so every rule over the ledger leads with the
+   record's subject string (`[?e :val/subject ?s]`), which a caller binds. What a negation reaches
+   is evaluated over its whole domain (fukan's CLAUDE.md, the `signature-differs` case), so each
+   relation reached through one relates records of ONE subject only — `later` pairs evidence on
+   the same subject and aspect, never across subjects.
+
+   FORM is judged apart from truth (§5.2): only `:truth` evidence feeds `holds`. A claim whose
+   latest valid `:form` evidence fails is COMPOUND: never met, so never live, and a root cause by
+   its form. A claim with no valid form evidence is UNFORMED — a flag, not a status.
+
+   NAMES. A relation name is global: every vocabulary loaded beside the fabric shares one
+   namespace of them, and a slot of the same name refuses the build. So every relation the tier
+   defines, here and in its sorts, is named under one prefix, `fabric-` (`fabric-met`,
+   `fabric-due`). The docstrings below use §9.5's short names; `relation` turns one into the name
+   a query calls."
+  (:require [fukan.canvas.core.structure :refer [defrelation]]
+            [fukan.fabric.level]
+            [fukan.fabric.claim :refer [Claim]]
+            [fukan.fabric.realizes :refer [Realizes]]
+            [fukan.fabric.justification :refer [Justification]]
+            [fukan.fabric.ledger :refer [Evidence Rebuttal Acceptance]]))
+
+;; ── names ────────────────────────────────────────────────────────────────────
+
+(def ^:private prefix "fabric-")
+
+(defn ^{:malli/schema [:=> [:cat [:or :symbol :keyword :string]] :symbol]}
+  relation
+  "The rule symbol a query calls for the tier relation §9.5 names `short` (`'due` → `fabric-due`)."
+  [short]
+  (symbol (str prefix (name short))))
+
+;; ── validity: a record is good until something in its trace moves ────────────
+
+(defrelation :fabric-trace-current
+  "The node named `?i` exists and still has the digest `?d`."
+  [?i ?d]
+  [(identity ?n ?i) (digest ?n ?d)])
+
+(defrelation :fabric-stale
+  "Some entry of the evidence `?e`'s trace names a node that is gone or has moved."
+  [?e]
+  [(is ?e Evidence) (traces ?e ?t) [?t :val/of ?i] [?t :val/digest ?d] (not (fabric-trace-current ?i ?d))])
+
+(defrelation :fabric-valid
+  "`valid(e)` — every entry of `?e`'s trace is current."
+  [?e]
+  [(is ?e Evidence) (not (fabric-stale ?e))])
+
+;; ── latest: the newest valid evidence decides ────────────────────────────────
+
+(defrelation :fabric-evidence-on
+  "Valid evidence `?e` on the subject `?s`, aspect `?a`, at `?t`, with id `?i`."
+  [?s ?a ?e ?t ?i]
+  [[?e :val/subject ?s] (is ?e Evidence) [?e :val/aspect ?a] (fabric-valid ?e) [?e :val/at ?t]
+   (identity ?e ?i)])
+
+(defrelation :fabric-later
+  "Some valid evidence on `?e`'s subject and aspect is later than `?e`: a greater `:at`, or the
+   same `:at` and a greater id."
+  [?e]
+  [(fabric-evidence-on ?s ?a ?e ?t ?i) (fabric-evidence-on ?s ?a ?f ?u ?j) [(> ?u ?t)]]
+  [(fabric-evidence-on ?s ?a ?e ?t ?i) (fabric-evidence-on ?s ?a ?f ?u ?j) [(= ?u ?t)] [(> ?j ?i)]])
+
+(defrelation :fabric-latest
+  "`latest(s, e)` — `?e` is the newest valid evidence on subject `?s`, aspect `?a`."
+  [?s ?a ?e]
+  [(fabric-evidence-on ?s ?a ?e ?t ?i) (not (fabric-later ?e))])
+
+(defrelation :fabric-holds
+  "`holds(x)` — a computed claim whose rule answers holds, or a node (claim, justification,
+   rebuttal) whose latest valid truth evidence holds."
+  [?x]
+  [(fabric-computed-holds ?x ?x)]
+  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] (identity ?x ?s)])
+
+(defrelation :fabric-holds-ob
+  "`holds(ω)` — the latest valid truth evidence on ω(`?l`, `?c`) holds."
+  [?l ?c]
+  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] [?e :val/subject-link ?li]
+   [?e :val/subject-claim ?ci] (identity ?l ?li) (identity ?c ?ci)])
+
+(defrelation :fabric-compound
+  "The claim `?c` is compound: its latest valid form evidence fails (§5.2)."
+  [?c]
+  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]])
+
+(defrelation :fabric-formed
+  "The claim `?c` has valid form evidence."
+  [?c]
+  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e)])
+
+;; ── acceptance, rebuttal, dispute ────────────────────────────────────────────
+
+(defrelation :fabric-accepted
+  "`accepted(x)` — a person accepted `?x` at the digest it has now."
+  [?x]
+  [(is ?a Acceptance) [?a :val/of ?i] [?a :val/read ?d] (identity ?x ?i) (digest ?x ?d)])
+
+(defrelation :fabric-accepted-ob
+  "`accepted(ω)` — accepted at the digests its link and claim have now."
+  [?l ?c]
+  [(is ?a Acceptance) [?a :val/of-link ?li] [?a :val/of-claim ?ci] [?a :val/read-link ?dl]
+   [?a :val/read-claim ?dc] (identity ?l ?li) (digest ?l ?dl) (identity ?c ?ci) (digest ?c ?dc)])
+
+(defrelation :fabric-cleared
+  "`cleared(ρ)` — the rebuttal `?r` was accepted, or newer evidence on it fails."
+  [?r]
+  [(is ?r Rebuttal) (fabric-accepted ?r)]
+  [(is ?r Rebuttal) (identity ?r ?s) [?r :val/at ?tr] (fabric-latest ?s "truth" ?e)
+   [?e :val/verdict "fails"] [?e :val/at ?te] [(> ?te ?tr)]])
+
+(defrelation :fabric-open
+  "`open(ρ)` — the rebuttal `?r` is not cleared."
+  [?r]
+  [(is ?r Rebuttal) (not (fabric-cleared ?r))])
+
+(defrelation :fabric-rebutted
+  "`¬unrebutted(x)` — an open rebuttal at truth aims at `?x`, or `?x` is a computed claim whose
+   rule answers fails."
+  [?x]
+  [(fabric-open ?r) [?r :val/against "truth"] [?r :val/aim ?i] (identity ?x ?i)]
+  [(fabric-computed-fails ?x ?x)])
+
+(defrelation :fabric-rebutted-ob
+  "`¬unrebutted(ω)` — an open rebuttal at truth aims at ω(`?l`, `?c`)."
+  [?l ?c]
+  [(fabric-open ?r) [?r :val/against "truth"] [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
+   (identity ?l ?li) (identity ?c ?ci)])
+
+(defrelation :fabric-disputed
+  "`¬undisputed(x)` — an open rebuttal at demand aims at `?x`."
+  [?x]
+  [(fabric-open ?r) [?r :val/against "demand"] [?r :val/aim ?i] (identity ?x ?i)])
+
+(defrelation :fabric-disputed-ob
+  "`¬undisputed(ω)` — an open rebuttal at demand aims at ω(`?l`, `?c`)."
+  [?l ?c]
+  [(fabric-open ?r) [?r :val/against "demand"] [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
+   (identity ?l ?li) (identity ?c ?ci)])
+
+;; ── wanted: down the ladder and into parts (§8.3) ────────────────────────────
+
+(defrelation :fabric-contained
+  "Some whole contains `?e`."
+  [?e]
+  [(contains ?w ?e)])
+
+(defrelation :fabric-root
+  "`root(e)` — an element of the top level with nothing above it: it realizes nothing and nothing
+   contains it."
+  [?e]
+  [(fabric-top-level ?l) (fabric-level-of ?e ?l) (not-join [?e] (fabric-realizes-link ?e ?y)) (not (fabric-contained ?e))])
+
+(defrelation :fabric-wanted
+  "`wanted(x)` for an element or a claim: undisputed, and a root, or realizing something wanted,
+   or part of something wanted — or, for a claim, owned by something wanted."
+  [?x]
+  [(fabric-root ?x) (not (fabric-disputed ?x))]
+  [(fabric-realizes-link ?x ?y) (fabric-wanted ?y) (not (fabric-disputed ?x))]
+  [(contains ?w ?x) (fabric-wanted ?w) (not (fabric-disputed ?x))]
+  [(fabric-claim-owner ?x ?o) (fabric-wanted ?o) (not (fabric-disputed ?x))])
+
+(defrelation :fabric-wanted-ob
+  "`wanted(ω)` — ω(`?l`, `?c`) exists (a formal link not cancelling it), its link and it are
+   undisputed, and the claim it came from is wanted."
+  [?l ?c]
+  [(fabric-obligation ?l ?c) (fabric-wanted ?c) (not (fabric-disputed ?l)) (not (fabric-disputed-ob ?l ?c))])
+
+;; ── met: out of parts, through justifications (§8.1) ─────────────────────────
+
+(defrelation :fabric-met-through
+  "Every premise of `?j` up to position `?i` is met — the walk along the premise order."
+  [?j ?i]
+  [(fabric-premise-first ?j ?i ?p) (fabric-met ?p)]
+  [(fabric-met-through ?j ?h) (fabric-premise-next ?j ?h ?i) (fabric-premise ?j ?i ?p) (fabric-met ?p)])
+
+(defrelation :fabric-met
+  "`met(x)` for a justification or a claim.
+
+   A justification: its own verdict holds, it is unrebutted, and every premise is met.
+   A guarantee: unrebutted, not compound, and it holds or a justification for it is met.
+   An assumption: unrebutted, not compound, and a justification for it is met or a person accepted it."
+  [?x]
+  [(is ?x Justification) (fabric-holds ?x) (not (fabric-rebutted ?x)) (not (fabric-premised ?x))]
+  [(is ?x Justification) (fabric-holds ?x) (not (fabric-rebutted ?x)) (fabric-premise-last ?x ?i) (fabric-met-through ?x ?i)]
+  [(fabric-guarantee ?x) (fabric-holds ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-guarantee ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-assumption ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-assumption ?x) (fabric-accepted ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))])
+
+(defrelation :fabric-justified
+  "`justified(ν)` for a claim: some justification targeting it is met."
+  [?c]
+  [(target ?j ?c) (is ?j Justification) (fabric-met ?j)])
+
+(defrelation :fabric-justified-ob
+  "`justified(ω)` — some justification targeting ω(`?l`, `?c`) is met."
+  [?l ?c]
+  [(target ?j ?o) (is ?j Justification) (fabric-names-obligation ?o ?l ?c) (fabric-met ?j)])
+
+(defrelation :fabric-met-ob
+  "`met(ω)`: unrebutted, and — for an obligation from a guarantee — it holds or is justified; from
+   an assumption, it is justified or accepted. (Adoption and permission are out of this phase.)"
+  [?l ?c]
+  [(fabric-obligation ?l ?c) (fabric-guarantee ?c) (fabric-holds-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-guarantee ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-assumption ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-assumption ?c) (fabric-accepted-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))])
+
+;; ── statuses (§8.3) ──────────────────────────────────────────────────────────
+
+(defrelation :fabric-unassigned
+  "A claim with no owner: never wanted, so never live or due.
+
+   Read through the CO-LOAD UNION `(Claim ?c)` — any sort named `Claim` — so a project whose own
+   claim sort predates the fabric's (nido's `canvas.vocab.claim/Claim`) reads as holding that many
+   unassigned claims until it migrates them, rather than as holding none."
+  [?c]
+  [(Claim ?c) (not-join [?c] (fabric-claim-owner ?c ?u))])
+
+(defrelation :fabric-live
+  "A claim wanted and met — certified."
+  [?c]
+  [(is ?c Claim) (fabric-wanted ?c) (fabric-met ?c)])
+
+(defrelation :fabric-due
+  "A claim wanted and not met — work is needed."
+  [?c]
+  [(is ?c Claim) (fabric-wanted ?c) (not (fabric-met ?c))])
+
+(defrelation :fabric-moot
+  "An owned claim no longer wanted — its why has moved."
+  [?c]
+  [(fabric-claim-owner ?c ?u) (not (fabric-wanted ?c))])
+
+(defrelation :fabric-live-ob "An obligation wanted and met." [?l ?c] [(fabric-wanted-ob ?l ?c) (fabric-met-ob ?l ?c)])
+(defrelation :fabric-due-ob "An obligation wanted and not met." [?l ?c] [(fabric-wanted-ob ?l ?c) (not (fabric-met-ob ?l ?c))])
+(defrelation :fabric-moot-ob "An obligation its link passes down that is no longer wanted." [?l ?c] [(fabric-obligation ?l ?c) (not (fabric-wanted-ob ?l ?c))])
+
+;; ── blame (§8.5) ─────────────────────────────────────────────────────────────
+
+(defrelation :fabric-waiting
+  "A justification for the claim `?c` is otherwise sound — it holds and is unrebutted — but a
+   premise is not met."
+  [?c]
+  [(target ?j ?c) (is ?j Justification) (fabric-holds ?j) (not (fabric-rebutted ?j)) (fabric-premise ?j ?i ?p)
+   (not (fabric-met ?p))])
+
+(defrelation :fabric-waiting-ob
+  "As `waiting`, for ω(`?l`, `?c`)."
+  [?l ?c]
+  [(target ?j ?o) (is ?j Justification) (fabric-names-obligation ?o ?l ?c) (fabric-holds ?j) (not (fabric-rebutted ?j))
+   (fabric-premise ?j ?i ?p) (not (fabric-met ?p))])
+
+(defrelation :fabric-rootcause
+  "A due claim whose failure is its own: no justification for it is merely waiting on a premise —
+   or it is compound, whose cause is its form whatever its support."
+  [?c]
+  [(fabric-due ?c) (not (fabric-waiting ?c))]
+  [(fabric-due ?c) (fabric-compound ?c)])
+
+(defrelation :fabric-rootcause-ob
+  "A due obligation no justification for it is merely waiting."
+  [?l ?c]
+  [(fabric-due-ob ?l ?c) (not (fabric-waiting-ob ?l ?c))])
+
+(defrelation :fabric-answerable
+  "The unit `?u` must answer the rebuttal `?r`: it owns what `?r` aims at, or is the lower end of a
+   link `?r` aims at, or is what `?r` aims at."
+  [?r ?u]
+  [(is ?r Rebuttal) [?r :val/aim ?i] (identity ?x ?i) (fabric-claim-owner ?x ?u)]
+  [(is ?r Rebuttal) [?r :val/aim ?i] (identity ?x ?i) (fabric-justification-owner ?x ?u)]
+  [(is ?r Rebuttal) [?r :val/aim ?i] (identity ?x ?i) (fabric-realizes-ends ?x ?u ?y)]
+  [(is ?r Rebuttal) [?r :val/aim ?i] (identity ?u ?i) (fabric-unit ?u)]
+  [(is ?r Rebuttal) [?r :val/aim-link ?li] [?r :val/aim-claim ?ci] (identity ?l ?li)
+   (identity ?c ?ci) (fabric-obligation-owner ?l ?c ?u)])
+
+(defrelation :fabric-activated
+  "The unit `?u` owns a root cause, or must answer an open rebuttal."
+  [?u]
+  [(fabric-rootcause ?c) (fabric-claim-owner ?c ?u)]
+  [(fabric-rootcause-ob ?l ?c) (fabric-obligation-owner ?l ?c ?u)]
+  [(fabric-open ?r) (fabric-answerable ?r ?u)])
+
+(defrelation :fabric-owns-due
+  "The unit `?u` owns something due."
+  [?u]
+  [(fabric-due ?c) (fabric-claim-owner ?c ?u)]
+  [(fabric-due-ob ?l ?c) (fabric-obligation-owner ?l ?c ?u)])
+
+(defrelation :fabric-exposed
+  "The unit `?u` owns only consequences: something due, and no root cause."
+  [?u]
+  [(fabric-owns-due ?u) (not (fabric-activated ?u))])
+
+(defrelation :fabric-reoriented
+  "The unit `?u` owns something moot."
+  [?u]
+  [(fabric-moot ?c) (fabric-claim-owner ?c ?u)]
+  [(fabric-moot-ob ?l ?c) (fabric-obligation-owner ?l ?c ?u)])
+
+;; ── flags: readings the verb reports, never laws in this phase ───────────────
+
+(defrelation :fabric-has-above
+  "`?u` is below something: it realizes an element, or a whole contains it."
+  [?u]
+  [(fabric-realizes-link ?u ?y)]
+  [(fabric-contained ?u)])
+
+(defrelation :fabric-serves
+  "The guarantee `?g` is a premise, directly or through justifications, of an obligation its owner
+   carries or of a guarantee of the whole containing its owner (L10)."
+  [?g]
+  [(fabric-premise ?j ?i ?g) (target ?j ?o) (fabric-names-obligation ?o ?l ?c) (fabric-claim-owner ?g ?u)
+   (fabric-obligation-owner ?l ?c ?u)]
+  [(fabric-premise ?j ?i ?g) (target ?j ?t) (fabric-guarantee ?t) (fabric-claim-owner ?g ?u) (fabric-claim-owner ?t ?w)
+   (contains ?w ?u)]
+  [(fabric-premise ?j ?i ?g) (target ?j ?t) (fabric-serves ?t)])
+
+(defrelation :fabric-irrelevant
+  "L10 — a guarantee below the top that serves nothing."
+  [?g]
+  [(fabric-guarantee ?g) (fabric-claim-owner ?g ?u) (fabric-has-above ?u) (not (fabric-serves ?g))])
+
+(defrelation :fabric-orphan
+  "A ledger record whose subject, aim or acceptance target names nothing in the model."
+  [?r]
+  [(is ?r Evidence) [?r :val/subject ?s] (not-join [?s] (identity ?n ?s))
+   (not-join [?r] [?r :val/subject-link ?li] [?r :val/subject-claim ?ci] (identity ?l ?li)
+             (identity ?c ?ci))]
+  [(is ?r Rebuttal) [?r :val/aim ?s] (not-join [?s] (identity ?n ?s))
+   (not-join [?r] [?r :val/aim-link ?li] [?r :val/aim-claim ?ci] (identity ?l ?li)
+             (identity ?c ?ci))]
+  [(is ?r Acceptance) [?r :val/of ?s] (not-join [?s] (identity ?n ?s))
+   (not-join [?r] [?r :val/of-link ?li] [?r :val/of-claim ?ci] (identity ?l ?li)
+             (identity ?c ?ci))])
+
+(defrelation :fabric-computed-unanswered
+  "A computed claim no rule answers — neither held nor failed."
+  [?c]
+  [(is ?c Claim) [?c :val/source "computed"] (not-join [?c] (fabric-computed-holds ?c ?c)) (not-join [?c] (fabric-computed-fails ?c ?c))])

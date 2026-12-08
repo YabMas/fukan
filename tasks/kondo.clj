@@ -115,8 +115,9 @@
 
 (def default-dirs
   "The source roots scanned for fukan's own defstructures: the kernel act-grammar in
-   `src/`, the common grammar in `common/`, the self-model in `canvas/`, and test fixtures."
-  ["src" "common" "canvas" "test"])
+   `src/`, the common grammar in `common/`, the fabric in `fabric/`, the self-model in `canvas/`,
+   and test fixtures."
+  ["src" "common" "fabric" "canvas" "test"])
 
 (def generated-config-path
   "The generated config, merged into the hand-written one via `:config-paths`."
@@ -125,7 +126,7 @@
 (def export-dirs
   "The SHIPPED source roots — fukan's base `:paths`. A consumer can only author instances of
    structures defined here; the self-model and test fixtures are not on its classpath."
-  ["src" "common"])
+  ["src" "common" "fabric"])
 
 (def export-config-path
   "The config fukan ships to consumers. `clj-kondo --copy-configs --dependencies` copies

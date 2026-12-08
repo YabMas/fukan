@@ -233,7 +233,17 @@
                   (if-let [alts (:alts sl)]
                     (map-indexed (fn [j a] (mk (str "|" j) (structure-id a) nil false)) alts)
                     [(if (s/scalar-slot? sl)
-                       (let [sub (typing/reflect-type (:target sl))]
+                       ;; no dialect, no target to point the edge at: refuse rather than drop the
+                       ;; slot, which would leave a reflected grammar that silently lies
+                       (let [sub (or (typing/reflect-type (:target sl))
+                                     (throw (ex-info (str "reflecting " tag "'s scalar slot "
+                                                          (:rel sl) " (" (pr-str (:target sl))
+                                                          ") needs a registered type dialect — "
+                                                          "require the type grammar (e.g. "
+                                                          "fukan.common.typing.malli) or register "
+                                                          "one at the composition root")
+                                                     {:structure tag :slot (:rel sl)
+                                                      :target (:target sl)})))]
                          (mk "" (:id sub) sub false))
                        (mk "" (structure-id (:target sl)) nil (= :Any (:target sl))))]))))
              (mapcat identity))

@@ -711,6 +711,43 @@ scoping by tag namespace falls back to that `:ns` (as the declarations golden do
 unowned `Relation` nodes. ⚠ REPL: MOVING a defrelation to another ns trips the collision guard on
 `(refresh)` (the defonce registry keeps the old entry) — restart the REPL, like a removed defmethod.
 
+## The fukan.fabric tier — liveness on three levels
+
+A second shipped tier beside `fukan.common`, at `fabric/fukan/fabric/**` (root `fabric/`, a base
+`:path`), loaded by REQUIRE of its index ns `fukan.fabric` — never by discovery, and never by the
+kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends on the kernel and on
+`fukan.common.vocab.grouping`, nothing else.
+
+- `level.clj` — `Level` (one ladder of exactly three; `:produced-on` names the plane whose produced
+  nodes sit on that rung — not `:plane`, which is the kernel's produced-plane attribute),
+  `fabric-level-of`, `fabric-top-level`, and the level-shape laws.
+- `produced.clj` — `Produced {:id}`: an authored mention of a produced node by identity string, so a
+  claim can read code without a dangling ref when the model is built without `--src`.
+- `claim.clj` — `Claim` (`:owner`, `:reads`, `:kind`, `:source`), L9 footprint, and the OPEN heads
+  `fabric-computed-holds` / `fabric-computed-fails` a vocabulary feeds (`(defrelation :x "…"
+  (:sub :fabric-computed-holds) [?c ?c] […])`, a kernel form: a derived relation feeding an open head). Each head has a floor
+  contribution deriving nothing, so it exists to the engine before anyone feeds it.
+- `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
+  authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
+- `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
+  grounding, the last declared only), L5 and L6.
+- `ledger.clj` — the EDN-line ledger: malli schemas for Evidence, Rebuttal, Acceptance; `read-ledger`
+  refuses a malformed line naming `file:line`; `append!`; and the producer putting the records on
+  the `"ledger"` plane, joined to what they are about by identity string (orphans surface as a
+  reading). Time is compared, never computed; equal instants are ordered by record id.
+- `calculus.clj` — the phase-2 cut of §9.5, all closed derived relations. L7 is not here.
+- `liveness.clj` — the reading the verb prints, and its exit rule.
+
+**Every relation the tier defines is named `fabric-…`** (`fabric-met`, `fabric-due`,
+`fabric-unit`). Relation names are global: they share one namespace with every loaded vocabulary's
+relations AND slots, and a collision refuses the build. §9.5's `holds` once collided with a slot
+fukan's own tests declare and took 716 builds down. Docstrings keep §9.5's short names;
+`fukan.fabric.calculus/relation` turns one into the rule symbol (`'due` → `fabric-due`), and
+`reference_test`'s `every-tier-relation-is-prefixed` refuses a new relation without the prefix.
+
+Tests: `test/fukan/fabric/{reference_model,reference_test}` (every §9.5 row, expected statuses by
+hand), `{carry_model,carry_test}` (digests carry verdicts), `perf.clj` (the cost, `-main`).
+
 ## Spec locations
 
 Laid out by **tier** (shipped library vs fukan's own use) and, within a tier, by **altitude**:

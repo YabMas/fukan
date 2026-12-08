@@ -1431,6 +1431,14 @@
        [?a ?b] [(calls ?a ?b)]                                    ; base: a direct call
                [(calls ?a ?m) (not (public ?m)) (public-call ?m ?b)])  ; step: through a ¬public node
 
+   A derived relation may also FEED an open head, by stating `(:sub H)` before its head: every
+   row it derives is then a row of `H` as well. This is how a vocabulary adds a custom-bodied
+   rule to a relation another vocabulary left open (an accumulative growth, THE TEST's open
+   head): the derived relation stays closed under its own name, and `H` — bare, or `(:sup E)` —
+   gains one body reading it. The head must have `H`'s arity.
+
+     (defrelation :decides-acyclic \"…\" (:sub :computed-holds) [?c ?c] […])
+
    A head arg may be an AGGREGATE application — `[?m (count ?op)]` — making the derived
    relation a MEASURE. Plain head vars group; supported aggregates are count/sum/min/max/mean.
 
@@ -1454,6 +1462,18 @@
                       {:tag tag :form f}))
       (empty? body)
       `(register-structure! ~base)
+      ;; a derived relation feeding an open head: `(:sub H) [head] body…`
+      (and (seq? f) (= :sub (first f)) (vector? (second body)))
+      (let [[_ h] f
+            [head & wheres] (rest body)]
+        (when-not (keyword? h)
+          (throw (ex-info (str "defrelation " tag ": a derived relation feeds an open head named by "
+                               "a relation ATOM, not " (pr-str h)) {:tag tag :form f})))
+        `(register-structure! ~(assoc base
+                                      :relation-incl {:incl :sub :expr (list 'quote h)}
+                                      :derived-rule
+                                      {:head   (list 'quote (unquote-lit head))
+                                       :bodies (mapv #(list 'quote (resolve-sorts (unquote-lit %))) wheres)})))
       (and (seq? f) (keyword? (first f)))
       (let [[incl expr] f
             expr (unquote-lit expr)]

@@ -1,4 +1,4 @@
-{:paths ["src" "common" "resources"]
+{:paths ["src" "common" "fabric" "resources"]
  :deps {org.clojure/clojure {:mvn/version "1.11.1"}
         http-kit/http-kit {:mvn/version "2.7.0"}
         metosin/reitit {:mvn/version "0.7.0"}

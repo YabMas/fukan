@@ -11,6 +11,7 @@
      check      does the code still OBEY it?       — the violations, as data
      report     how far from obeying is this part? — the counts, and never a verdict
      elements   what are the declared things?      — each one as data, with its code twin
+     liveness   which claims are live, due or moot? — the fabric's calculus over a ledger
 
    and three for LOOKING at the declaration rather than judging against it:
 
@@ -30,6 +31,8 @@
                                         [--plane domain] [--spec-dirs canvas] [--out view.png]
                                         [--explorer http://localhost:7410/]
      clojure -M:fukan -m fukan.cli selection [--spec-dirs canvas]
+     clojure -M:fukan -m fukan.cli liveness [--src src] [--spec-dirs canvas] --ledger <file>[,<file>…]
+                                            [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
 
    `view` composes a view on the fly, with no server running. `--nest`, `--link`, `--select`,
@@ -43,6 +46,13 @@
    paths. A request the explorer refuses is undecidable, with its reason on stderr. A view of the
    declared design reads no code; given `--plane`, the model is built with the planes the
    project's producers read from `src` as well, and the view draws the plane it names.
+
+   `liveness` reads the fabric tier (`fukan.fabric`) — loaded only when this verb runs — over the
+   ledger files `--ledger` names (repeat the flag, or separate files with commas): per wanted node,
+   live, due or moot, and for a due one whether it is a root cause and why; then the units and the
+   flags. `--src` is optional and has no default here: without it the model holds no code, and a
+   claim that reads code is reported unread rather than due. Being due is normal, and so it answers
+   1 when anything is due or a flag is raised — and 2, as everywhere, when it could not decide.
 
    `selection` prints what `--select` may say — the clause forms, the attributes, sorts and
    relations of THIS model, and worked selections built from them, each one run before it was
@@ -138,7 +148,7 @@
    refusal can name it back to the caller in the form they typed."
   {:src "--src" :spec-dirs "--spec-dirs" :format "--format" :select "--select" :port "--port"
    :nest "--nest" :link "--link" :open "--open" :unplaced "--unplaced" :root "--root"
-   :out "--out" :explorer "--explorer" :plane "--plane"})
+   :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger"})
 
 (def ^:private view-parameters
   "The flags of `view` that are a graph request's parameters, under the names the explorer's
@@ -161,7 +171,9 @@
    "explore"  #{:spec-dirs :port :plane}
    ;; a graph request's parameters, where to write the image, and whose address to print
    "view"      #{:spec-dirs :nest :link :select :open :unplaced :root :plane :out :explorer}
-   "selection" #{:spec-dirs}})
+   "selection" #{:spec-dirs}
+   ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
+   "liveness"  #{:src :spec-dirs :format :ledger}})
 
 (def ^:private format-flags
   "Flags the answer a `--format` names cannot consume, whatever its verb takes. The index
@@ -202,6 +214,8 @@
         ;; kept as typed: `view` hands it to the explorer's parse, and the other verbs read it
         ;; in `with-defaults`
         "--select"    (recur more (assoc out :select value))
+        ;; repeatable, and comma-separated: every file named is read
+        "--ledger"    (recur more (update out :ledger (fnil into []) (.split ^String value ",")))
         ("--nest" "--link" "--open" "--unplaced" "--root" "--plane" "--out" "--explorer")
         (recur more (assoc out (keyword (subs flag 2)) value))
         "--port"      (recur more (assoc out :port (or (parse-long (str value))
@@ -231,7 +245,7 @@
   "What a verb answers with when the caller names no `--format`. `report` answers with the counts
    alone, because that is what it is for and because naming offenders is the expensive half — a
    verb whose common use is a number in CI should not resolve every offender to get there."
-  {"describe" :edn, "check" :edn, "report" :count})
+  {"describe" :edn, "check" :edn, "report" :count, "liveness" :edn})
 
 (defn- with-defaults
   "The flags a verb reads, with what it was not given filled in. Defaults live HERE and not in the
@@ -239,7 +253,7 @@
    anyone asked is indistinguishable from a `--src` the caller passed, and the refusal above
    turns on exactly that difference."
   [verb opts]
-  (cond-> (merge {:src "src" :spec-dirs ["canvas"] :format (default-format verb) :port 7410
+  (cond-> (merge {:src (when-not (= "liveness" verb) "src") :spec-dirs ["canvas"] :format (default-format verb) :port 7410
                   :explorer "http://localhost:7410/"}
                  opts)
     ;; `view` passes its selection on unread — the explorer's parse is the one that reads it
@@ -593,6 +607,24 @@
      :serving server
      :out     (str "fukan explorer: http://localhost:" (explorer/port server) "/\n")}))
 
+(defn- liveness-verb
+  "The fabric's liveness reading. The tier is resolved when the verb runs, so nothing else this
+   namespace does loads it — the kernel and its verbs name nothing of the fabric."
+  [{:keys [src spec-dirs format ledger]}]
+  (when (empty? ledger)
+    (throw (ex-info "`liveness` needs `--ledger <file>` — the records it reads" {:flag "--ledger"})))
+  (binding [*out* *err*]
+    (let [build  (requiring-resolve 'fukan.fabric.liveness/build)
+          report (requiring-resolve 'fukan.fabric.liveness/report)
+          quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
+          text   (requiring-resolve 'fukan.fabric.liveness/text)
+          code?  (boolean (and src (.exists (java.io.File. ^String src))))
+          answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger}) {:code? code?})]
+      {:ok  (quiet? answer)
+       :out (if (= :text format)
+              (str (text answer) "\n")
+              (with-out-str (pp/pprint answer)))})))
+
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:
    `{:ok :out}`. `:out` carries its own trailing newline.
@@ -614,6 +646,9 @@
 
     (= "selection" verb)
     {:ok true :out (str (selection-verb opts) "\n")}
+
+    (= "liveness" verb)
+    (liveness-verb opts)
 
     ;; a listing is not a verdict, so it is `:ok` whatever the laws say; a model that would not
     ;; build arrives as a throw and is undecidable like any other
