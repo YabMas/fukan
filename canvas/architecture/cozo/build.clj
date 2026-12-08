@@ -36,16 +36,15 @@
      :performs  [:throws]
      :delegates [substrate/instance-value?]})
   (Operation with-grammar
-    "Reflect the model's grammar into an already-built Cozo db: query the structure tags, reflect → node/rel maps, UPSERT by :entity/id (reuse the eid of a ^:value Schema shared with the model), and insert the datoms. Returns the db."
+    "Reflect the model's grammar into an already-built Cozo db: query the structure tags, reflect → node/rel maps, UPSERT by :entity/id (reuse the eid of a ^:value Schema shared with the model), stamp each node reflection minted without the assembler with its :digest/self, and insert the datoms. Returns the db."
     {:signature [:=> [:catn [:cdb db/CozoDb] [:extra-seeds :any]] db/CozoDb]
      :performs  [:throws :state]                   ; grammar/reflect throws on a dangling grammar ref;
                                                    ; insert-datoms announces its write
-     :delegates [db/q cmirror/insert-datoms reflect/reflect]})
+     :delegates [db/q cmirror/insert-datoms reflect/reflect kassemble/node-digest]})
   (Operation model->cozo
-    "Native FULL build: canvas instance-vars + extraction {:roots :ground} facts → one native Cozo substrate with the extractor's post-build :ground hook run (it grounds the :calls graph) and the grammar reflected. Assembling all roots in one pass resolves cross-refs without a merge."
+    "Native FULL build: canvas instance-vars + extraction {:roots :planes} facts → one native Cozo substrate with the grammar reflected. Assembling all roots in one pass resolves cross-refs without a merge. Refuses, before anything is written, a relation end naming no node and two distinct non-value roots sharing an :entity/id."
     {:signature [:=> [:catn [:ns-syms [:vector :symbol]] [:facts :map]] db/CozoDb]
      :performs  [:throws :state]
-     ;; NB not db/q: model->cozo reaches `q` only THROUGH load-datoms/with-grammar (which delegate to it),
-     ;; never directly — so declaring it here is a transitive-through-public over-declaration (the roll-up
-     ;; `delegates :sub` flags it: a public boundary is where one delegation ends and the next begins).
-     :delegates [cmirror/load-datoms with-grammar substrate/stamp-stratum]}))
+     ;; the grammar is written through the private insert-onto, so what IT reaches is model->cozo's own
+     :delegates [cmirror/load-datoms cmirror/insert-datoms db/q kassemble/emit-instances
+                 kassemble/node-digest reflect/reflect substrate/stamp-stratum]}))

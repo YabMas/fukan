@@ -128,7 +128,19 @@ structure substrate **is** the model (no separate model-map).
   itself, which is what an unevaluated sentence is — and is the difference between a one-line report
   and a profiling session. `cozo/build.clj` —
   the native model→CozoDB build; `cozo/{db,mirror,rules}.clj` — the db handle, datom
-  loaders, and the shared CozoScript rule substrate
+  loaders, and the shared CozoScript rule substrate.
+  IDENTITY AND DIGESTS (2026-12-07): every node the build writes carries `:digest/self`, the
+  SHA-256 of its own content computed by ONE function, `assemble/node-digest` — its attributes but
+  its id, and its outgoing relations, each target counted by its ID (so a node's digest does not
+  move when only a node it names does; a `^:value` target's id IS its content). `emit-instances`
+  stamps it, and `with-grammar` stamps the nodes reflection mints without the assembler. Taken over
+  the mirror's encoding, so it recomputes from the stored datoms. The Clojure extractor adds
+  `:digest/source` (the text of a function's defining form; a namespace's file text; positions
+  never hashed), which `:digest/self` covers. Both sit outside `:val/`, so no law or print-dual
+  reads them. `(identity ?n ?id)`/`(digest ?n ?d)` are single-bodied substrate rules; the `elements`
+  verb's `:declaration` IS the stored `:digest/self` (the old printed-form digest is gone).
+  `model->cozo` REFUSES, before writing anything, a relation end naming no node and two distinct
+  non-value roots sharing an `:entity/id` — both used to load silently.
 - `canvas/ingestion/canvas_source.clj` — ingestion: discover the instance specs under the
   configured spec-dirs (`*spec-dirs*`, default `["canvas"]`) and assemble their instance vars into
   one structure db (the `fukan.common` grammar itself loads by *require*, not discovery);

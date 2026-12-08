@@ -564,7 +564,9 @@
 ;; `schema-part` reads a shape's guard too (+1). `arrow-agrees`, `arrow-param-at`,
 ;; `signature-differs`/`-in`/`-out`/`-type` and the rest of `schema-part` read through the shape,
 ;; so the hash moves there.
-(def ^:private golden-terms {:count 299 :hash 864594048})
+;; 2026-12-07 (stored identity and digests): terms 299→301, the two substrate rules
+;; `(identity ?n ?id)` and `(digest ?n ?d)` — each one body over a stored attribute.
+(def ^:private golden-terms {:count 301 :hash -2049132678})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether

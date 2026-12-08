@@ -105,7 +105,8 @@
    "rel/kind"     #{"t_str"}
    "structure/of" #{"t_str"}
    "entity/name"  #{"t_str"}
-   "entity/id"    #{"t_str"}})
+   "entity/id"    #{"t_str"}
+   "digest/self"  #{"t_str"}})
 
 (defn- buckets-for
   "The bucket(s) a `[?e :attr v]` clause must read: a literal value classifies itself; a substrate
