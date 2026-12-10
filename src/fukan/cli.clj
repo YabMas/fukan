@@ -31,7 +31,7 @@
                                         [--plane domain] [--spec-dirs canvas] [--out view.png]
                                         [--explorer http://localhost:7410/]
      clojure -M:fukan -m fukan.cli selection [--spec-dirs canvas]
-     clojure -M:fukan -m fukan.cli liveness [--src src] [--spec-dirs canvas] --ledger <file>[,<file>…]
+     clojure -M:fukan -m fukan.cli liveness [--src src] [--spec-dirs canvas] --ledger <file>[,<file>…] [--facts <plane>=<file> …]
                                             [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
 
@@ -53,6 +53,11 @@
    flags. `--src` is optional and has no default here: without it the model holds no code, and a
    claim that reads code is reported unread rather than due. Being due is normal, and so it answers
    1 when anything is due or a flag is raised — and 2, as everywhere, when it could not decide.
+   The answer carries `:digests`, the current digest of every node a ledger record can name, so a
+   harness writes its traces from the same reading. `--facts <plane>=<file>` (repeatable) puts the
+   nodes a facts file describes on that plane
+   (`fukan.fabric.facts`): what the fabric reads that lives in neither the canvas nor the code, such
+   as a workstream's intent, written by whoever keeps it.
 
    `selection` prints what `--select` may say — the clause forms, the attributes, sorts and
    relations of THIS model, and worked selections built from them, each one run before it was
@@ -148,7 +153,7 @@
    refusal can name it back to the caller in the form they typed."
   {:src "--src" :spec-dirs "--spec-dirs" :format "--format" :select "--select" :port "--port"
    :nest "--nest" :link "--link" :open "--open" :unplaced "--unplaced" :root "--root"
-   :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger"})
+   :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger" :facts "--facts"})
 
 (def ^:private view-parameters
   "The flags of `view` that are a graph request's parameters, under the names the explorer's
@@ -173,7 +178,7 @@
    "view"      #{:spec-dirs :nest :link :select :open :unplaced :root :plane :out :explorer}
    "selection" #{:spec-dirs}
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
-   "liveness"  #{:src :spec-dirs :format :ledger}})
+   "liveness"  #{:src :spec-dirs :format :ledger :facts}})
 
 (def ^:private format-flags
   "Flags the answer a `--format` names cannot consume, whatever its verb takes. The index
@@ -216,6 +221,11 @@
         "--select"    (recur more (assoc out :select value))
         ;; repeatable, and comma-separated: every file named is read
         "--ledger"    (recur more (update out :ledger (fnil into []) (.split ^String value ",")))
+        ;; repeatable: `<plane>=<file>`, every file named put on its plane
+        "--facts"     (let [[plane file] (.split ^String value "=" 2)]
+                        (when-not (and (seq plane) (seq file))
+                          (throw (ex-info (str "`--facts` takes <plane>=<file>, not " (pr-str value)) {:flag flag})))
+                        (recur more (update-in out [:facts plane] (fnil conj []) file)))
         ("--nest" "--link" "--open" "--unplaced" "--root" "--plane" "--out" "--explorer")
         (recur more (assoc out (keyword (subs flag 2)) value))
         "--port"      (recur more (assoc out :port (or (parse-long (str value))
@@ -610,7 +620,7 @@
 (defn- liveness-verb
   "The fabric's liveness reading. The tier is resolved when the verb runs, so nothing else this
    namespace does loads it — the kernel and its verbs name nothing of the fabric."
-  [{:keys [src spec-dirs format ledger]}]
+  [{:keys [src spec-dirs format ledger facts]}]
   (when (empty? ledger)
     (throw (ex-info "`liveness` needs `--ledger <file>` — the records it reads" {:flag "--ledger"})))
   (binding [*out* *err*]
@@ -619,7 +629,7 @@
           quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
           text   (requiring-resolve 'fukan.fabric.liveness/text)
           code?  (boolean (and src (.exists (java.io.File. ^String src))))
-          answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger}) {:code? code?})]
+          answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts}) {:code? code?})]
       {:ok  (quiet? answer)
        :out (if (= :text format)
               (str (text answer) "\n")

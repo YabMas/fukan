@@ -7,7 +7,8 @@
 
      {:nodes  [{:node :name :kind :level :status :root-cause :why} …]   ; every wanted or moot node
       :units  [{:unit :name :activated :exposed :reoriented} …]
-      :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unread}
+      :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unread
+               :unresolved}
       :counts {…}}
 
    `:status` is `:live`, `:due` or `:moot`. A due node says WHY: `:compound`, `:failed`,
@@ -32,6 +33,7 @@
             [fukan.model.extraction :as extraction]
             [fukan.fabric]
             [fukan.fabric.calculus :as calculus]
+            [fukan.fabric.facts :as fabric-facts]
             [fukan.fabric.ledger :as ledger]))
 
 ;; ── building the model ───────────────────────────────────────────────────────
@@ -39,14 +41,20 @@
 (defn ^{:malli/schema [:=> [:cat :map] :any]}
   build
   "The model the verb reads: the instance specs under `spec-dirs`, the code under `src` through the
-   registered extractor when `src` is given and exists, and the ledger `files` on the ledger plane."
-  [{:keys [spec-dirs src ledger]}]
+   registered extractor when `src` is given and exists, the ledger `files` on the ledger plane, and
+   each facts file of `facts` (`{plane [file …]}`) on the plane it names."
+  [{:keys [spec-dirs src ledger facts]}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
           code  (if (and src (.exists (io/file src)))
                   (extraction/extract-facts src)
                   {:roots []})
-          facts (update code :planes assoc ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger)))]
+          given (fabric-facts/planes facts)
+          owned (into #{ledger/plane "code"} (keys (:planes code)))
+          _     (when-let [p (some owned (keys given))]
+                  (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
+                                  {:plane p})))
+          facts (update code :planes merge given {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})]
       (cozo-build/model->cozo nss facts))))
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
@@ -84,9 +92,24 @@
       (re-find sentence-break t) (conj :several-sentences)
       (re-find conjunction t)    (conj :conjunction))))
 
+(defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
+  digests
+  "`{identity digest}` of every node a ledger can name: every node not on the code plane — the
+   declared design, the domain, the facts, the ledger's own records, and the reflected grammar —
+   and the code nodes a claim reads.
+   What a harness writes into a trace or an acceptance, read at the revision it builds."
+  [db]
+  (into {}
+        (concat (q db '[:find ?i ?d :in $ % :where [?n :entity/id ?i] [?n :digest/self ?d]
+                        (not [?n :val/plane "code"])])
+                (q db '[:find ?i ?d :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-claim-reads ?c ?n)
+                        [?n :entity/id ?i] [?n :digest/self ?d]]))))
+
 (defn ^{:malli/schema [:=> [:cat :any :map] :map]}
   report
-  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code."
+  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code.
+   `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
+   from this reading traces what it read at this revision."
   [db {:keys [code?]}]
   (let [ent      (memoize (fn [e] (cq/entity db e)))
         ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
@@ -159,7 +182,11 @@
                   :irrelevant          (named (one db 'irrelevant))
                   :orphans             (named (one db 'orphan))
                   :computed-unanswered (named unanswered)
-                  :unread              (named (filter claims unread))}
+                  :unread              (named (filter claims unread))
+                  ;; a Produced mention nothing answers to — a facts file naming a renamed element,
+                  ;; say — which would otherwise only be silent
+                  :unresolved          (vec (sort (distinct (map first (q db '[:find ?i :in $ % :where
+                                                                              (fabric-unresolved ?x) [?x :val/id ?i]])))))}
         nodes    (vec (sort-by (juxt (comp str :status) (comp str :node) :id) nodes))]
     {:nodes  (mapv #(-> % (assoc :node (or (:node %) (:id %))) (dissoc :id)) nodes)
      :units  (vec units)
@@ -167,7 +194,8 @@
      :counts (merge (frequencies (map :status nodes))
                     {:units (count units)}
                     (into {} (for [[k v] flags] [k (count v)])))
-     :code?  (boolean code?)}))
+     :code?  (boolean code?)
+     :digests (digests db)}))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?

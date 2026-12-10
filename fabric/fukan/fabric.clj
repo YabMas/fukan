@@ -10,4 +10,5 @@
             [fukan.fabric.realizes]
             [fukan.fabric.justification]
             [fukan.fabric.ledger]
+            [fukan.fabric.facts]
             [fukan.fabric.calculus]))
