@@ -294,6 +294,20 @@
        (every? empty? (vals flags))))
 
 (defn ^{:malli/schema [:=> [:cat :map] :string]}
+  edn
+  "The answer as EDN, one entry of the top-level map to a line and one element of each of its
+   vectors to a line — what `--format edn` prints. Not `clojure.pprint`: a reading of nido's tree is
+   twelve megabytes of EDN, which pprint took thirty seconds to lay out and this prints in a tenth
+   of one. Reads back as the same data."
+  [answer]
+  (binding [*print-namespace-maps* false *print-length* nil *print-level* nil]
+    (let [entry (fn [[k v]]
+                  (if (and (vector? v) (seq v))
+                    (str (pr-str k) "\n [" (str/join "\n  " (map pr-str v)) "]")
+                    (str (pr-str k) " " (pr-str v))))]
+      (str "{" (str/join "\n " (map entry answer)) "}\n"))))
+
+(defn ^{:malli/schema [:=> [:cat :map] :string]}
   text
   "The answer as lines a person reads."
   [{:keys [nodes units flags counts code?]}]

@@ -4,7 +4,9 @@
 
    The ledger is built in two passes because an acceptance or a verdict ON a rebuttal names the
    rebuttal's digest, and a rebuttal's digest exists only once it is a node."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.edn :as edn]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [fukan.cozo.law :as law]
             [fukan.fabric.support :as f]
             [fukan.fabric.reference-model :as rm]))
@@ -192,3 +194,9 @@
     (is (= plain (cq db strata #(read db))))
     (testing "and releases what it held: the same questions afterwards answer the same"
       (is (= plain (read db))))))
+
+(deftest the-printed-reading-reads-back-as-the-reading
+  (let [r   ((requiring-resolve 'fukan.fabric.liveness/report) (db) {:code? true})
+        out ((requiring-resolve 'fukan.fabric.liveness/edn) r)]
+    (is (= r (edn/read-string out)))
+    (is (< 1 (count (str/split-lines out))) "an entry to a line, not one line")))
