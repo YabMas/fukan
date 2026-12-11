@@ -7,7 +7,7 @@
 
      {:nodes  [{:node :name :kind :level :status :root-cause :why} …]   ; every wanted or moot node
       :units  [{:unit :name :activated :exposed :reoriented} …]
-      :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unread
+      :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
                :unresolved}
       :counts {…}}
 
@@ -27,6 +27,7 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [fukan.canvas.core.structure :as s]
+            [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.cozo.build :as cozo-build]
             [fukan.cozo.query :as cq]
@@ -40,16 +41,25 @@
 
 (defn ^{:malli/schema [:=> [:cat :map] :any]}
   build
-  "The model the verb reads: the instance specs under `spec-dirs`, the code under `src` through the
-   registered extractor when `src` is given and exists, the ledger `files` on the ledger plane, and
+  "The model the verb reads: the instance specs under `spec-dirs`, the code under `src` (a root, or
+   several paths comma-separated) through the registered extractor when any of it exists, the ledger `files` on the ledger plane, and
    each facts file of `facts` (`{plane [file …]}`) on the plane it names."
   [{:keys [spec-dirs src ledger facts]}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
-          code  (if (and src (.exists (io/file src)))
-                  (extraction/extract-facts src)
-                  {:roots []})
-          given (fabric-facts/planes facts)
+          ;; `src` a source root, or several paths (comma-separated): a reader that cares only for
+          ;; part of a large codebase extracts that part, at a fraction of the whole's cost
+          paths (when src (filterv #(.exists (io/file %)) (str/split (str src) #",")))
+          code  (cond (empty? paths)     {:roots []}
+                      (= 1 (count paths)) (extraction/extract-facts (first paths))
+                      :else              (extraction/extract-facts paths))
+          ;; the ids the model will hold, so a facts node naming one points at it, not at a mention
+          known (into (set (for [n nss, [_ v] (ns-interns n)
+                                 :let [iv (deref v)]
+                                 :when (and (sub/instance-value? iv) (not (:value? iv)))]
+                             (sub/var-id v)))
+                      (map first (concat (:roots code) (mapcat val (:planes code)))))
+          given (fabric-facts/planes facts known)
           owned (into #{ledger/plane "code"} (keys (:planes code)))
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
@@ -92,6 +102,31 @@
       (re-find sentence-break t) (conj :several-sentences)
       (re-find conjunction t)    (conj :conjunction))))
 
+(defn- footprints
+  "`{claim-eid #{eid}}` — what a judgement of each claim must trace: the elements it reads and the
+   ones they contain, the code realizing any of them (a namespace standing for its public
+   functions), and every private function those call, transitively. Public callees are not
+   followed: each is the realization of an element of its own, traced by the claims that read it.
+   The claim itself is not included."
+  [db claims]
+  (let [reads    (grouped (q db '[:find ?c ?e :in $ % :where (is ?c :fukan.fabric.claim/Claim) (reads ?c ?x)
+                                  (fabric-resolves ?x ?e)]))
+        kids     (grouped (q db '[:find ?e ?k :in $ % :where (contains ?e ?k) (not [?k :val/plane "code"])]))
+        realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
+        public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
+        private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
+        calls    (grouped (cq/q '[:find ?f ?g :where [?r :rel/from ?f] [?r :rel/kind "calls"] [?r :rel/to ?g]] db))
+        expand   (fn [k] (if-let [fs (public k)] (conj fs k) #{k}))
+        close    (fn [fs] (loop [seen (set fs) todo (vec fs)]
+                            (if-let [f (peek todo)]
+                              (let [nxt (remove seen (filter private? (calls f)))]
+                                (recur (into seen nxt) (into (pop todo) nxt)))
+                              seen)))]
+    (into {} (for [c claims
+                   :let [els  (into #{} (mapcat #(cons % (kids %))) (reads c))
+                         code (into #{} (mapcat expand) (mapcat realized els))]]
+               [c (into els (close code))]))))
+
 (defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
   digests
   "`{identity digest}` of every node a ledger can name: every node not on the code plane — the
@@ -129,6 +164,17 @@
                          (identity ?j ?ji) (identity ?p ?pi)])
         waiting  (reduce (fn [m [x j p]] (update-in m [x j] (fnil conj #{}) p)) {} waits)
         unanswered (one db 'computed-unanswered)
+        serving  (grouped (for [[g l c] (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])]
+                            [g (ledger/obligation-id (:entity/id (cq/entity db l)) (:entity/id (cq/entity db c)))]))
+        prints   (when code? (footprints db claims))
+        computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
+        holds-of (one db 'holds)
+        justs    (q db '[:find ?j ?t :in $ % :where (is ?j :fukan.fabric.justification/Justification) (target ?j ?t)])
+        premises (grouped (q db '[:find ?j ?p :in $ % :where (fabric-premise ?j ?i ?p)]))
+        target-id (fn [t] (let [e (ent t)]
+                            (if-let [[l c] (first (q db '[:find ?l ?c :in $ % ?o :where (fabric-names-obligation ?o ?l ?c)] t))]
+                              (ledger/obligation-id (:entity/id (ent l)) (:entity/id (ent c)))
+                              (:entity/id e))))
         assumption (one db 'assumption)
         unread   (if code?
                    #{}
@@ -149,8 +195,12 @@
                        (not (holds x))     [{:because :no-valid-evidence}]
                        :else               [])))
         claim-row (fn [x status]
-                    (cond-> (merge (ident x) {:kind :claim :status status})
+                    (cond-> (merge (ident x) {:kind :claim :status status :doc (:entity/doc (ent x))})
+                      (assumption x)  (assoc :assumption true)
+                      (computed x)    (assoc :computed true)
                       (level x)       (assoc :level (level x))
+                      (serving x)     (assoc :serves (vec (sort (serving x))))
+                      (seq (get prints x)) (assoc :footprint (vec (sort (keep #(:entity/id (ent %)) (get prints x)))))
                       (= :due status) (assoc :root-cause (contains? root x) :why (why x))))
         nodes    (concat
                   (for [x live :when (claims x)] (claim-row x :live))
@@ -161,7 +211,16 @@
                     (cond-> {:node (ledger/obligation-id (:id (ident l)) (:id (ident c)))
                              :kind :obligation :link (:name (ident l)) :claim (:name (ident c))
                              :status status}
-                      (= :due status) (assoc :root-cause (contains? (two db 'rootcause-ob) [l c])))))
+                      (= :due status) (assoc :root-cause (contains? (two db 'rootcause-ob) [l c]))))
+                  ;; every argument the model holds: what it argues for, from which premises, and
+                  ;; whether it stands — so a harness can ask about an argument as about a claim
+                  (for [[j t] justs]
+                    (cond-> (merge (ident j) {:kind :justification :doc (:entity/doc (ent j))
+                                              :target (target-id t)
+                                              :premises (vec (sort (keep #(:entity/id (ent %)) (premises j))))
+                                              :status (cond (rebut j) :rebutted (holds-of j) :holds :else :unjudged)})
+                      (rebut j) (assoc :rebutted-by (vec (sort (rebut j))))
+                      (serving j) (assoc :serves (vec (sort (serving j)))))))
         units    (let [a (one db 'activated) e (one db 'exposed) r (one db 'reoriented)]
                    (for [u (sort-by (comp str :id ident) (distinct (concat a e r)))
                          :let [row (cond-> (assoc (ident u) :unit (:id (ident u)))
@@ -182,6 +241,8 @@
                   :irrelevant          (named (one db 'irrelevant))
                   :orphans             (named (one db 'orphan))
                   :computed-unanswered (named unanswered)
+                  ;; a public function the design names no operation for, in a namespace it itemizes
+                  :unaccounted         (named (one db 'unaccounted))
                   :unread              (named (filter claims unread))
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
@@ -195,7 +256,18 @@
                     {:units (count units)}
                     (into {} (for [[k v] flags] [k (count v)])))
      :code?  (boolean code?)
-     :digests (digests db)}))
+     ;; which design elements each piece of code read realizes — how a reader tells the part of
+     ;; the code a design already covers from the part it does not
+     :realized (if code?
+                 (into (sorted-map)
+                       (for [[k es] (grouped (q db '[:find ?k ?e :in $ % :where [?k :val/plane "code"]
+                                                    (fabric-realizes-link ?k ?e)]))]
+                         [(:entity/id (ent k)) (vec (sort (keep #(:entity/id (ent %)) es)))]))
+                 {})
+     :digests (merge (digests db)
+                     ;; the code a footprint holds, so a harness can trace it at this revision
+                     (into {} (for [x (distinct (mapcat val prints)) :let [e (ent x)] :when (:digest/self e)]
+                                [(:entity/id e) (:digest/self e)])))}))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?

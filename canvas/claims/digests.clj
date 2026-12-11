@@ -40,9 +40,11 @@
   {:about [assemble/emit-instances instance/instance-form] :evidence "round"})
 
 (Claim source-digest-tracks-text
-  "Every extracted function carries :digest/source, the SHA-256 of the source text of its defining
-   form, and every extracted namespace the SHA-256 of its file's text; positions are not hashed, so
-   editing one function's body moves exactly that function's and its namespace's source digests."
+  "Every extracted function carries :digest/source, the SHA-256 of its defining forms, and every
+   extracted namespace the SHA-256 of its file's forms, each read and printed back without
+   docstrings; positions are not hashed, so editing one function's body moves exactly that
+   function's and its namespace's source digests, and rewording a docstring, a comment or the
+   layout moves neither."
   {:about [extraction/extraction] :evidence "round"})
 
 (Claim digest-relations-read-stored

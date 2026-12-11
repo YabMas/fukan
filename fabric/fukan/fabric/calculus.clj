@@ -333,10 +333,18 @@
    (contains ?w ?u)]
   [(fabric-premise ?j ?i ?g) (target ?j ?t) (fabric-serves ?t)])
 
+(defrelation :fabric-serves-obligation
+  "The claim `?g` is a premise, directly or through the justifications it supports, of the argument
+   for the obligation ω(`?l`, `?c`): what a harness asks about when one obligation is its concern."
+  [?g ?l ?c]
+  [(fabric-premise ?j ?i ?g) (target ?j ?o) (fabric-names-obligation ?o ?l ?c)]
+  [(fabric-premise ?j ?i ?g) (target ?j ?t) (fabric-serves-obligation ?t ?l ?c)])
+
 (defrelation :fabric-irrelevant
   "L10 — a guarantee below the top that serves nothing."
   [?g]
-  [(fabric-guarantee ?g) (fabric-claim-owner ?g ?u) (fabric-has-above ?u) (not (fabric-serves ?g))])
+  [(fabric-guarantee ?g) (fabric-claim-owner ?g ?u) (fabric-has-above ?u) (fabric-level-of ?u ?l)
+   (not (fabric-top-level ?l)) (not (fabric-serves ?g))])
 
 (defrelation :fabric-orphan
   "A ledger record whose subject, aim or acceptance target names nothing in the model."
@@ -350,6 +358,18 @@
   [(is ?r Acceptance) [?r :val/of ?s] (not-join [?s] (identity ?n ?s))
    (not-join [?r] [?r :val/of-link ?li] [?r :val/of-claim ?ci] (identity ?l ?li)
              (identity ?c ?ci))])
+
+(defrelation :fabric-itemized
+  "The code `?n`'s parts are accounted for one by one: some part of it realizes an element of the
+   design (a namespace whose API the design names operation by operation)."
+  [?n]
+  [(contains ?n ?g) (fabric-realizes-link ?g ?y)])
+
+(defrelation :fabric-unaccounted
+  "A public function of an itemized namespace that realizes nothing: code the design does not
+   account for — declare it, or make it private."
+  [?f]
+  [(fabric-itemized ?n) (contains ?n ?f) [?f :val/private false] (not-join [?f] (fabric-realizes-link ?f ?y))])
 
 (defrelation :fabric-computed-unanswered
   "A computed claim no rule answers — neither held nor failed."

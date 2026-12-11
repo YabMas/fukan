@@ -26,10 +26,17 @@
 ;; One slot, because a Lexicon view points at the namespace declaring it by name, and a reference
 ;; across planes resolves only when both sets of roots assemble together. The Lexicon producer
 ;; adds nothing for a project that does not declare its domain with the Lexicon library.
-(extraction/register-fact-extractor!
- (fn [root]
-   {:planes {"code"   (:roots (target/extract-roots [root]))    ; target -> fukan.common.extraction.core
-             "domain" (:roots (lexicon/extract-roots [root]))}}))
+(defn- ^{:malli/schema [:=> [:cat :any] :Facts]}
+  extract-project-facts
+  "The project's facts for `root` — one source root, or several paths, directories or single
+   files, as a vector: the Clojure source as the code plane, its Lexicon declarations as the
+   domain plane."
+  [root]
+  (let [paths (if (sequential? root) (vec root) [root])]
+    {:planes {"code"   (:roots (target/extract-roots paths))    ; target -> fukan.common.extraction.core
+              "domain" (:roots (lexicon/extract-roots paths))}}))
+
+(extraction/register-fact-extractor! extract-project-facts)
 
 (defonce ^:private state (atom {:cozo nil :src nil}))
 

@@ -55,9 +55,17 @@
   [i]
   (sub/->InstanceValue ::produced/Produced nil nil {:val/id i} [] true))
 
+(defn- point-at
+  "What an element slot naming `i` points at: the node itself when the model holds one with that
+   id (`known`), so every rule reads the relation as it reads an authored one; a `Produced` mention
+   otherwise, which resolves to nothing and is flagged unresolved rather than refusing the build."
+  [known i]
+  (if (known i) (sub/->Ref i) (mention i)))
+
 (defn- node-root
-  "`node` as a fact root `[id InstanceValue]`, its slots read against its sort's declaration."
-  [file {:keys [sort id doc slots] :as node}]
+  "`node` as a fact root `[id InstanceValue]`, its slots read against its sort's declaration; an
+   element slot's ids read through `point-at`, against the ids the model holds (`known`)."
+  [file known {:keys [sort id doc slots] :as node}]
   (let [sdef (or (s/structure-by-tag sort)
                  (refuse! file (str "the node " id " is a " sort ", which no loaded vocabulary declares")
                           {:node node}))
@@ -83,7 +91,7 @@
                           (refuse! file (str "the node " id " names " rel " by something that is not an identity string: "
                                              (pr-str v))
                                    {:node node :slot rel}))
-                        [sc (conj cl {:rk rel :card card :targets (mapv mention ids)})]))))
+                        [sc (conj cl {:rk rel :card card :targets (mapv #(point-at known %) ids)})]))))
                 [{} []]
                 slots)]
     (doseq [{:keys [rel card]} (:slots sdef)
@@ -91,12 +99,8 @@
       (refuse! file (str "the node " id " leaves " rel " empty, which " sort " requires") {:node node :slot rel}))
     [id (sub/->InstanceValue sort id doc scalars clauses false)]))
 
-(defn ^{:malli/schema [:=> [:cat :any] [:vector :any]]}
-  read-facts
-  "The nodes of the facts file `file`, as fact roots. A file that is not one EDN vector of nodes,
-   a sort nothing declares, a slot the sort lacks, a value its slot's type refuses, a required slot
-   left empty, several values in a slot holding one, or two nodes sharing an id — each throws,
-   naming the file."
+(defn- read-nodes
+  "The nodes of the facts file `file`, validated as one EDN vector of nodes with distinct ids."
   [file]
   (let [nodes (try (edn/read-string (slurp (io/file file)))
                    (catch Exception e (refuse! file (str "not EDN — " (ex-message e)) {})))]
@@ -104,10 +108,26 @@
       (refuse! file (str "not a facts file — " (pr-str (me/humanize (m/explain FileSchema nodes)))) {}))
     (doseq [[i ns] (group-by :id nodes) :when (next ns)]
       (refuse! file (str "the id " i " names two nodes") {:id i}))
-    (mapv #(node-root file %) nodes)))
+    nodes))
 
-(defn ^{:malli/schema [:=> [:cat [:map-of :string [:sequential :any]]] [:map-of :string [:vector :any]]]}
+(defn ^{:malli/schema [:=> [:cat :any [:? [:set :string]]] [:vector :any]]}
+  read-facts
+  "The nodes of the facts file `file`, as fact roots. A file that is not one EDN vector of nodes,
+   a sort nothing declares, a slot the sort lacks, a value its slot's type refuses, a required slot
+   left empty, several values in a slot holding one, or two nodes sharing an id — each throws,
+   naming the file. An element slot naming an id in `known` (the ids the model holds; none by
+   default) points at that node; any other id is a `Produced` mention."
+  ([file] (read-facts file #{}))
+  ([file known]
+   (let [nodes (read-nodes file)
+         known (into known (map :id) nodes)]
+     (mapv #(node-root file known %) nodes))))
+
+(defn ^{:malli/schema [:=> [:cat [:map-of :string [:sequential :any]] [:? [:set :string]]] [:map-of :string [:vector :any]]]}
   planes
-  "`{plane [file …]}` as `{plane roots}`: every file's nodes on the plane it was named for."
-  [by-plane]
-  (into {} (for [[plane files] by-plane] [plane (vec (mapcat read-facts files))])))
+  "`{plane [file …]}` as `{plane roots}`: every file's nodes on the plane it was named for. An element
+   slot naming a node of any of the files, or an id in `known`, points at that node."
+  ([by-plane] (planes by-plane #{}))
+  ([by-plane known]
+   (let [known (into known (for [[_ files] by-plane, f files, n (read-nodes f)] (:id n)))]
+     (into {} (for [[plane files] by-plane] [plane (vec (mapcat #(read-facts % known) files))])))))

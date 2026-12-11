@@ -184,3 +184,29 @@
                               "cljs" (digest "(inc x)" "(- x 2)")}]
         (is (not= (before "twice") (after "twice")) (str branch ": the namespace's moves"))
         (is (not= (before "twice/f") (after "twice/f")) (str branch ": and so does the function's"))))))
+
+(deftest a-function-source-digest-moves-with-what-it-does-not-how-it-is-written
+  (testing "rewording a docstring, reflowing or commenting a function leaves its source digest and
+            its namespace's; a change to its body or arguments moves both."
+    (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-doc"
+                                                               (make-array java.nio.file.attribute.FileAttribute 0)))
+          file   (str dir "/doc.clj")
+          digest (fn [src]
+                   (spit file (str "(ns doc)\n\n" src "\n"))
+                   (into {} (for [[id iv] (:roots (tc/extract-roots [dir]))
+                                  :when (#{"doc" "doc/f"} id)]
+                              [id (get-in iv [:scalars :digest/source])])))
+          before (digest "(defn f\n  \"Adds one.\"\n  [x]\n  (inc x))")]
+      (is (some? (before "doc/f")))
+      (doseq [[what src] {"docstring reworded" "(defn f\n  \"Returns x plus one.\"\n  [x]\n  (inc x))"
+                          "reflowed"           "(defn f \"Adds one.\" [x] (inc x))"
+                          "commented"          "(defn f\n  \"Adds one.\"\n  [x]\n  ;; cheap\n  (inc x))"
+                          "doc in attr map"    "(defn f\n  {:doc \"Adds one, differently.\"}\n  [x]\n  (inc x))"}]
+        (let [after (digest src)]
+          (is (= (before "doc/f") (after "doc/f")) (str what ": the function's stays"))
+          (is (= (before "doc") (after "doc")) (str what ": and so does the namespace's"))))
+      (doseq [[what src] {"body"      "(defn f\n  \"Adds one.\"\n  [x]\n  (+ x 2))"
+                          "arguments" "(defn f\n  \"Adds one.\"\n  [x y]\n  (inc x))"}]
+        (let [after (digest src)]
+          (is (not= (before "doc/f") (after "doc/f")) (str what ": the function's moves"))
+          (is (not= (before "doc") (after "doc")) (str what ": and the namespace's")))))))
