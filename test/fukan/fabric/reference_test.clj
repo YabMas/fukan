@@ -174,3 +174,21 @@
                (name (:tag sd)))]
     (is (seq tier))
     (is (empty? (remove #(.startsWith ^String % "fabric-") tier)))))
+
+(deftest a-held-calculus-answers-as-a-derived-one
+  ;; the report reads the calculus with its strata held (`cq/with-held`): holding may change what a
+  ;; question costs, never what it answers — every status relation, held or not, the same rows
+  (let [cq     (requiring-resolve 'fukan.cozo.query/with-held)
+        strata @(requiring-resolve 'fukan.fabric.liveness/strata)
+        unary  '[holds met wanted live due moot rootcause compound formed rebutted disputed open
+                 activated exposed reoriented unassigned irrelevant orphan unaccounted
+                 computed-unanswered]
+        binary '[live-ob due-ob moot-ob rootcause-ob met-ob wanted-ob]
+        read   (fn [db] (merge (into {} (for [r unary] [r (f/names db r)]))
+                               (into {} (for [r binary] [r (f/pairs db r)]))))
+        db     (db)
+        plain  (read db)]
+    (is (some seq (vals plain)) "the reference model answers something in these relations")
+    (is (= plain (cq db strata #(read db))))
+    (testing "and releases what it held: the same questions afterwards answer the same"
+      (is (= plain (read db))))))

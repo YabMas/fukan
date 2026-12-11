@@ -26,7 +26,6 @@
    never a verdict."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
-            [fukan.canvas.core.structure :as s]
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.cozo.build :as cozo-build]
@@ -69,8 +68,20 @@
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
 
-(defn- q [db query & args]
-  (apply cq/q query db (s/vocab-rules) args))
+(defn- q
+  "`query` over `db`. Its `%` is bound to no rules of its own: the vocabulary's are in every
+   program already, and handing them over again only compiled the whole vocabulary into each one."
+  [db query & args]
+  (apply cq/q query db [] args))
+
+(def ^:private strata
+  "The calculus's relations the reading asks about or builds on, in dependency order: each is
+   derived once per reading and held (`cq/with-held`), rather than once per question. Without it
+   every status the report reads derived `wanted`, `met` and the realization join from nothing
+   again — about forty times a reading."
+  '[fabric-resolves fabric-realizes-link fabric-claim-owner fabric-latest fabric-holds fabric-open
+    fabric-rebutted fabric-disputed fabric-wanted fabric-met fabric-obligation fabric-met-ob
+    fabric-wanted-ob fabric-due fabric-rootcause fabric-due-ob fabric-rootcause-ob fabric-moot])
 
 (defn- one
   "Every eid in the unary tier relation §9.5 names `rel`."
@@ -140,11 +151,8 @@
                 (q db '[:find ?i ?d :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-claim-reads ?c ?n)
                         [?n :entity/id ?i] [?n :digest/self ?d]]))))
 
-(defn ^{:malli/schema [:=> [:cat :any :map] :map]}
-  report
-  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code.
-   `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
-   from this reading traces what it read at this revision."
+(defn- reading
+  "`report`'s answer, read with the calculus held."
   [db {:keys [code?]}]
   (let [ent      (memoize (fn [e] (cq/entity db e)))
         ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
@@ -153,6 +161,7 @@
                                   [?l :entity/name ?ln]]))
         live     (one db 'live)       due (one db 'due)       moot (one db 'moot)
         root     (one db 'rootcause)  compound (one db 'compound)
+        root-ob  (two db 'rootcause-ob)
         holds    (one db 'holds)
         failed   (into (set (map first (q db '[:find ?x :in $ % :where (fabric-latest ?s "truth" ?e)
                                                 [?e :val/verdict "fails"] (identity ?x ?s)])))
@@ -211,7 +220,7 @@
                     (cond-> {:node (ledger/obligation-id (:id (ident l)) (:id (ident c)))
                              :kind :obligation :link (:name (ident l)) :claim (:name (ident c))
                              :status status}
-                      (= :due status) (assoc :root-cause (contains? (two db 'rootcause-ob) [l c]))))
+                      (= :due status) (assoc :root-cause (contains? root-ob [l c]))))
                   ;; every argument the model holds: what it argues for, from which premises, and
                   ;; whether it stands — so a harness can ask about an argument as about a claim
                   (for [[j t] justs]
@@ -260,14 +269,22 @@
      ;; the code a design already covers from the part it does not
      :realized (if code?
                  (into (sorted-map)
-                       (for [[k es] (grouped (q db '[:find ?k ?e :in $ % :where [?k :val/plane "code"]
-                                                    (fabric-realizes-link ?k ?e)]))]
+                       (for [[k es] (grouped (q db '[:find ?k ?e :in $ % :where (fabric-realizes-link ?k ?e)
+                                                    [?k :val/plane "code"]]))]
                          [(:entity/id (ent k)) (vec (sort (keep #(:entity/id (ent %)) es)))]))
                  {})
      :digests (merge (digests db)
                      ;; the code a footprint holds, so a harness can trace it at this revision
                      (into {} (for [x (distinct (mapcat val prints)) :let [e (ent x)] :when (:digest/self e)]
                                 [(:entity/id e) (:digest/self e)])))}))
+
+(defn ^{:malli/schema [:=> [:cat :any :map] :map]}
+  report
+  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code.
+   `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
+   from this reading traces what it read at this revision."
+  [db opts]
+  (cq/with-held db strata #(reading db opts)))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?
