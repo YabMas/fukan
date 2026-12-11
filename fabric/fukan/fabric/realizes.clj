@@ -58,9 +58,13 @@
   [(is ?l ::Realizes) (lower ?l ?x) (upper ?l ?y) (fabric-resolves ?x ?lower) (fabric-resolves ?y ?upper)])
 
 (defrelation :fabric-realizes-link
-  "`?lower` realizes `?upper` — through some link, formal or not."
+  "`?lower` realizes `?upper` — through some link, formal or not, or because the code `?lower` is
+   the realization a correspondence pairs with the design element `?upper` (a namespace with its
+   Module, a function with its Operation): a design written in a canvas says what code realizes it
+   by correspondence, a design held as facts by `Realizes` links, and the fabric reads both alike."
   [?lower ?upper]
-  [(fabric-realizes-ends ?l ?lower ?upper)])
+  [(fabric-realizes-ends ?l ?lower ?upper)]
+  [(corresponds ?upper ?lower)])
 
 (defrelation :fabric-obligation
   "ω(`?l`, `?c`) exists: `?l` is formal, `?c` is a claim of its upper element, and `?l` does not

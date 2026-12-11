@@ -1,0 +1,101 @@
+(ns fukan.fabric.facts-design-test
+  "A design held as FACTS reads as a design authored in a canvas does: what a facts node names by
+   id is that node, so its Done-when parts, links, obligations, cancellations and justifications
+   take part in the calculus. And code a design itemizes is flagged where the design does not
+   account for it."
+  (:require [clojure.java.io :as io]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [fukan.model.extraction :as extraction]
+            [fukan.fabric.facts :as facts]
+            [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.support :as f]
+            [fukan.infra.model]))
+
+;; The code plane is read by the composition's extractor. Another test may register its own into
+;; the one slot, so this one installs the composition's for its run and puts back what it found.
+(use-fixtures :once
+  (fn [t]
+    (let [was @@#'extraction/fact-extractor]
+      (extraction/register-fact-extractor! @#'fukan.infra.model/extract-project-facts)
+      (try (t) (finally (extraction/register-fact-extractor! was))))))
+
+(defn- facts-file [nodes]
+  (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-design-" (System/nanoTime) ".edn"))
+    (spit (pr-str nodes))))
+
+(def ^:private intent
+  [{:sort :fukan.fabric.level/Level :id "lv-intent" :doc "What it is for." :slots {:produced-on "intent"}}
+   {:sort :fukan.common.vocab.grouping/Grouping :id "goal" :doc "The goal." :slots {:child ["part-1" "part-2"]}}
+   {:sort :fukan.common.vocab.grouping/Grouping :id "part-1" :doc "Part one."}
+   {:sort :fukan.common.vocab.grouping/Grouping :id "part-2" :doc "Part two."}
+   {:sort :fukan.fabric.claim/Claim :id "done-1" :doc "Runs show." :slots {:owner "part-1" :reads ["part-1"] :kind "guarantee" :source "judged"}}
+   {:sort :fukan.fabric.claim/Claim :id "done-2" :doc "Runs sort." :slots {:owner "part-2" :reads ["part-2"] :kind "guarantee" :source "judged"}}])
+
+(def ^:private design
+  [{:sort :fukan.fabric.level/Level :id "lv-design" :doc "How it is built." :slots {:above "lv-intent" :member ["store"]}}
+   {:sort :fukan.common.vocab.grouping/Grouping :id "store" :doc "The store."}
+   {:sort :fukan.fabric.claim/Claim :id "keeps" :doc "The store keeps every run." :slots {:owner "store" :reads ["store"] :kind "guarantee" :source "judged"}}
+   {:sort :fukan.fabric.realizes/Realizes :id "r-1" :slots {:lower "store" :upper "part-1" :formal true}}
+   {:sort :fukan.fabric.realizes/Realizes :id "r-2" :slots {:lower "store" :upper "part-2" :formal true :cancels ["done-2"]}}
+   {:sort :fukan.fabric.realizes/Obligation :id "ob-1" :slots {:link "r-1" :claim "done-1"}}
+   {:sort :fukan.fabric.justification/Justification :id "j-1" :doc "Keeping every run shows them."
+    :slots {:owner "store" :target "ob-1" :premises ["keeps"] :form "fulfilment"}}])
+
+(defn- model [records]
+  (f/build [] records (facts/planes {"intent" [(facts-file intent)] "design" [(facts-file design)]})))
+
+(deftest a-design-held-as-facts-meets-what-it-names
+  (let [db0  (model [])
+        ev   (fn [db id subject & kv] (apply f/evidence db id subject :holds 1 kv))
+        recs (fn [db] [(ev db "e1" "keeps" :aspect :form) (ev db "e2" "keeps") (ev db "e3" "j-1")])
+        db   (model (recs db0))]
+    (testing "a cancelled part reaches the element as no obligation; the other does"
+      (is (= #{["r-1" "done-1"]} (f/pairs db0 'obligation))))
+    (testing "the justification the facts declare, its target and premise named by id, meets the obligation"
+      (is (= #{["r-1" "done-1"]} (f/pairs db0 'due-ob)) "unmet before any evidence")
+      (is (= #{["r-1" "done-1"]} (f/pairs db 'live-ob)) "met once the premise and the argument hold"))
+    (testing "the part's claim serves nothing below it, yet sits at the top: not irrelevant"
+      (is (not-any? #{"done-1" "done-2"} (f/names db 'irrelevant))))
+    (testing "the premise serves the obligation"
+      (is (contains? (f/names db 'serves) "keeps"))
+      (is (= ["r-1⊗done-1"] (:serves (some #(when (= "keeps" (:node %)) %)
+                                             (:nodes (liveness/report db {:code? false})))))
+          "and the reading names which obligation it serves"))
+    (testing "the reading carries each argument: its target, its premises, whether it stands"
+      (let [row #(some (fn [n] (when (= "j-1" (:node n)) n)) (:nodes (liveness/report % {:code? false})))]
+        (is (= {:target "r-1⊗done-1" :premises ["keeps"] :status :unjudged}
+               (select-keys (row db0) [:target :premises :status])))
+        (is (= :holds (:status (row db))))))))
+
+(deftest code-a-design-itemizes-but-does-not-account-for-is-flagged
+  (let [dir  (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-code-" (System/nanoTime))) .mkdirs)
+        src  (io/file dir "src")
+        _    (io/make-parents (io/file src "shop" "x"))
+        _    (spit (io/file src "shop" "store.clj")
+                   "(ns shop.store)\n(defn- keep? [r] (:id r))\n(defn runs [db] (filter keep? db))\n(defn add [db r] (conj db r))\n(defn clear [db] [])\n")
+        dsg  (facts-file [{:sort :fukan.common.vocab.grouping/Grouping :id "store-runs" :doc "runs."}
+                          {:sort :fukan.common.vocab.grouping/Grouping :id "store-add" :doc "add."}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-runs" :slots {:lower "shop.store/runs" :upper "store-runs"}}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-add" :slots {:lower "shop.store/add" :upper "store-add"}}
+                          {:sort :fukan.fabric.claim/Claim :id "runs-ids" :doc "runs returns only runs with an id."
+                           :slots {:owner "store-runs" :reads ["store-runs"] :kind "guarantee" :source "judged"}}])
+        ldg  (doto (io/file dir "ledger.edn") (spit ""))
+        rep  (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
+                                               :facts {"design" [(str dsg)]}})
+                              {:code? true})]
+    (is (= ["shop.store/clear"] (get-in rep [:flags :unaccounted]))
+        "the public function no operation names; never the private one, nor those the design names")
+    (is (= {"shop.store/add" ["store-add"] "shop.store/runs" ["store-runs"]} (:realized rep))
+        "the reading says which element each piece of code realizes")
+    (let [row (some #(when (= "runs-ids" (:node %)) %) (:nodes rep))]
+      (is (= ["shop.store/keep?" "shop.store/runs" "store-runs"] (:footprint row))
+          "a claim's footprint: the element it reads, the function realizing it and the private one that calls")
+      (is (every? (:digests rep) (:footprint row)) "each traced at the reading's digest"))
+    (testing "the code read as chosen files rather than a root answers the same"
+      (spit (io/file src "shop" "other.clj") "(ns shop.other)\n(defn unrelated [] 1)\n")
+      (let [rep2 (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"]
+                                                   :src (str (io/file src "shop" "store.clj"))
+                                                   :ledger [(str ldg)] :facts {"design" [(str dsg)]}})
+                                  {:code? true})]
+        (is (= ["shop.store/clear"] (get-in rep2 [:flags :unaccounted])))
+        (is (not-any? #(= "shop.other/unrelated" %) (keys (:digests rep2))) "nothing outside the files is read")))))

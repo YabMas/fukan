@@ -365,10 +365,50 @@
                                (subvec lines row (dec end-row))
                                [(clip (lines (dec end-row)) 0 (dec end-col))]))))))
 
+(def ^:private documented-heads
+  "The definition heads whose third element, when a string followed by more, is a docstring."
+  #{"defn" "defn-" "defmacro" "defmulti" "def" "defprotocol" "ns"})
+
+(defn- undocumented
+  "`form` without its docstring or its `:doc` attribute, when it is a definition that can carry one."
+  [form]
+  (let [head (when (seq? form) (first form))]
+    (if (and (symbol? head) (documented-heads (name head)))
+      (let [[h nm & more] form
+            more (if (and (string? (first more)) (next more)) (rest more) more)
+            more (if (map? (first more))
+                   (let [m (dissoc (first more) :doc)] (if (seq m) (cons m (rest more)) (rest more)))
+                   more)]
+        (list* h nm more))
+      form)))
+
+(defn- read-text
+  "Every top-level form of `text`, read as `read-forms` reads a file, or nil when it will not read."
+  [^String text]
+  (try
+    (let [rdr (reader-types/string-push-back-reader text)]
+      (binding [reader/*alias-map*    alias-ns
+                reader/*data-readers* (fn [tag] #(tagged-literal tag %))
+                reader/*read-eval*    false]
+        (loop [acc []]
+          (let [form (reader/read {:eof ::eof :read-cond :preserve} rdr)]
+            (if (= ::eof form) acc (recur (conj acc form)))))))
+    (catch Throwable _ nil)))
+
+(defn- definition-text
+  "What a digest is taken over: the forms of `text` READ (permissively, as `read-forms` reads) and
+   printed back without a definition's docstring, its `:doc` attribute or any metadata — so
+   rewording a docstring, reflowing whitespace or editing a comment does not move it, and a change
+   to what the code DOES does. `text` itself when it will not read."
+  [^String text]
+  (if-let [forms (seq (read-text text))]
+    (binding [*print-meta* false] (str/join "\n" (map (comp pr-str undocumented) forms)))
+    text))
+
 (defn- source-digests
   "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each var's
    defining forms (every one of `var-defs` under its name, whatever macro wrote it, in filename then
-   source order) and of each namespace's file text
+   source order) and of each namespace's file text, each as `definition-text` — read, without docstrings
    (several files, as a `.clj` beside a `.cljs`, hashed in filename order). Positions order the
    texts but are not hashed, so editing one function's body moves exactly that function's digest
    and its namespace's."
@@ -387,11 +427,11 @@
                                       (map (fn [v] [[(:filename v) (:row v) (:col v)] v]))
                                       (into (sorted-map))
                                       vals
-                                      (keep #(some-> (lines (:filename %)) (form-text %))))]
+                                      (keep #(some-> (lines (:filename %)) (form-text %) definition-text)))]
                         :when (seq ts)]
                     [k (text-digest (str/join "\u0000" ts))]))
      :ns (into {} (for [[n fs] files
-                        :let [ts (keep texts (sort fs))]
+                        :let [ts (keep #(some-> (texts %) definition-text) (sort fs))]
                         :when (seq ts)]
                     [n (text-digest (str/join "\u0000" ts))]))}))
 

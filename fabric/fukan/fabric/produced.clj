@@ -23,10 +23,10 @@
   [(is ?x ::Produced) [?x :val/id ?i] (identity ?n ?i)])
 
 (defrelation :fabric-resolves
-  "An element slot's target `?x`, read as the node `?n` it means: itself when authored, the node a
-   `Produced` mention names otherwise."
+  "An element slot's target `?x`, read as the node `?n` it means: itself when it is a node — authored,
+   or a fact a facts file pointed at — the node a `Produced` mention names otherwise."
   [?x ?n]
-  [(design ?x) (not (is ?x ::Produced)) (identity ?x ?i) (identity ?n ?i)]
+  [[?x :structure/of ?_k] (not (is ?x ::Produced)) (identity ?x ?i) (identity ?n ?i)]
   [(fabric-denotes ?x ?n)])
 
 (defrelation :fabric-unresolved

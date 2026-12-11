@@ -31,7 +31,7 @@
                                         [--plane domain] [--spec-dirs canvas] [--out view.png]
                                         [--explorer http://localhost:7410/]
      clojure -M:fukan -m fukan.cli selection [--spec-dirs canvas]
-     clojure -M:fukan -m fukan.cli liveness [--src src] [--spec-dirs canvas] --ledger <file>[,<file>…] [--facts <plane>=<file> …]
+     clojure -M:fukan -m fukan.cli liveness [--src src[,path…]] [--spec-dirs canvas] --ledger <file>[,<file>…] [--facts <plane>=<file> …]
                                             [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
 
@@ -628,7 +628,8 @@
           report (requiring-resolve 'fukan.fabric.liveness/report)
           quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
           text   (requiring-resolve 'fukan.fabric.liveness/text)
-          code?  (boolean (and src (.exists (java.io.File. ^String src))))
+          ;; `--src` may name several paths, comma-separated: code was read when any of them exists
+          code?  (boolean (and src (some #(.exists (java.io.File. ^String %)) (str/split src #","))))
           answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts}) {:code? code?})]
       {:ok  (quiet? answer)
        :out (if (= :text format)
