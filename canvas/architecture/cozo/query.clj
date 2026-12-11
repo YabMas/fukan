@@ -43,6 +43,18 @@
     {:signature [:=> [:catn [:query :any] [:db db/CozoDb] [:inputs [:* :any]]] :any]
      :performs  [:throws :state]
      :delegates [compile-body vocab-index buckets-of db/q]})
+  (Operation hold! "Evaluate vocabulary relations, in order, once each into stored relations of the db, and answer what `*held*` is bound to — so every later query reaching one reads its rows instead of deriving them again. Each is evaluated with the ones before it held."
+    {:signature [:=> [:catn [:db db/CozoDb] [:syms [:sequential :symbol]]] :map]
+     :performs  [:throws :state]                   ; writes stored relations; refuses a name it cannot hold
+     :delegates [compile-body vocab-index buckets-of kstructure/vocab-rules kstructure/rule-name db/q]})
+  (Operation release! "Drop the stored relations `hold!` put on the db."
+    {:signature [:=> [:catn [:db db/CozoDb] [:held :map]] :nil]
+     :performs  [:state]
+     :delegates [db/q]})
+  (Operation with-held "Call a fn with relations held on the db, releasing them after — a reading that asks many questions of one derived calculus pays for each stratum once."
+    {:signature [:=> [:catn [:db db/CozoDb] [:syms [:sequential :symbol]] [:f :any]] :any]
+     :performs  [:throws :state]
+     :delegates [hold! release!]})
   ;; `violation-names` (worklist reader) moved to `cozo-law` beside `check`/`violations-of` — it reads
   ;; check results, so it belongs with evaluation, not the compiler.
   (Operation entity "Resolve an eid to its typed attribute map — the d/entity replacement. The eid reads in the atom's KEY position, so the read is a seek; a non-Int one is refused rather than silently matching every row."

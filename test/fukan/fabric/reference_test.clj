@@ -4,7 +4,9 @@
 
    The ledger is built in two passes because an acceptance or a verdict ON a rebuttal names the
    rebuttal's digest, and a rebuttal's digest exists only once it is a node."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.edn :as edn]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [fukan.cozo.law :as law]
             [fukan.fabric.support :as f]
             [fukan.fabric.reference-model :as rm]))
@@ -174,3 +176,27 @@
                (name (:tag sd)))]
     (is (seq tier))
     (is (empty? (remove #(.startsWith ^String % "fabric-") tier)))))
+
+(deftest a-held-calculus-answers-as-a-derived-one
+  ;; the report reads the calculus with its strata held (`cq/with-held`): holding may change what a
+  ;; question costs, never what it answers — every status relation, held or not, the same rows
+  (let [cq     (requiring-resolve 'fukan.cozo.query/with-held)
+        strata @(requiring-resolve 'fukan.fabric.liveness/strata)
+        unary  '[holds met wanted live due moot rootcause compound formed rebutted disputed open
+                 activated exposed reoriented unassigned irrelevant orphan unaccounted
+                 computed-unanswered]
+        binary '[live-ob due-ob moot-ob rootcause-ob met-ob wanted-ob]
+        read   (fn [db] (merge (into {} (for [r unary] [r (f/names db r)]))
+                               (into {} (for [r binary] [r (f/pairs db r)]))))
+        db     (db)
+        plain  (read db)]
+    (is (some seq (vals plain)) "the reference model answers something in these relations")
+    (is (= plain (cq db strata #(read db))))
+    (testing "and releases what it held: the same questions afterwards answer the same"
+      (is (= plain (read db))))))
+
+(deftest the-printed-reading-reads-back-as-the-reading
+  (let [r   ((requiring-resolve 'fukan.fabric.liveness/report) (db) {:code? true})
+        out ((requiring-resolve 'fukan.fabric.liveness/edn) r)]
+    (is (= r (edn/read-string out)))
+    (is (< 1 (count (str/split-lines out))) "an entry to a line, not one line")))

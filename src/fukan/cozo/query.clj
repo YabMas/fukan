@@ -715,15 +715,35 @@
         (reset! vocab-index-cache {:gen gen :buckets *attr-buckets* :index idx})
         idx))))
 
+(def ^:dynamic *held*
+  "rule-name → `{:rel :arity}` for the derived relations HELD on the db being queried: evaluated
+   once into a stored relation (`hold!`), so a program that reaches one reads its rows instead of
+   deriving them again. Bound by `with-held`; nil everywhere else.
+
+   Why it exists: every `q` is a program of its own, and Cozo evaluates the rules a program holds
+   from nothing each time. A reading that asks forty questions of one stratified calculus — the
+   fabric's `liveness` report — paid for `wanted`, `met` and the realization join forty times
+   over; held, it pays once."
+  nil)
+
+(defn- held-line
+  "The rule definition a held relation compiles to: a read of the stored relation holding it."
+  [nm {:keys [rel arity]}]
+  (let [vs (str/join ", " (map #(str "h" %) (range arity)))]
+    (str nm "[" vs "] := *" rel "[" vs "]")))
+
 (defn- closure
-  "The set of vocab-rule names reachable from `seeds` through the index's `:refs`."
+  "The set of vocab-rule names reachable from `seeds` through the index's `:refs`. A HELD name is
+   reached but not walked through: its rows are stored, so what it calls is not needed."
   [index seeds]
   (loop [seen #{}, todo (vec seeds)]
     (if-let [n (peek todo)]
       (let [todo (pop todo)]
-        (if (or (seen n) (not (contains? index n)))
-          (recur seen todo)
-          (recur (conj seen n) (into todo (:refs (index n))))))
+        (cond
+          (seen n)                   (recur seen todo)
+          (contains? *held* n)       (recur (conj seen n) todo)
+          (not (contains? index n))  (recur seen todo)
+          :else                      (recur (conj seen n) (into todo (:refs (index n))))))
       seen)))
 
 (defn- dewild
@@ -776,12 +796,16 @@
    `outer-vars` (find vars / law offenders) counting toward grouping inference."
   [where extra-rules index outer-vars]
   (let [{where* :where extra-rules :rules inl :inline} (body-as-compiled where extra-rules index outer-vars)
+        ;; a held relation's definitions are its stored rows: a `%` rule defining it is not compiled
+        extra-rules         (cond->> extra-rules
+                              *held* (remove #(contains? *held* (rname (ffirst %)))))
         [rule-lines erefs]  (reduce (fn [[lines refs] r]
                                       (let [[l rf] (compile-rule (dewild r) inl)]
                                         [(into lines l) (into refs rf)]))
                                     [[] #{}] extra-rules)
         [body extra wrefs]  (compile-clauses where*)
-        vocab-lines         (mapcat #(:lines (index %)) (closure index (into erefs wrefs)))]
+        vocab-lines         (mapcat #(if-let [h (get *held* %)] [(held-line % h)] (:lines (index %)))
+                                    (closure index (into erefs wrefs)))]
     [(distinct (concat vocab-lines rule-lines extra)) body]))
 
 (def ^:private attr-bucket-cache
@@ -1135,6 +1159,8 @@
                              {:code (:code data) :engine-message (:message data)}))
              (throw e))))))
 
+(declare compiled)
+
 (defn ^{:malli/schema [:=> [:cat :any :CozoDb [:* :any]] :any]}
   q
   "Run datalog `query` over the Cozo db `db`: the compiled datalog subset fukan uses —
@@ -1147,6 +1173,16 @@
    A query the engine refuses throws a plain-text sentence naming the engine's error code, and
    the offending clause as it was written where the refusal is about one (`refusal`)."
   [query db & inputs]
+  (let [{:keys [find program] :as c} (compiled query db inputs)
+        rows (run db program (:where c) (:substituted c) (:rules c) (find-vars find) (:kept c))]
+    (if (collection-find? find)
+      (vec (distinct (map first rows)))
+      (set rows))))
+
+(defn- compiled
+  "`query` compiled against `db` with `inputs`: its CozoScript `:program`, and what a refusal of
+   it is attributed against (`run`)."
+  [query db inputs]
   (let [{:keys [find in where]} (split-query query)
         {:keys [rules subst]}   (bind-inputs in inputs)
         subst   (into {} (map (fn [[k v]] [k (resolve-param db v)]) subst))
@@ -1159,12 +1195,59 @@
         (binding [*attr-buckets* (buckets-of db)]
           (let [index (vocab-index)]
             (conj (compile-body where* (vec rules) index (find-vars find)) (::kept index))))
-        head    (str/join ", " (map cvar (find-vars find)))
-        program (str (str/join "\n" rule-lines) "\n?[" head "] := " body)
-        rows    (run db program where substituted rules (find-vars find) kept)]
-    (if (collection-find? find)
-      (vec (distinct (map first rows)))
-      (set rows))))
+        head    (str/join ", " (map cvar (find-vars find)))]
+    {:find find :where where :substituted substituted :rules rules :kept kept
+     :program (str (str/join "\n" rule-lines) "\n?[" head "] := " body)}))
+
+;; ── held relations: a derived relation evaluated once, read by every later query ──────────────
+
+(defn- arity-of
+  "The head arity every vocabulary definition of the rule `sym` shares — nil when it has none, or
+   an aggregate head, which is no set of rows to hold."
+  [sym]
+  (let [heads (for [[head] (structure/vocab-rules) :when (= sym (first head))] (rest head))]
+    (when (and (seq heads) (apply = (map count heads)) (every? #(every? dvar? %) heads))
+      (count (first heads)))))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :symbol]] :map]}
+  hold!
+  "Evaluate each vocabulary relation of `syms`, in order, into a stored relation of `db`, and
+   return what `*held*` is bound to so queries read them: `{rule-name {:rel :arity}}`. Each is
+   evaluated with the ones before it already held, so a list in dependency order derives each
+   stratum once. Release them with `release!` (`with-held` does both).
+
+   Holding changes what a query costs, never what it answers: a held relation's rows are exactly
+   what its rules derive over `db` as it is. So `db` must not be written while they are held."
+  [db syms]
+  (reduce (fn [held sym]
+            (let [n   (or (arity-of sym)
+                          (throw (ex-info (str "cannot hold " sym " — no vocabulary relation of plain head vars by that name")
+                                          {:relation sym})))
+                  nm  (rname sym)
+                  rel (str "held_" (subs nm 2))
+                  vs  (mapv #(symbol (str "?h" %)) (range n))
+                  {:keys [program]} (binding [*held* held]
+                                      (compiled (vec (concat [:find] vs [:where (apply list sym vs)])) db nil))]
+              (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}"))
+              (assoc held nm {:rel rel :arity n})))
+          (or *held* {}) syms))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb :map] :nil]}
+  release!
+  "Drop the stored relations `held` (`hold!`) put on `db`."
+  [db held]
+  (doseq [{:keys [rel]} (vals held)]
+    (db/q db (str "::remove " rel)))
+  nil)
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :symbol] :any] :any]}
+  with-held
+  "Call `(f)` with the relations `syms` held on `db` (`hold!`), and release them after. `f`'s
+   answer must be realized inside it: a lazy query that runs after the release derives again."
+  [db syms f]
+  (let [held (hold! db syms)]
+    (try (binding [*held* held] (f))
+         (finally (release! db (apply dissoc held (keys *held*)))))))
 
 ;; ── entity: eid → attribute map (the d/entity replacement) ─────────────────────
 (defn ^{:malli/schema [:=> [:cat :CozoDb :any] :any]}

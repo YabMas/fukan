@@ -628,13 +628,14 @@
           report (requiring-resolve 'fukan.fabric.liveness/report)
           quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
           text   (requiring-resolve 'fukan.fabric.liveness/text)
+          edn    (requiring-resolve 'fukan.fabric.liveness/edn)
           ;; `--src` may name several paths, comma-separated: code was read when any of them exists
           code?  (boolean (and src (some #(.exists (java.io.File. ^String %)) (str/split src #","))))
           answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts}) {:code? code?})]
       {:ok  (quiet? answer)
        :out (if (= :text format)
               (str (text answer) "\n")
-              (with-out-str (pp/pprint answer)))})))
+              (edn answer))})))
 
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:

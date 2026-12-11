@@ -11,8 +11,16 @@
    language writes its own composition root and registers its own extractor. The type dialect
    needs no wiring — `fukan.common.typing.malli` self-registers when it loads (required below to
    guarantee it is). `check` is not wired: it lives in `fukan.cozo.law` (the engine) and callers
-   require it directly — no registry."
-  (:require [fukan.common]
+   require it directly — no registry.
+
+   The Clojure facts it registers are remembered on disk (`remembered-roots`, under
+   `$FUKAN_CACHE_DIR` or the JVM's temp dir) by a key naming everything they are a function of, so
+   a tree read again unchanged is not extracted again."
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
+            [fukan.common]
+            [fukan.canvas.core.substrate :as sub]
             [fukan.model.extraction :as extraction]
             [fukan.model.pipeline :as pipeline]
             [fukan.cozo.db :as cozo-db]
@@ -26,6 +34,110 @@
 ;; One slot, because a Lexicon view points at the namespace declaring it by name, and a reference
 ;; across planes resolves only when both sets of roots assemble together. The Lexicon producer
 ;; adds nothing for a project that does not declare its domain with the Lexicon library.
+;; ── the Clojure extraction, remembered ───────────────────────────────────────────────────────
+;; Extraction is most of what a build with code costs (clj-kondo's analysis alone is ~5s over a
+;; 330-namespace tree), and a harness reads the same unchanged tree many times over — a design
+;; stage reading the fabric round after round, with only its facts and ledger moving. So the
+;; Clojure facts are kept on disk under a key naming EVERYTHING they are a function of, and read
+;; back instead of extracted again when the key recurs:
+;;
+;;   - the paths as given and the directory they are relative to (ids and filenames come from them),
+;;   - the path and bytes of every file under them (what clj-kondo and the digests read),
+;;   - every file of the clj-kondo configuration that applies (`.clj-kondo` from here upward, and
+;;     the user's own), whose `:lint-as` and hooks change what the analysis sees,
+;;   - the extractor itself: the bytes of every fukan source on the classpath, and the path of every
+;;     jar (clj-kondo's, Clojure's — a jar's path names its version).
+;;
+;; A key that recurs therefore names the same answer; anything else is extracted afresh. The
+;; Lexicon producer is not remembered: it reads vocabularies from the classpath, which no key here
+;; names, and costs a fraction of a second.
+
+(def ^:private remembered-max
+  "How many remembered extractions are kept; the oldest beyond it are deleted."
+  8)
+
+(defn- remembered-dir []
+  (io/file (or (System/getenv "FUKAN_CACHE_DIR") (System/getProperty "java.io.tmpdir"))
+           "fukan-extraction"))
+
+(defn- files-under
+  "Every regular file under `f` (itself when it is one), sorted by path, skipping `.cache` dirs."
+  [^java.io.File f]
+  (->> (file-seq f)
+       (remove (fn [^java.io.File x] (some #{".cache"} (str/split (str x) #"/"))))
+       (filter #(.isFile ^java.io.File %))
+       (sort-by str)))
+
+(defn- kondo-config-dirs
+  "The clj-kondo configuration directories that apply in this process: every `.clj-kondo` from the
+   working directory upward, and the user's own."
+  []
+  (concat (->> (iterate #(.getParentFile ^java.io.File %) (.getAbsoluteFile (io/file (System/getProperty "user.dir"))))
+               (take-while some?)
+               (map #(io/file % ".clj-kondo"))
+               (filter #(.isDirectory ^java.io.File %)))
+          (filter #(.isDirectory ^java.io.File %)
+                  [(io/file (or (System/getenv "XDG_CONFIG_HOME") (str (System/getProperty "user.home") "/.config"))
+                            "clj-kondo")])))
+
+(defn- extractor-sources
+  "What names the extractor's own code: every fukan source under each classpath directory that
+   holds a `fukan/` tree, and the path of each jar."
+  []
+  (for [entry (str/split (System/getProperty "java.class.path") (re-pattern java.io.File/pathSeparator))
+        :let  [f (io/file entry)]
+        x     (cond (.isDirectory f) (let [d (io/file f "fukan")] (when (.isDirectory d) (files-under d)))
+                    (.isFile f)      [entry])]
+    x))
+
+(defn- remembered-key
+  "The key naming everything the Clojure facts for `paths` are a function of, or nil when it could
+   not be taken."
+  [paths]
+  (try
+    (let [md   (java.security.MessageDigest/getInstance "SHA-256")
+          add! (fn [^String s] (.update md (.getBytes s "UTF-8")) (.update md (byte-array 1)))
+          file! (fn [^java.io.File f] (add! (str f)) (.update md (java.nio.file.Files/readAllBytes (.toPath f))) (.update md (byte-array 1)))]
+      (add! "fukan-extraction/1")
+      (add! (System/getProperty "user.dir"))
+      (add! (pr-str (vec paths)))
+      (doseq [p paths f (files-under (io/file p))] (file! f))
+      (doseq [d (kondo-config-dirs) f (files-under d)] (file! f))
+      (doseq [x (extractor-sources)] (if (string? x) (add! x) (file! x)))
+      (.formatHex (java.util.HexFormat/of) (.digest md)))
+    (catch Exception _ nil)))
+
+(def ^:private readers
+  {'fukan.canvas.core.substrate.InstanceValue sub/map->InstanceValue
+   'fukan.canvas.core.substrate.Ref           sub/map->Ref})
+
+(defn- remembered-roots
+  "`(extract paths)`, read back from a remembered extraction under the same key when there is one,
+   and remembered when there is not."
+  [extract paths]
+  (let [k (remembered-key paths)
+        f (when k (io/file (remembered-dir) (str k ".edn")))]
+    (or (when (and f (.isFile f))
+          (try (let [facts (edn/read-string {:readers readers} (slurp f))]
+                 (.setLastModified f (System/currentTimeMillis))
+                 facts)
+               (catch Exception _ nil)))
+        (let [facts (extract paths)]
+          (when f
+            (try
+              (let [dir (remembered-dir)
+                    tmp (io/file dir (str k ".edn.tmp" (System/nanoTime)))]
+                (.mkdirs dir)
+                (spit tmp (binding [*print-namespace-maps* false *print-meta* false *print-length* nil *print-level* nil]
+                            (pr-str facts)))
+                (java.nio.file.Files/move (.toPath tmp) (.toPath f)
+                                          (into-array java.nio.file.CopyOption [java.nio.file.StandardCopyOption/REPLACE_EXISTING
+                                                                                java.nio.file.StandardCopyOption/ATOMIC_MOVE]))
+                (doseq [old (drop remembered-max (sort-by #(- (.lastModified ^java.io.File %)) (filter #(str/ends-with? (str %) ".edn") (.listFiles dir))))]
+                  (.delete ^java.io.File old)))
+              (catch Exception _ nil)))
+          facts))))
+
 (defn- ^{:malli/schema [:=> [:cat :any] :Facts]}
   extract-project-facts
   "The project's facts for `root` — one source root, or several paths, directories or single
@@ -33,7 +145,7 @@
    domain plane."
   [root]
   (let [paths (if (sequential? root) (vec root) [root])]
-    {:planes {"code"   (:roots (target/extract-roots paths))    ; target -> fukan.common.extraction.core
+    {:planes {"code"   (:roots (remembered-roots target/extract-roots paths)) ; target -> fukan.common.extraction.core
               "domain" (:roots (lexicon/extract-roots paths))}}))
 
 (extraction/register-fact-extractor! extract-project-facts)
