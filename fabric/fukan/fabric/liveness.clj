@@ -17,6 +17,10 @@
    accepted), `:unanswered` (a computed claim no rule answers). `:root-cause` says whether its
    failure is its own (§8.5).
 
+   A justification row's `:status` is `:rebutted` (an open rebuttal aims at it), `:holds` or
+   `:unjudged`; it carries `:failed true` when its own latest valid truth evidence fails — refuted,
+   which a `:rebutted` row alone does not tell from challenged and unproven.
+
    Built without code (no `--src`), a claim that reads a node of the code plane has nothing to read:
    it is reported `:unread` — never `:due` — and listed under that flag.
 
@@ -229,6 +233,9 @@
                                               :premises (vec (sort (keep #(:entity/id (ent %)) (premises j))))
                                               :status (cond (rebut j) :rebutted (holds-of j) :holds :else :unjudged)})
                       (rebut j) (assoc :rebutted-by (vec (sort (rebut j))))
+                      ;; its own latest valid truth verdict fails: refuted, not only challenged — a
+                      ;; `:rebutted` row says an open rebuttal aims at it, whatever the evidence says
+                      (failed j) (assoc :failed true)
                       (serving j) (assoc :serves (vec (sort (serving j)))))))
         units    (let [a (one db 'activated) e (one db 'exposed) r (one db 'reoriented)]
                    (for [u (sort-by (comp str :id ident) (distinct (concat a e r)))
