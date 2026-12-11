@@ -4,6 +4,7 @@
    take part in the calculus. And code a design itemizes is flagged where the design does not
    account for it."
   (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [fukan.model.extraction :as extraction]
             [fukan.fabric.facts :as facts]
@@ -99,3 +100,40 @@
                                   {:code? true})]
         (is (= ["shop.store/clear"] (get-in rep2 [:flags :unaccounted])))
         (is (not-any? #(= "shop.other/unrelated" %) (keys (:digests rep2))) "nothing outside the files is read")))))
+
+(deftest a-body-edit-moves-what-it-edits-and-not-its-namespace
+  (let [dir  (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-ns-" (System/nanoTime))) .mkdirs)
+        src  (io/file dir "src")
+        file (io/file src "shop" "store.clj")
+        _    (io/make-parents file)
+        text (fn [add-body requires]
+               (str "(ns shop.store" requires ")\n(defn- keep? [r] (:id r))\n(defn runs [db] (filter keep? db))\n"
+                    "(defn add [db r] " add-body ")\n(def limit 10)\n"))
+        dsg  (facts-file [{:sort :fukan.common.vocab.grouping/Grouping :id "store" :doc "The store."}
+                          {:sort :fukan.common.vocab.grouping/Grouping :id "store-runs" :doc "runs."}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-ns" :slots {:lower "shop.store" :upper "store"}}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-runs" :slots {:lower "shop.store/runs" :upper "store-runs"}}
+                          {:sort :fukan.fabric.claim/Claim :id "store-keeps" :doc "The store keeps every run."
+                           :slots {:owner "store" :reads ["store"] :kind "guarantee" :source "judged"}}
+                          {:sort :fukan.fabric.claim/Claim :id "runs-ids" :doc "runs returns only runs with an id."
+                           :slots {:owner "store-runs" :reads ["store-runs"] :kind "guarantee" :source "judged"}}])
+        ldg  (doto (io/file dir "ledger.edn") (spit ""))
+        read (fn [t]
+               (spit file t)
+               (let [rep (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src)
+                                                           :ledger [(str ldg)] :facts {"design" [(str dsg)]}})
+                                          {:code? true})
+                     fp  (fn [c] (:footprint (some #(when (= c (:node %)) %) (:nodes rep))))]
+                 {:digests (:digests rep) :fp {"store-keeps" (fp "store-keeps") "runs-ids" (fp "runs-ids")}}))
+        moved (fn [a b claim] (set (filter #(not= (get-in a [:digests %]) (get-in b [:digests %]))
+                                           (get-in b [:fp claim]))))
+        before (read (text "(conj db r)" ""))]
+    (is (contains? (set (get-in before [:fp "store-keeps"])) "shop.store")
+        "a claim reading the namespace's element traces the namespace itself")
+    (testing "editing one function's body moves that function, not its namespace"
+      (let [after (read (text "(conj (vec db) r)" ""))]
+        (is (= #{"shop.store/add"} (moved before after "store-keeps")))
+        (is (= #{} (moved before after "runs-ids")) "and nothing a claim not reading it traces")))
+    (testing "what the namespace requires, or holds outside every function, moves it"
+      (is (= #{"shop.store"} (moved before (read (text "(conj db r)" " (:require [clojure.string :as str])")) "store-keeps")))
+      (is (= #{"shop.store"} (moved before (read (str/replace (text "(conj db r)" "") "limit 10" "limit 11")) "store-keeps"))))))
