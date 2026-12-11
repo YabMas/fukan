@@ -395,6 +395,18 @@
             (if (= ::eof form) acc (recur (conj acc form)))))))
     (catch Throwable _ nil)))
 
+(defn- unnumbered
+  "`printed` with the numbers the reader gave its generated symbols taken out: a `#(…)` argument
+   (`p1__4711#`) and a syntax-quote gensym (`x__4711__auto__`; `p1__4711__4712__auto__` for the one
+   inside the other). The reader numbers them from one
+   counter for the whole process, so the same text read after a different amount of other reading
+   prints differently — and a digest taken over it moved with whatever the process had loaded
+   before, not with the code."
+  [^String printed]
+  (-> printed
+      (str/replace #"(?:__\d+)+#" "__#")
+      (str/replace #"(?:__\d+)+__auto__" "__auto__")))
+
 (defn- definition-text
   "What a digest is taken over: the forms of `text` READ (permissively, as `read-forms` reads) and
    printed back without a definition's docstring, its `:doc` attribute or any metadata — so
@@ -402,7 +414,8 @@
    to what the code DOES does. `text` itself when it will not read."
   [^String text]
   (if-let [forms (seq (read-text text))]
-    (binding [*print-meta* false] (str/join "\n" (map (comp pr-str undocumented) forms)))
+    (binding [*print-meta* false]
+      (unnumbered (str/join "\n" (map (comp pr-str undocumented) forms))))
     text))
 
 (defn- source-digests

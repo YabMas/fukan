@@ -210,3 +210,22 @@
         (let [after (digest src)]
           (is (not= (before "doc/f") (after "doc/f")) (str what ": the function's moves"))
           (is (not= (before "doc") (after "doc")) (str what ": and the namespace's")))))))
+
+(deftest a-function-source-digest-is-the-same-whatever-was-read-before
+  (testing "the reader numbers a `#(…)` argument and a syntax-quote gensym from one counter for the
+            whole process; a source digest is taken over the code, so reading more first moves it not"
+    (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-gensym"
+                                                               (make-array java.nio.file.attribute.FileAttribute 0)))
+          file   (str dir "/gen.clj")
+          digest (fn [body]
+                   (spit file (str "(ns gen)\n\n(defn f [xs] " body ")\n"))
+                   (into {} (for [[id iv] (:roots (tc/extract-roots [dir]))
+                                  :when (#{"gen" "gen/f"} id)]
+                              [id (get-in iv [:scalars :digest/source])])))
+          body   "(map #(inc %) xs) `(let [y# 1] ~(map #(* 2 %) xs))"
+          before (digest body)]
+      (dotimes [_ 50] (read-string "(fn [] `(x# #(inc %)))"))
+      (is (some? (before "gen/f")))
+      (is (= before (digest body)) "the function's and the namespace's digests stand")
+      (is (not= (before "gen/f") (get (digest (str/replace body "inc" "dec")) "gen/f"))
+          "and a change to what it does still moves it"))))
