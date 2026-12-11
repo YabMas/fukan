@@ -168,7 +168,7 @@
 
 (deftest every-defining-form-counts-in-a-function-source-digest
   (testing "a `.cljc` defining `f` once per reader-conditional branch: editing EITHER branch moves
-            `f`'s source digest, not only its namespace's"
+            `f`'s source digest, and not its namespace's, which holds no function body"
     (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-cljc"
                                                                (make-array java.nio.file.attribute.FileAttribute 0)))
           file   (str dir "/twice.cljc")
@@ -182,12 +182,12 @@
       (is (some? (before "twice/f")))
       (doseq [[branch after] {"clj"  (digest "(+ x 2)" "(dec x)")
                               "cljs" (digest "(inc x)" "(- x 2)")}]
-        (is (not= (before "twice") (after "twice")) (str branch ": the namespace's moves"))
+        (is (= (before "twice") (after "twice")) (str branch ": the namespace's stays"))
         (is (not= (before "twice/f") (after "twice/f")) (str branch ": and so does the function's"))))))
 
 (deftest a-function-source-digest-moves-with-what-it-does-not-how-it-is-written
   (testing "rewording a docstring, reflowing or commenting a function leaves its source digest and
-            its namespace's; a change to its body or arguments moves both."
+            its namespace's; a change to its body or arguments moves the function's alone."
     (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-doc"
                                                                (make-array java.nio.file.attribute.FileAttribute 0)))
           file   (str dir "/doc.clj")
@@ -209,7 +209,7 @@
                           "arguments" "(defn f\n  \"Adds one.\"\n  [x y]\n  (inc x))"}]
         (let [after (digest src)]
           (is (not= (before "doc/f") (after "doc/f")) (str what ": the function's moves"))
-          (is (not= (before "doc") (after "doc")) (str what ": and the namespace's")))))))
+          (is (= (before "doc") (after "doc")) (str what ": not the namespace's")))))))
 
 (deftest a-function-source-digest-is-the-same-whatever-was-read-before
   (testing "the reader numbers a `#(…)` argument and a syntax-quote gensym from one counter for the

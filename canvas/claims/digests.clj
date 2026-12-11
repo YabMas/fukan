@@ -41,10 +41,11 @@
 
 (Claim source-digest-tracks-text
   "Every extracted function carries :digest/source, the SHA-256 of its defining forms, and every
-   extracted namespace the SHA-256 of its file's forms, each read and printed back without
-   docstrings; positions are not hashed, so editing one function's body moves exactly that
-   function's and its namespace's source digests, and rewording a docstring, a comment or the
-   layout moves neither."
+   extracted namespace the SHA-256 of its file's forms but those defining an extracted function,
+   each read and printed back without docstrings; positions are not hashed, so editing one
+   function's body moves exactly that function's source digest — not its namespace's, which moves
+   with its ns form and the forms it holds outside every function — and rewording a docstring, a
+   comment or the layout moves neither."
   {:about [extraction/extraction] :evidence "round"})
 
 (Claim digest-relations-read-stored

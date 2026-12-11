@@ -418,14 +418,33 @@
       (unnumbered (str/join "\n" (map (comp pr-str undocumented) forms))))
     text))
 
+(defn- own-text
+  "`text`'s top-level forms but the defining forms of the functions `defined?` names (a predicate of
+   the name string a form defines), printed as `definition-text` prints them — what a namespace
+   holds of its own: its `ns` form (what it requires), and every form that defines nothing extracted
+   as a node of its own (a constant, a top-level side effect). `text` itself when it will not read."
+  [^String text defined?]
+  (if-let [forms (seq (read-text text))]
+    (binding [*print-meta* false]
+      (letfn [(defines? [f]
+                (cond
+                  (reader-conditional? f) (let [branches (take-nth 2 (rest (:form f)))]
+                                            (and (seq branches) (every? defines? branches)))
+                  :else (and (seq? f) (symbol? (first f)) (symbol? (second f)) (defined? (name (second f))))))]
+        (unnumbered (str/join "\n" (for [f forms :when (not (defines? f))]
+                                     (pr-str (undocumented f)))))))
+    text))
+
 (defn- source-digests
   "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each var's
    defining forms (every one of `var-defs` under its name, whatever macro wrote it, in filename then
-   source order) and of each namespace's file text, each as `definition-text` — read, without docstrings
+   source order) and of each namespace's OWN forms (`own-text`: its file's forms but those defining
+   a function in `fn-defs`, which carries a digest of its own), each read, without docstrings
    (several files, as a `.clj` beside a `.cljs`, hashed in filename order). Positions order the
    texts but are not hashed, so editing one function's body moves exactly that function's digest
-   and its namespace's."
-  [namespace-definitions var-defs]
+   — not its namespace's, which moves with what the namespace requires, the forms it holds outside
+   every function, and (through the node's own digest) which functions it holds."
+  [namespace-definitions var-defs fn-defs]
   (let [texts (memoize (fn [file] (try (slurp file) (catch Exception _ nil))))
         lines (memoize (fn [file] (some-> (texts file) (str/split #"\n" -1) vec)))
         files (reduce (fn [m {:keys [name filename]}] (update m (str name) (fnil conj #{}) filename))
@@ -443,10 +462,11 @@
                                       (keep #(some-> (lines (:filename %)) (form-text %) definition-text)))]
                         :when (seq ts)]
                     [k (text-digest (str/join "\u0000" ts))]))
-     :ns (into {} (for [[n fs] files
-                        :let [ts (keep #(some-> (texts %) definition-text) (sort fs))]
-                        :when (seq ts)]
-                    [n (text-digest (str/join "\u0000" ts))]))}))
+     :ns (let [fns (reduce (fn [m v] (update m (str (:ns v)) (fnil conj #{}) (str (:name v)))) {} fn-defs)]
+           (into {} (for [[n fs] files
+                          :let [ts (keep #(some-> (texts %) (own-text (get fns n #{}))) (sort fs))]
+                          :when (seq ts)]
+                      [n (text-digest (str/join "\u0000" ts))])))}))
 
 (defn- with-source-digest
   "`iv` carrying `digest` as its `:digest/source` — a producer fact outside `:val/`, read by no law
@@ -482,7 +502,7 @@
         inline-sigs  (inline-signatures var-definitions)
         ;; EVERY var definition, not only the ones `fn-defining` keeps: a form defining an extracted
         ;; function's name under another macro (a `.cljc`'s `cljs.core/defn` branch) is its text too
-        src-digests  (source-digests namespace-definitions var-definitions)
+        src-digests  (source-digests namespace-definitions var-definitions fn-defs)
         op-id        (fn [mname nm] (str mname "/" nm))
         by-key       (into {} (for [[mname vs] ops-by-ns, v vs]
                                 [[(str mname) (str (:name v))] (op-id mname (:name v))]))
