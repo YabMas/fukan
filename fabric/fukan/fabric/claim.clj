@@ -105,12 +105,33 @@
   [(fabric-claim-owner ?c ?u)]
   [(fabric-obligation-owner ?l ?c ?u)])
 
+(defrelation :fabric-boundary
+  "`(fabric-boundary ?x ?x)` — `?x` stands alone: an interior that reaches it stops there, and
+   neither it nor anything below it is inside the unit above. OPEN: a vocabulary DECLARES a
+   boundary, by a derived relation feeding this head — `(defrelation :x \"…\" (:sub
+   :fabric-boundary) [?x ?x] […])`.
+
+   Owning a claim never makes one: who answers for something (`fabric-unit`) and where structure
+   stops are separate questions. Were the interior to stop at every unit, an element would turn
+   opaque to its container the moment it was given a claim, and the container's claims about it
+   would fail L9 — structure changed by nothing but ownership. Binary, with the element in both
+   columns, because an inclusion feeds a binary head (as `fabric-computed-holds`).")
+
+(defrelation :fabric-boundary-floor
+  "The floor of the open `fabric-boundary` head: a contribution deriving NOTHING, so the head
+   exists to the engine in a model that declares no boundary. It reads an attribute no structure
+   stores."
+  (:sub :fabric-boundary)
+  [?x ?x]
+  [[?x :fabric/never-bounded true]])
+
 (defrelation :fabric-inside
-  "`?x` is in the interior of the unit `?u`: reached from it by `contains`, inward, stopping at
-   other units."
+  "`?x` is in the interior of the unit `?u`: reached from it by `contains`, inward, stopping at a
+   declared boundary (`fabric-boundary`). A part that is a unit itself — it owns claims of its
+   own — stays inside: ownership is not structure."
   [?x ?u]
-  [(fabric-unit ?u) (contains ?u ?x) (not (fabric-unit ?x))]
-  [(fabric-inside ?y ?u) (contains ?y ?x) (not (fabric-unit ?x))])
+  [(fabric-unit ?u) (contains ?u ?x) (not (fabric-boundary ?x ?x))]
+  [(fabric-inside ?y ?u) (contains ?y ?x) (not (fabric-boundary ?x ?x))])
 
 (defrelation :fabric-in-interior
   "`?x` is in `interior(?u)` — the unit itself, or inside it."

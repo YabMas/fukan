@@ -9,13 +9,16 @@
    - a PRODUCED node belongs to a level by its plane label: a level that names a plane in
      `:produced-on` holds every node a producer put on that plane (`\"code\"` for implementation).
 
-   `(fabric-level-of ?e ?l)` reads both. An element belongs to at most one level (a law), and an element
+   `(fabric-level-of ?e ?l)` reads both, and places an element neither names by what contains it:
+   a part of a member, at any depth, that no level lists is at that member's level. An element belongs to at most one level (a law), and an element
    in no level owns no claim (`fukan.fabric.claim`).
 
    The slot is `:produced-on`, not `:plane`: a scalar slot is stored as `:val/<slot>`, and
    `:val/plane` is the attribute the kernel stamps on produced nodes — a Level with a `:plane`
    slot would read as a node produced on that plane."
-  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]))
+  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
+            ;; the `contains` genus, through which a member's parts are placed at its level
+            [fukan.common.vocab.grouping]))
 
 (defstructure Level
   "One position on the ladder. `:above` names the level directly above it — the top level names
@@ -61,11 +64,38 @@
      :offenders [?e ?a ?b]
      :where [(fabric-level-of ?e ?a) (fabric-level-of ?e ?b) [(< ?a ?b)]]}))
 
-(defrelation :fabric-level-of
-  "`?e` is at level `?l`: an authored member of it, or produced on the plane it names."
-  [?e ?l]
+(defrelation :fabric-listed
+  "`?e` is placed on a level by name: an authored member of one, or produced on the plane one
+   names."
+  [?e]
   [(member ?l ?e) (is ?l ::Level)]
   [(is ?l ::Level) [?l :val/produced-on ?p] (plane ?e ?p)])
+
+(defrelation :fabric-level-of
+  "`?e` is at level `?l`: an authored member of it, or produced on the plane it names — or, placed
+   by neither, contained (through any depth of `contains`) by a member of it. A level need not
+   list every part of what it lists: an Operation inside a listed Module is at the Module's
+   level, and a part some selector or claim reaches is placed without anyone adding it."
+  [?e ?l]
+  [(member ?l ?e) (is ?l ::Level)]
+  [(is ?l ::Level) [?l :val/produced-on ?p] (plane ?e ?p)]
+  [(fabric-placed ?e ?l ?n) (not (fabric-listed ?e))])
+
+(defrelation :fabric-contained-at
+  "`?e` is below a member of level `?l`, through any depth of `contains`. Seeded from the members
+   and grown downward."
+  [?e ?l]
+  [(is ?l ::Level) (member ?l ?m) (contains ?m ?e)]
+  [(fabric-contained-at ?y ?l) (contains ?y ?e)])
+
+(defrelation :fabric-placed
+  "`?e` is contained by a member of level `?l` (`fabric-contained-at`), as a MEASURE: `?n` is always
+   1. The aggregate head is the point. Cozo evaluates an ordinary rule under its caller's bindings,
+   and every caller of `fabric-level-of` binds the element, so a recursion under it re-ran per
+   element: measured on nido, the at-most-one-level law took 13–90 s however the recursion was
+   written, and 0.7 s reading this measure, which Cozo derives once and then joins."
+  [?e ?l (count ?l)]
+  [(fabric-contained-at ?e ?l)])
 
 (defrelation :fabric-top-level
   "`?l` is the top of the ladder — the intent level in this phase."
