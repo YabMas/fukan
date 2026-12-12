@@ -12,6 +12,8 @@
      report     how far from obeying is this part? — the counts, and never a verdict
      elements   what are the declared things?      — each one as data, with its code twin
      liveness   which claims are live, due or moot? — the fabric's calculus over a ledger
+     domain     what does the domain declare, and how much of it does the code speak? — the
+                Lexicon readings, as data
 
    and three for LOOKING at the declaration rather than judging against it:
 
@@ -34,6 +36,7 @@
      clojure -M:fukan -m fukan.cli liveness [--src src[,path…]] [--spec-dirs canvas] --ledger <file>[,<file>…] [--facts <plane>=<file> …]
                                             [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
+     clojure -M:fukan -m fukan.cli domain --src src[,path…] [--spec-dirs canvas] [--format edn|text]
 
    Every verb also takes `--stats <file>`, and writes there, as EDN, what the run cost: its phases'
    wall clock, every law's (`:laws`, with its rows and outcome), each held relation's, the
@@ -64,6 +67,15 @@
    nodes a facts file describes on that plane
    (`fukan.fabric.facts`): what the fabric reads that lives in neither the canvas nor the code, such
    as a workstream's intent, written by whoever keeps it.
+
+   `domain` answers the Lexicon producer's readings over `--src` (a root, or several paths
+   comma-separated, as `liveness` takes them): the vocabularies, the domain map, the context map,
+   the footprint, the languages, the translators, the unread claims, and how much of each
+   vocabulary is spoken (`coverage`, and its gaps as `unspoken`). Every set is printed as a sorted
+   vector, so two runs over one tree print the same text. It READS and never judges: it answers 0
+   whatever it finds, and a project declaring no vocabulary answers the same keys, empty. Only a
+   `--src` naming nothing that exists is refused — undecidable, since an empty answer would then
+   read as `declares no domain` when nothing had looked.
 
    `selection` prints what `--select` may say — the clause forms, the attributes, sorts and
    relations of THIS model, and worked selections built from them, each one run before it was
@@ -141,6 +153,7 @@
   (:require [clojure.edn :as edn]
             [clojure.pprint :as pp]
             [clojure.string :as str]
+            [clojure.walk :as walk]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.canvas.projection.design :as design]
             [fukan.canvas.projection.drawing :as drawing]
@@ -149,6 +162,7 @@
             [fukan.canvas.core.structure :as s]
             [fukan.canvas.projection.instance :as inst]
             [fukan.cozo.db :as db]
+            [fukan.common.extraction.lexicon :as lexicon]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.infra.model :as infra-model]
@@ -186,7 +200,9 @@
    "view"      #{:spec-dirs :nest :link :select :open :unplaced :root :plane :out :explorer}
    "selection" #{:spec-dirs}
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
-   "liveness"  #{:src :spec-dirs :format :ledger :facts}})
+   "liveness"  #{:src :spec-dirs :format :ledger :facts}
+   ;; the Lexicon readings: the code under `--src` is what speaks the vocabulary, so it is read
+   "domain"    #{:src :spec-dirs :format}})
 
 (def ^:private format-flags
   "Flags the answer a `--format` names cannot consume, whatever its verb takes. The index
@@ -264,7 +280,7 @@
   "What a verb answers with when the caller names no `--format`. `report` answers with the counts
    alone, because that is what it is for and because naming offenders is the expensive half — a
    verb whose common use is a number in CI should not resolve every offender to get there."
-  {"describe" :edn, "check" :edn, "report" :count, "liveness" :edn})
+  {"describe" :edn, "check" :edn, "report" :count, "liveness" :edn, "domain" :edn})
 
 (defn- with-defaults
   "The flags a verb reads, with what it was not given filled in. Defaults live HERE and not in the
@@ -668,6 +684,58 @@
              (binding [*out* *err*] (println "fukan: could not write --stats to" file "—" (ex-message e)))))
       value)))
 
+(defn- printable
+  "`x` with every set made a sorted vector and every map a sorted one, at any depth: the same
+   answer prints the same text, in an order a reader can find things in."
+  [x]
+  (walk/postwalk #(cond (set? %) (vec (sort %))
+                        (and (map? %) (not (record? %))) (into (sorted-map) %)
+                        :else %)
+                 x))
+
+(defn- domain-verb
+  "Build the model under `spec-dirs` with the producers' planes over `src` — a root, or several
+   paths comma-separated — and answer the Lexicon readings. The readings are the producer's; this
+   only gathers them into one answer."
+  [{:keys [src spec-dirs]}]
+  (let [paths (filterv #(.exists (java.io.File. ^String %)) (str/split (str src) #","))]
+    (when (empty? paths)
+      (throw (ex-info (str "no source at " src " — the domain is read from the code, and there is "
+                           "none to read")
+                      {:src src})))
+    (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
+      (let [db       (pipeline/build-model paths)
+            coverage (lexicon/coverage db)]
+        (printable
+         {:vocabularies  (lexicon/vocabularies db)
+          :domain-map    (lexicon/domain-map db)
+          :context-map   (lexicon/context-map db)
+          :footprint     (lexicon/footprint db)
+          :languages     (lexicon/languages db)
+          :translators   (vec (sort-by (juxt :ns :fn)
+                                       (for [[[n f] vs] (lexicon/translators db)]
+                                         {:ns n :fn f :vocabularies vs})))
+          :unread-claims (lexicon/unread-claims db)
+          :coverage      coverage
+          :unspoken      (lexicon/unspoken db coverage)})))))
+
+(defn- domain-text
+  "The domain answer as a few lines for a person: each vocabulary, how much of it is spoken (and
+   how much of that only through an embedding attribute), and the words nothing speaks."
+  [{:keys [vocabularies coverage unspoken]}]
+  (if (empty? vocabularies)
+    "no Lexicon vocabulary is declared under the source read\n"
+    (str (str/join "\n"
+                   (for [[v {:keys [shapes draws-on]}] (sort-by key vocabularies)
+                         :let [{:keys [spoken through total]} (coverage v)]]
+                     (str v ": " (count shapes) " shapes, " (or spoken 0) "/" (or total 0)
+                          " attributes spoken"
+                          (when (pos? (or through 0)) (str " (" through " through embedding)"))
+                          (when (seq draws-on) (str ", draws on " (str/join ", " draws-on)))
+                          (str/join (for [[w s a] unspoken :when (= w v)]
+                                      (str "\n  unspoken  " s "  " a))))))
+         "\n")))
+
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:
    `{:ok :out}`. `:out` carries its own trailing newline.
@@ -692,6 +760,14 @@
 
     (= "liveness" verb)
     (liveness-verb opts)
+
+    ;; a reading, not a verdict: `:ok` whatever it finds
+    (= "domain" verb)
+    (let [answer (domain-verb opts)]
+      {:ok  true
+       :out (if (= :text format)
+              (domain-text answer)
+              (with-out-str (pp/pprint answer)))})
 
     ;; a listing is not a verdict, so it is `:ok` whatever the laws say; a model that would not
     ;; build arrives as a throw and is undecidable like any other

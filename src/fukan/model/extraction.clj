@@ -25,9 +25,10 @@
   (reset! fact-extractor f)
   nil)
 
-(defn ^{:malli/schema [:=> [:cat :Path] :Facts]}
+(defn ^{:malli/schema [:=> [:cat [:or :Path [:vector :Path]]] :Facts]}
   extract-facts
-  "Run the registered fact extractor over `code-root`, returning its `{:roots :planes}`
+  "Run the registered fact extractor over `code-root` — one source root, or several paths as a
+   vector — returning its `{:roots :planes}`
    facts — or `{:roots []}` when none is registered (a design-only build)."
   [code-root]
   (if-let [f @fact-extractor]

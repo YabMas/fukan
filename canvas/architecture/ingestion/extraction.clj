@@ -24,15 +24,15 @@
      :performs  [:state]})
   (Operation extract-facts
     "Run the registered fact extractor over a code-root → its {:roots :planes} facts (or empty
-     facts when none is registered). Routes to the registered project extractor, a `fukan.common.vocab`
+     facts when none is registered). The code-root is one root, or several paths as a vector. Routes to the registered project extractor, a `fukan.common.vocab`
      tool (the Clojure extractor) outside this built-system self-model — the dispatch seam points
      beyond what `architecture/` models."
-    {:signature [:=> [:catn [:code-root Path]] Facts]
+    {:signature [:=> [:catn [:code-root [:or Path [:vector Path]]]] Facts]
      :performs  [:state]}))
 
 ;; the extraction plug-point — a pattern-tier node drawn OVER the module (it names its :owner; the
 ;; module stays closed): a project's per-LANGUAGE code extractor plugs in (external-by-design;
 ;; fukan's is the Clojure extractor). The build consults the registry, naming no specific extractor.
 (PlugPoint FactExtractor
-  {:shape [:=> [:catn [:code-root Path]] Facts]
+  {:shape [:=> [:catn [:code-root [:or Path [:vector Path]]]] Facts]
    :owner extraction})
