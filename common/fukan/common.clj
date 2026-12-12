@@ -7,6 +7,7 @@
    `fukan.common.vocab.*` elements it authors against. (Grammar REFLECTION is NOT here — it is
    kernel-native machinery in `fukan.canvas.core.reflect`, core, not the reusable vocab.)"
   (:require [fukan.common.vocab.grouping]
+            [fukan.common.vocab.role]
             [fukan.common.vocab.code.kind]
             [fukan.common.vocab.code.effect]
             [fukan.common.vocab.code.operation]

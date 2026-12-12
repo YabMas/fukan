@@ -30,6 +30,7 @@
    a query calls."
   (:require [fukan.canvas.core.structure :refer [defrelation]]
             [fukan.fabric.level]
+            [fukan.fabric.generic]
             [fukan.fabric.claim :refer [Claim]]
             [fukan.fabric.realizes :refer [Realizes]]
             [fukan.fabric.justification :refer [Justification]]
@@ -96,14 +97,18 @@
    [?e :val/subject-claim ?ci] (identity ?l ?li) (identity ?c ?ci)])
 
 (defrelation :fabric-compound
-  "The claim `?c` is compound: its latest valid form evidence fails (§5.2)."
+  "The claim `?c` is compound: its latest valid form evidence fails (§5.2) — or, an instance, its
+   generic's does. Every instance of a generic has the generic's statement, so its form is judged
+   once, on the generic."
   [?c]
-  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]])
+  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]]
+  [(fabric-instance-of ?c ?g) (identity ?g ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]])
 
 (defrelation :fabric-formed
-  "The claim `?c` has valid form evidence."
+  "The claim `?c` has valid form evidence — or, an instance, its generic has."
   [?c]
-  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e)])
+  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e)]
+  [(fabric-instance-of ?c ?g) (identity ?g ?s) (fabric-latest ?s "form" ?e)])
 
 ;; ── acceptance, rebuttal, dispute ────────────────────────────────────────────
 
@@ -169,12 +174,15 @@
 
 (defrelation :fabric-wanted
   "`wanted(x)` for an element or a claim: undisputed, and a root, or realizing something wanted,
-   or part of something wanted — or, for a claim, owned by something wanted."
+   or part of something wanted — or, for a claim, owned by something wanted, or an instance of a
+   generic whose holder is wanted. The last is what makes a generic's instances owed wherever the
+   generic is, though the elements they are about are wanted by nothing else."
   [?x]
   [(fabric-root ?x) (not (fabric-disputed ?x))]
   [(fabric-realizes-link ?x ?y) (fabric-wanted ?y) (not (fabric-disputed ?x))]
   [(contains ?w ?x) (fabric-wanted ?w) (not (fabric-disputed ?x))]
-  [(fabric-claim-owner ?x ?o) (fabric-wanted ?o) (not (fabric-disputed ?x))])
+  [(fabric-claim-owner ?x ?o) (fabric-wanted ?o) (not (fabric-disputed ?x))]
+  [(fabric-instance-of ?x ?g) (fabric-generic-holder ?g ?p) (fabric-wanted ?p) (not (fabric-disputed ?x))])
 
 (defrelation :fabric-wanted-ob
   "`wanted(ω)` — ω(`?l`, `?c`) exists (a formal link not cancelling it), its link and it are

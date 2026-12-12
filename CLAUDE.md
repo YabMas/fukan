@@ -771,6 +771,14 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   perspective, so a model without one pays nothing for them — and each body is LED by that
   perspective, so L9's negation reaches one interior per perspective, never claims paired with
   interiors (the negation rule above).
+- `generic.clj` — `Generic`, a claim stated once for every element in a role (`Claim<T>`): its
+  docstring is the statement, `:owner` the element HOLDING it, `:select` a datalog selection binding
+  `?n` that quantifies over the design. A generic is never live, due or moot. Its INSTANCES are
+  ordinary `Claim`s with `:instance-of` the generic, owned by the element they are about and
+  reading it alone (laws in `claim.clj`). An instance is wanted while the generic's holder is, and
+  its form is its generic's (`calculus.clj`), so a statement is judged for form once. A selection
+  reads roles and qualities, never one to the exclusion of another: an element may be chosen by
+  any number of generics.
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
@@ -800,7 +808,8 @@ hand), `{carry_model,carry_test}` (digests carry verdicts), `perf.clj` (the cost
 Laid out by **tier** (shipped library vs fukan's own use) and, within a tier, by **altitude**:
 
 - `common/fukan/common/vocab/**` (ns `fukan.common.vocab.*`) — the shared VOCABULARY (the grammar):
-  the structural primitives (`grouping`), the code grammar by element
+  the structural primitives (`grouping`, and `role` — a part elements play, declared FROM the role to
+  its players so a role never moves a player's digest, and never a `contains` species), the code grammar by element
   (`code/{kind,effect,operation,module,subsystem}`), and the pattern tier above it
   (`patterns/plug_point`). Loaded via the `fukan.common` index (require), NOT discovered.
 - `common/fukan/common/typing/malli.clj` (ns `fukan.common.typing.malli`) — the malli type DIALECT plugin
