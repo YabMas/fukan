@@ -1288,5 +1288,26 @@
           m    (reduce (fn [acc [a v]] (assoc acc (keyword a) v)) {} rows)]
       (when (seq m) (assoc m :db/id eid)))))
 
+(defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :int]] [:map-of :int :map]]}
+  entities
+  "`{eid attribute-map}` for every Int eid of `eids` that names an entity — what `entity` answers
+   for each, in three queries for all of them rather than three apiece. The eids go in as an input
+   relation the buckets are joined to, so each is still a seek on the key, never a scan.
+
+   A reader naming each node of a model it renders wants this: one `entity` a node is a query count
+   that grows with the model, which is how a liveness reading of nido's own design came to ask
+   thirty-one thousand."
+  [db eids]
+  (let [ids (vec (distinct eids))]
+    (if (empty? ids)
+      {}
+      (let [rows (mapcat (fn [bucket]
+                           (db/q db (str "ids[e] <- $ids\n?[e, a, v] := ids[e], *" bucket "[e, a, v]")
+                                 {"ids" (mapv vector ids)}))
+                         ["t_int" "t_str" "t_bool"])]
+        (reduce (fn [acc [e a v]] (assoc-in acc [e (keyword a)] v))
+                (into {} (map (fn [e] [e {:db/id e}])) (distinct (map first rows)))
+                rows)))))
+
 ;; `violation-names` (the worklist reader) lives in `fukan.cozo.law` alongside `check`/`violations-of`
 ;; — it reads check results, so it belongs with evaluation, not in the compiler.

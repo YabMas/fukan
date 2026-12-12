@@ -60,6 +60,9 @@
   (Operation entity "Resolve an eid to its typed attribute map — the d/entity replacement. The eid reads in the atom's KEY position, so the read is a seek; a non-Int one is refused rather than silently matching every row."
     {:signature [:=> [:catn [:cdb db/CozoDb] [:eid :any]] :any]
      :performs  [:throws]                          ; refuses an eid that is not an Int handle
+     :delegates [db/q]})
+  (Operation entities "Resolve many eids at once to {eid attribute-map} — entity's answer for each, in one query per typed bucket rather than three per eid; the eids go in as an input relation, so each is still a seek."
+    {:signature [:=> [:catn [:cdb db/CozoDb] [:eids [:sequential :int]]] [:map-of :int :map]]
      :delegates [db/q]}))
 
 ;; the compiler's plug-point — a pattern-tier node drawn OVER the module (it names its :owner; the

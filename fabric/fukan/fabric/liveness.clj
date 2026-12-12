@@ -159,9 +159,7 @@
 (defn- reading
   "`report`'s answer, read with the calculus held."
   [db {:keys [code?]}]
-  (let [ent      (memoize (fn [e] (cq/entity db e)))
-        ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
-        claims   (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim)])))
+  (let [claims   (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim)])))
         level    (into {} (q db '[:find ?x ?ln :in $ % :where (fabric-claim-owner ?x ?o) (fabric-level-of ?o ?l)
                                   [?l :entity/name ?ln]]))
         live     (one db 'live)       due (one db 'due)       moot (one db 'moot)
@@ -181,10 +179,20 @@
         serving  (grouped (for [[g l c] (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])]
                             [g (ledger/obligation-id (:entity/id (cq/entity db l)) (:entity/id (cq/entity db c)))]))
         prints   (when code? (footprints db claims))
+        ;; what a code reading says of code — its footprints, what each piece realizes, their
+        ;; digests — wants only ids and digests, of ten thousand nodes on nido's own model: two
+        ;; queries for all of them, not three a node (`ent`)
+        id-of    (if code? (into {} (q db '[:find ?n ?i :in $ % :where [?n :entity/id ?i]])) {})
+        digest-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/self ?d]])) {})
         computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
         holds-of (one db 'holds)
         justs    (q db '[:find ?j ?t :in $ % :where (is ?j :fukan.fabric.justification/Justification) (target ?j ?t)])
         premises (grouped (q db '[:find ?j ?p :in $ % :where (fabric-premise ?j ?i ?p)]))
+        ;; every claim and argument is a row, read whole: fetched together, so the reading's
+        ;; queries do not grow with the claims it holds — anything else is read on demand
+        known    (cq/entities db (concat claims (map first justs)))
+        ent      (memoize (fn [e] (or (get known e) (cq/entity db e))))
+        ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
         target-id (fn [t] (let [e (ent t)]
                             (if-let [[l c] (first (q db '[:find ?l ?c :in $ % ?o :where (fabric-names-obligation ?o ?l ?c)] t))]
                               (ledger/obligation-id (:entity/id (ent l)) (:entity/id (ent c)))
@@ -214,7 +222,7 @@
                       (computed x)    (assoc :computed true)
                       (level x)       (assoc :level (level x))
                       (serving x)     (assoc :serves (vec (sort (serving x))))
-                      (seq (get prints x)) (assoc :footprint (vec (sort (keep #(:entity/id (ent %)) (get prints x)))))
+                      (seq (get prints x)) (assoc :footprint (vec (sort (keep id-of (get prints x)))))
                       (= :due status) (assoc :root-cause (contains? root x) :why (why x))))
         nodes    (concat
                   (for [x live :when (claims x)] (claim-row x :live))
@@ -279,12 +287,12 @@
                  (into (sorted-map)
                        (for [[k es] (grouped (q db '[:find ?k ?e :in $ % :where (fabric-realizes-link ?k ?e)
                                                     [?k :val/plane "code"]]))]
-                         [(:entity/id (ent k)) (vec (sort (keep #(:entity/id (ent %)) es)))]))
+                         [(id-of k) (vec (sort (keep id-of es)))]))
                  {})
      :digests (merge (digests db)
                      ;; the code a footprint holds, so a harness can trace it at this revision
-                     (into {} (for [x (distinct (mapcat val prints)) :let [e (ent x)] :when (:digest/self e)]
-                                [(:entity/id e) (:digest/self e)])))}))
+                     (into {} (for [x (distinct (mapcat val prints)) :let [d (digest-of x)] :when d]
+                                [(id-of x) d])))}))
 
 (defn ^{:malli/schema [:=> [:cat :any :map] :map]}
   report
