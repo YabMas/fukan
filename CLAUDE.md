@@ -720,13 +720,22 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
 
 - `level.clj` — `Level` (one ladder of exactly three; `:produced-on` names the plane whose produced
   nodes sit on that rung — not `:plane`, which is the kernel's produced-plane attribute),
-  `fabric-level-of`, `fabric-top-level`, and the level-shape laws.
+  `fabric-level-of`, `fabric-top-level`, and the level-shape laws. An element no level names
+  (neither a `:member` nor on a `:produced-on` plane) is at the level of a member that `contains+`
+  it, so a level lists wholes and their parts follow.
 - `produced.clj` — `Produced {:id}`: an authored mention of a produced node by identity string, so a
   claim can read code without a dangling ref when the model is built without `--src`.
 - `claim.clj` — `Claim` (`:owner`, `:reads`, `:kind`, `:source`), L9 footprint, and the OPEN heads
   `fabric-computed-holds` / `fabric-computed-fails` a vocabulary feeds (`(defrelation :x "…"
   (:sub :fabric-computed-holds) [?c ?c] […])`, a kernel form: a derived relation feeding an open head). Each head has a floor
   contribution deriving nothing, so it exists to the engine before anyone feeds it.
+  ⚠ OWNERSHIP IS NOT STRUCTURE. A unit (`fabric-unit`: it owns a claim or an obligation) answers
+  for things; it is not a boundary. A unit's interior (`fabric-inside`) runs down `contains` and
+  stops only at a DECLARED boundary — the open head `fabric-boundary` (`[?x ?x]`, fed like
+  `computed-holds`, floored). So an element that acquires a claim stays inside its container, and
+  the container's claims about it still answer L9. Until 2026-12 the interior stopped at every
+  unit, which made owning a claim change structure; measured on nido, removing that changed no
+  check, no L9 row and no liveness status.
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
