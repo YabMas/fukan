@@ -59,6 +59,9 @@
       (is (contains? (violations) [:fabric/owner-in-no-level ["stray-claim" "stray"]])))))
 
 (deftest only-these-laws-are-broken
-  (is (= #{[:fabric/footprint ["sealed-reads-inner" "inner"]]
-           [:fabric/owner-in-no-level ["stray-claim" "stray"]]}
-         (violations))))
+  (testing "and the tool's claims about its operation alone belong on the operation (L-low)"
+    (is (= #{[:fabric/footprint ["sealed-reads-inner" "inner"]]
+             [:fabric/owner-in-no-level ["stray-claim" "stray"]]
+             [:fabric/lower-owner ["tool-uses-op" "op"]]
+             [:fabric/lower-owner ["tool-steps" "op-step"]]}
+           (violations)))))

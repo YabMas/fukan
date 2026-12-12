@@ -55,7 +55,9 @@
   (let [vs (violations)]
     (testing "the same read is clean from daily and under no perspective, refused from audit"
       (is (contains? vs [:fabric/footprint ["team-drawer-audit" "drawer"]]))
-      (is (not-any? #(#{"team-drawer-daily" "team-drawer-plain"} (first (second %))) vs)))
+      (is (not-any? #(and (= :fabric/footprint (first %))
+                          (#{"team-drawer-daily" "team-drawer-plain"} (first (second %))))
+                    vs)))
     (testing "an owner is its own interior from every perspective"
       (is (not-any? #(#{"team-whole-audit" "desk-holds-audit"} (first (second %))) vs)))
     (testing "a perspective-free boundary is honoured from a perspective"
@@ -121,5 +123,9 @@
            [:fabric/footprint ["shop-keeps-book" "book"]]
            [:fabric/footprint ["team-drawer-both" "drawer"]]
            [:fabric/composition-form ["team-argues-audit"]]
-           [:fabric/composition-form ["team-argues-both"]]}
+           [:fabric/composition-form ["team-argues-both"]]
+           ;; inside team from daily and under no perspective, and reading the drawer alone: a
+           ;; claim about the drawer, which L-low says belongs on the drawer
+           [:fabric/lower-owner ["team-drawer-plain" "drawer"]]
+           [:fabric/lower-owner ["team-drawer-daily" "drawer"]]}
          (violations))))

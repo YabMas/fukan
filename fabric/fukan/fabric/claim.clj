@@ -109,7 +109,12 @@
               (not (fabric-in-interior-from ?n ?u ?p))
               (not (fabric-assumed-about ?u ?n))
               (not (fabric-assumed-about-from ?u ?n ?p))]]
-     :where [(is ?c ::Claim) (outside ?c ?n)]}))
+     :where [(is ?c ::Claim) (outside ?c ?n)]})
+
+  (law "L-low — a claim whose reads all lie at or below one element strictly inside its owner's interior is owned by that element"
+    {:key :fabric/lower-owner
+     :offenders [?c ?e]
+     :where [(is ?c ::Claim) (fabric-lower-owner ?c ?e)]}))
 
 ;; ── reading a claim ─────────────────────────────────────────────────────────
 
@@ -211,7 +216,6 @@
   [?x ?u]
   [(identity ?u ?i) (identity ?x ?i)]
   [(fabric-inside ?x ?u)])
-
 ;; ── perspectives (§9.3) ──────────────────────────────────────────────────────
 ;; An interior is relative to where it is seen from. X can be inside Y from one perspective and
 ;; stand alone from another: a boundary may be declared from a perspective (`fabric-boundary-from`),
@@ -252,3 +256,64 @@
   [?x ?u ?p]
   [(fabric-perspective ?p) (identity ?u ?i) (identity ?x ?i)]
   [(fabric-inside-from ?x ?u ?p)])
+
+;; ── the lowest owner (L-low) ─────────────────────────────────────────────────
+;; A claim answers to the lowest element that guarantees it. When everything a claim reads lies in
+;; one part of its owner, the part guarantees it and the owner does not: the claim belongs on the
+;; part. A claim about how a part relates to its whole reads the whole too, and is left where it is.
+;; Nothing here asks what is a unit: who owns what elsewhere never changes what a claim must do.
+
+(defrelation :fabric-interior-row
+  "`?x` is inside `?u` (`fabric-inside`), as a MEASURE: `?n` is always 1. The aggregate head is
+   what matters: Cozo evaluates an ordinary rule under its caller's bindings, and
+   `fabric-lower-candidate` binds the element, so the interior's recursion re-ran per element —
+   17 s on nido for L-low's candidates, 2 s reading this measure, which Cozo derives once."
+  [?x ?u (count ?u)]
+  [(fabric-inside ?x ?u)])
+
+(defrelation :fabric-interior-row-from
+  "`?x` is inside `?u` seen from the perspective `?p` (`fabric-inside-from`), as a measure, for the
+   reason `fabric-interior-row` is one."
+  [?x ?u ?p (count ?u)]
+  [(fabric-inside-from ?x ?u ?p)])
+
+(defrelation :fabric-lower-reach
+  "`?e` is one of the claim `?c`'s reads, or contains one, and is not `?c`'s owner `?u`."
+  [?c ?e ?u]
+  [(fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?e) [(not= ?e ?u)]]
+  [(fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?n) (contains+ ?e ?n) [(not= ?e ?u)]])
+
+(defrelation :fabric-lower-outside-from
+  "Seen from one of the claim `?c`'s perspectives, `?e` is not inside `?c`'s owner `?u`."
+  [?c ?e ?u]
+  [(fabric-lower-reach ?c ?e ?u) (fabric-perspective-of ?c ?p)
+   (not-join [?e ?u ?p] (fabric-interior-row-from ?e ?u ?p ?k))])
+
+(defrelation :fabric-lower-candidate
+  "`?e`, strictly inside the interior of the owner of the claim `?c`, is one of `?c`'s reads or
+   contains one. A claim read from perspectives is read from EACH of them: `?e` must be inside its
+   owner from every one."
+  [?c ?e]
+  [(fabric-claim-owner ?c ?u) (not (fabric-perspectival ?c)) (fabric-claim-reads ?c ?e)
+   (fabric-interior-row ?e ?u ?k)]
+  [(fabric-claim-owner ?c ?u) (not (fabric-perspectival ?c)) (fabric-claim-reads ?c ?n) (contains+ ?e ?n)
+   (fabric-interior-row ?e ?u ?k)]
+  [(fabric-lower-reach ?c ?e ?u) (fabric-perspectival ?c) (not (fabric-lower-outside-from ?c ?e ?u))])
+
+(defrelation :fabric-read-escapes
+  "Some read of the claim `?c` is neither the candidate `?e` nor below it."
+  [?c ?e]
+  [(fabric-lower-candidate ?c ?e) (fabric-claim-reads ?c ?m) [(not= ?m ?e)] (not (contains+ ?e ?m))])
+
+(defrelation :fabric-lower-owner-at
+  "Every read of the claim `?c` is `?e` or lies below it, and `?e` is strictly inside the interior
+   of `?c`'s owner."
+  [?c ?e]
+  [(fabric-lower-candidate ?c ?e) (not (fabric-read-escapes ?c ?e))])
+
+(defrelation :fabric-lower-owner
+  "`?e` is the LOWEST element the claim `?c` could be owned by instead of its owner
+   (`fabric-lower-owner-at`, with no such element below it) — what L-low names. A claim reading one
+   operation's step alone belongs on the step, not on the operation above it."
+  [?c ?e]
+  [(fabric-lower-owner-at ?c ?e) (not-join [?c ?e] (fabric-lower-owner-at ?c ?d) (contains+ ?e ?d))])
