@@ -8,6 +8,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :refer [defstructure]]
             [fukan.cozo.build :as build]
+            [fukan.cozo.db]
             [fukan.cozo.query :as cq]))
 
 (defstructure EThing "Fixture: a named node with one leaf." {:size :int})
@@ -42,3 +43,12 @@
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Int eid"
                             (cq/entity (db) bad))
           (str "entity must refuse " (pr-str bad))))))
+
+(deftest entities-answers-what-entity-answers-for-each-in-three-queries
+  (let [d    (db)
+        eids (mapv first (cq/q '[:find ?e :where [?e :entity/name ?n]] d))
+        many (fukan.cozo.db/with-stats #(cq/entities d (conj eids 999999 (first eids))))]
+    (is (= (into {} (for [e eids] [e (cq/entity d e)])) (:value many))
+        "each eid's map is entity's, an unknown eid is absent, a repeated one answered once")
+    (is (= 3 (get-in many [:stats :queries :count])) "one query a bucket, however many eids")
+    (is (= {} (cq/entities d [])) "no eids, no query")))
