@@ -8,6 +8,9 @@
    - `:reads` — the footprint, what a verdict on it may read. Never a list of co-owners.
    - `:kind` — a guarantee (what the owner promises) or an assumption (what it relies on).
    - `:source` — computed (a rule over the model answers it) or judged (a recorded verdict does).
+   - `:perspective` — the elements it is read FROM, any number: it must hold from EACH, its owner's
+     interior seen from there (`fabric-in-interior-from`). With none, it is read under no
+     perspective: the interior only a perspective-free boundary stops.
 
    A claim's level is its owner's (the relation `fabric-level-of`).
 
@@ -52,10 +55,11 @@
   "A predicate applied to an element: its docstring is the statement, `:owner` the element
    answering for it, `:reads` what a verdict may read, `:kind` and `:source` how it is meant and
    how it is answered."
-  {:owner  [:? Any]
-   :reads  [:+ Any]
-   :kind   [:enum "guarantee" "assumption"]
-   :source [:enum "computed" "judged"]}
+  {:owner       [:? Any]
+   :reads       [:+ Any]
+   :kind        [:enum "guarantee" "assumption"]
+   :source      [:enum "computed" "judged"]
+   :perspective [:* Any]}
 
   (law "a claim's owner is at some level — an element in no level owns no claim"
     {:key :fabric/owner-in-no-level
@@ -65,9 +69,18 @@
   (law "L9 — every element a claim reads is in its owner's interior, or one its owner has an assumption about"
     {:key :fabric/footprint
      :offenders [?c ?n]
-     :where [(is ?c ::Claim) (fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?n)
-             (not (fabric-in-interior ?n ?u))
-             (not (fabric-assumed-about ?u ?n))]}))
+     ;; read from each of the claim's perspectives, if it has any: a read outside the interior from
+     ;; one of them is an offender. Each body negates one relation over its whole domain: the
+     ;; perspective-free interior, or the interior from each perspective — never a pairing of
+     ;; claims with interiors.
+     :rules [[(outside ?c ?n) (fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?n) (not (fabric-perspectival ?c))
+              (not (fabric-in-interior ?n ?u))
+              (not (fabric-assumed-about ?u ?n))]
+             [(outside ?c ?n) (fabric-perspective-of ?c ?p) (fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?n)
+              (not (fabric-in-interior-from ?n ?u ?p))
+              (not (fabric-assumed-about ?u ?n))
+              (not (fabric-assumed-about-from ?u ?n ?p))]]
+     :where [(is ?c ::Claim) (outside ?c ?n)]}))
 
 ;; ── reading a claim ─────────────────────────────────────────────────────────
 
@@ -92,9 +105,18 @@
   [(is ?c ::Claim) [?c :val/kind "assumption"]])
 
 (defrelation :fabric-assumed-about
-  "The unit `?u` has an assumption reading `?n`."
+  "The unit `?u` has an assumption reading `?n`, made from no perspective — so it holds from every
+   perspective, and answers a claim read from any of them as well as one read from none."
   [?u ?n]
-  [(fabric-claim-owner ?a ?u) (fabric-assumption ?a) (fabric-claim-reads ?a ?n)])
+  [(fabric-claim-owner ?a ?u) (fabric-assumption ?a) (not (fabric-perspectival ?a)) (fabric-claim-reads ?a ?n)])
+
+(defrelation :fabric-assumed-about-from
+  "The unit `?u` has an assumption reading `?n`, made from the perspective `?p` (one of its
+   perspectives). It answers only a claim read from `?p`: never a claim read under no perspective,
+   which must hold from every perspective and is answered only by an assumption that does
+   (`fabric-assumed-about`)."
+  [?u ?n ?p]
+  [(fabric-perspective-of ?a ?p) (fabric-assumption ?a) (fabric-claim-owner ?a ?u) (fabric-claim-reads ?a ?n)])
 
 ;; ── units and interiors (§6.1, §9.3) ─────────────────────────────────────────
 
@@ -125,16 +147,74 @@
   [?x ?x]
   [[?x :fabric/never-bounded true]])
 
+(defrelation :fabric-boundary-from
+  "`(fabric-boundary-from ?x ?p)` — `?x` stands alone FROM THE PERSPECTIVE `?p`: an interior seen
+   from `?p` stops there (`fabric-inside-from`), while from any other perspective `?x` stays inside
+   its container. OPEN, as `fabric-boundary`: a vocabulary or facts file declares one by a derived
+   relation feeding this head — `(defrelation :x \"…\" (:sub :fabric-boundary-from) [?x ?p] […])`.
+
+   A perspective is any element; nothing marks it as one beyond being named here or as a claim's or
+   a justification's `:perspective`. `fabric-boundary` is a boundary from every perspective, and
+   from none. Owning a claim never declares either.")
+
+(defrelation :fabric-boundary-from-floor
+  "The floor of the open `fabric-boundary-from` head, as `fabric-boundary-floor`."
+  (:sub :fabric-boundary-from)
+  [?x ?p]
+  [[?x :fabric/never-bounded ?p]])
+
 (defrelation :fabric-inside
-  "`?x` is in the interior of the unit `?u`: reached from it by `contains`, inward, stopping at a
-   declared boundary (`fabric-boundary`). A part that is a unit itself — it owns claims of its
-   own — stays inside: ownership is not structure."
+  "`?x` is in the interior of `?u`: reached from it by `contains`, inward, stopping at a declared
+   boundary (`fabric-boundary`). Containment alone makes an interior: any element that contains
+   something has one, whether or not it owns or answers for anything, and a part that owns claims
+   of its own stays inside — ownership is not structure."
   [?x ?u]
-  [(fabric-unit ?u) (contains ?u ?x) (not (fabric-boundary ?x ?x))]
+  [(contains ?u ?x) (not (fabric-boundary ?x ?x))]
   [(fabric-inside ?y ?u) (contains ?y ?x) (not (fabric-boundary ?x ?x))])
 
 (defrelation :fabric-in-interior
-  "`?x` is in `interior(?u)` — the unit itself, or inside it."
+  "`?x` is in `interior(?u)` — the element itself, or inside it."
   [?x ?u]
-  [(fabric-unit ?u) (identity ?u ?i) (identity ?x ?i)]
+  [(identity ?u ?i) (identity ?x ?i)]
   [(fabric-inside ?x ?u)])
+
+;; ── perspectives (§9.3) ──────────────────────────────────────────────────────
+;; An interior is relative to where it is seen from. X can be inside Y from one perspective and
+;; stand alone from another: a boundary may be declared from a perspective (`fabric-boundary-from`),
+;; and a claim or a justification may be read from one (`:perspective`). The relations above are the
+;; interior under no perspective, which only a perspective-free boundary stops.
+
+(defrelation :fabric-perspective-of
+  "`?x` — a claim, a justification — is read from the perspective `?p`, one of its `:perspective`s."
+  [?x ?p]
+  [(perspective ?x ?y) (fabric-resolves ?y ?p)])
+
+(defrelation :fabric-perspectival
+  "`?x` is read from some perspective."
+  [?x]
+  [(fabric-perspective-of ?x ?p)])
+
+(defrelation :fabric-perspective
+  "`?p` is a perspective: something is read from it, or a boundary is declared from it. The domain
+   every perspective-relative interior ranges over — empty, and those interiors with it, in a model
+   that names none."
+  [?p]
+  [(fabric-perspective-of ?x ?p)]
+  [(fabric-boundary-from ?x ?p)])
+
+(defrelation :fabric-inside-from
+  "`?x` is in the interior of `?u` seen from the perspective `?p`: reached from it by `contains`,
+   inward, stopping at a boundary declared from `?p` or from every perspective. As
+   `fabric-inside`, containment alone makes the interior. Each body is led by the perspective, so
+   what a negation of it reaches is one interior per perspective."
+  [?x ?u ?p]
+  [(fabric-perspective ?p) (contains ?u ?x)
+   (not (fabric-boundary ?x ?x)) (not (fabric-boundary-from ?x ?p))]
+  [(fabric-inside-from ?y ?u ?p) (contains ?y ?x)
+   (not (fabric-boundary ?x ?x)) (not (fabric-boundary-from ?x ?p))])
+
+(defrelation :fabric-in-interior-from
+  "`?x` is in `interior(?u)` seen from `?p` — the element itself, or inside it from there."
+  [?x ?u ?p]
+  [(fabric-perspective ?p) (identity ?u ?i) (identity ?x ?i)]
+  [(fabric-inside-from ?x ?u ?p)])

@@ -725,27 +725,47 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   it, so a level lists wholes and their parts follow.
 - `produced.clj` — `Produced {:id}`: an authored mention of a produced node by identity string, so a
   claim can read code without a dangling ref when the model is built without `--src`.
-- `claim.clj` — `Claim` (`:owner`, `:reads`, `:kind`, `:source`), L9 footprint, and the OPEN heads
+- `claim.clj` — `Claim` (`:owner`, `:reads`, `:kind`, `:source`, `:perspective`), L9 footprint, and the OPEN heads
   `fabric-computed-holds` / `fabric-computed-fails` a vocabulary feeds (`(defrelation :x "…"
   (:sub :fabric-computed-holds) [?c ?c] […])`, a kernel form: a derived relation feeding an open head). Each head has a floor
   contribution deriving nothing, so it exists to the engine before anyone feeds it.
   ⚠ OWNERSHIP IS NOT STRUCTURE. A unit (`fabric-unit`: it owns a claim or an obligation) answers
-  for things; it is not a boundary. A unit's interior (`fabric-inside`) runs down `contains` and
+  for things; it is not a boundary, and it is not what gives an element an interior: CONTAINMENT
+  ALONE does. Any element's interior (`fabric-inside`) runs down `contains` and
   stops only at a DECLARED boundary — the open head `fabric-boundary` (`[?x ?x]`, fed like
   `computed-holds`, floored). So an element that acquires a claim stays inside its container, and
   the container's claims about it still answer L9. Until 2026-12 the interior stopped at every
   unit, which made owning a claim change structure; measured on nido, removing that changed no
   check, no L9 row and no liveness status.
+  ⚠ INTERIORS ARE PERSPECTIVE-RELATIVE. X can be inside Y from one perspective and stand alone
+  from another. A PERSPECTIVE is any element — no sort marks one; it is one because a claim or a
+  justification is read from it (`:perspective`) or a boundary is declared from it.
+  `fabric-boundary-from ?x ?p` (open, floored, fed like `fabric-boundary`) declares "X stands alone
+  from P"; `fabric-inside-from ?x ?u ?p` / `fabric-in-interior-from` stop at it and at every
+  perspective-free boundary, which is a boundary from every perspective. `:perspective` is PLURAL
+  (`[:* Any]`) on a claim and a justification, and composes: one read from several must hold from
+  EACH. L9 checks a claim against its owner's interior from each of its perspectives, where an
+  assumption from that perspective answers (`fabric-assumed-about-from`); a claim with none reads
+  the perspective-free interior, which a perspectival boundary never stops, and only the
+  perspective-free assumptions (`fabric-assumed-about`), which hold from every perspective too — an
+  assumption from P never answers a claim read from no perspective.
+  The perspectival relations range over `fabric-perspective` — empty in a model that names no
+  perspective, so a model without one pays nothing for them — and each body is LED by that
+  perspective, so L9's negation reaches one interior per perspective, never claims paired with
+  interiors (the negation rule above).
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
-  grounding, the last declared only), L5 and L6.
+  grounding, the last declared only, any number of `:perspective`s), L5 and L6. A composition
+  reads its owner's parts from each of its perspectives (`fabric-unit-part-from`), or under none.
 - `ledger.clj` — the EDN-line ledger: malli schemas for Evidence, Rebuttal, Acceptance; `read-ledger`
   refuses a malformed line naming `file:line`; `append!`; and the producer putting the records on
   the `"ledger"` plane, joined to what they are about by identity string (orphans surface as a
   reading). Time is compared, never computed; equal instants are ordered by record id.
 - `calculus.clj` — the phase-2 cut of §9.5, all closed derived relations. L7 is not here.
-- `liveness.clj` — the reading the verb prints, and its exit rule.
+- `liveness.clj` — the reading the verb prints, and its exit rule. A claim row read from a
+  perspective carries `:perspectives`, and its `:footprint` stops at a part that stands alone from
+  all of them (or from every perspective).
 
 **Every relation the tier defines is named `fabric-…`** (`fabric-met`, `fabric-due`,
 `fabric-unit`). Relation names are global: they share one namespace with every loaded vocabulary's

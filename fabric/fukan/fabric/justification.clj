@@ -14,6 +14,10 @@
    (no premise can be a concept's guarantee yet). Minted justifications (adoption, permission) are
    out of this phase.
 
+   A justification may be read from any number of `:perspective`s and must hold from each: a
+   composition's parts are then the owner's parts seen from every one of them
+   (`fabric-unit-part-from`), and with none, under no perspective.
+
    `:premises` is ORDERED: `met` walks it in order, which is what keeps the recursion positive
    (\"no premise is unmet\" is unstratifiable — spike V1)."
   (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
@@ -23,10 +27,11 @@
 (defstructure Justification
   "An argument: its `:target` follows from its `:premises`, in the `:form` of one authored origin.
    The docstring states the argument; `:owner` answers for it."
-  {:owner    Any
-   :target   Any
-   :premises [:* Claim]
-   :form     [:enum "composition" "fulfilment" "grounding"]}
+  {:owner       Any
+   :target      Any
+   :premises    [:* Claim]
+   :form        [:enum "composition" "fulfilment" "grounding"]
+   :perspective [:* Any]}
 
   (law "L5 — a justification's target is not among its premises"
     {:key :fabric/justification-self-premise
@@ -41,13 +46,22 @@
   (law "L5 — a composition argues a guarantee of its owner, or an assumption of one of the owner's parts, from guarantees of its parts"
     {:key :fabric/composition-form
      :offenders [?j]
+     ;; the owner's parts are read from each of the justification's perspectives, if it has any —
+     ;; a part from one of them and not another is unfit — each negation over one relation's whole
+     ;; domain, never a pairing of justifications with parts
      :rules [[(fits ?j) (fabric-justification-owner ?j ?w) (target ?j ?t) (fabric-guarantee ?t) (fabric-claim-owner ?t ?w)]
-             [(fits ?j) (fabric-justification-owner ?j ?w) (target ?j ?t) (fabric-assumption ?t)
-              (fabric-claim-owner ?t ?p) (fabric-unit-part ?p ?w)]
-             [(stray ?j) (fabric-justification-owner ?j ?w) (fabric-premise ?j ?i ?g) (fabric-claim-owner ?g ?p)
-              (not (fabric-unit-part ?p ?w))]
+             [(fits ?j) (fabric-justification-owner ?j ?w) (not (fabric-perspectival ?j)) (target ?j ?t)
+              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part ?p ?w)]
+             [(fits ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (target ?j ?t)
+              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part-from ?p ?w ?q)]
+             [(stray ?j) (fabric-justification-owner ?j ?w) (not (fabric-perspectival ?j)) (fabric-premise ?j ?i ?g)
+              (fabric-claim-owner ?g ?p) (not (fabric-unit-part ?p ?w))]
+             [(stray ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (fabric-premise ?j ?i ?g)
+              (fabric-claim-owner ?g ?p) (not (fabric-unit-part-from ?p ?w ?q))]
              [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
-             [(unfit ?j) (stray ?j)]]
+             [(unfit ?j) (stray ?j)]
+             [(unfit ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (target ?j ?t)
+              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (not (fabric-unit-part-from ?p ?w ?q))]]
      :where [(is ?j ::Justification) [?j :val/form "composition"] (unfit ?j)]})
 
   (law "L5 — a fulfilment argues an obligation its owner carries, from the owner's own guarantees"
@@ -93,6 +107,13 @@
   [?x ?p]
   [(fabric-unit ?x) (contains ?p ?x)]
   [(fabric-unit ?x) (contains ?y ?x) (fabric-inside ?y ?p)])
+
+(defrelation :fabric-unit-part-from
+  "`?x` is a part of `?p` seen from the perspective `?persp`: a unit contained in it, directly or
+   through its interior from there (`fabric-inside-from`). Led by the perspective, as that interior."
+  [?x ?p ?persp]
+  [(fabric-perspective ?persp) (fabric-unit ?x) (contains ?p ?x)]
+  [(fabric-inside-from ?y ?p ?persp) (contains ?y ?x) (fabric-unit ?x)])
 
 ;; ── the premise walk (spike V1): first, next, last — no arithmetic ───────────
 

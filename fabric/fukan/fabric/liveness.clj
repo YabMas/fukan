@@ -15,7 +15,8 @@
    `:rebutted` (naming the rebuttals), `:premise-not-met` (naming the justification and the
    premises), `:no-valid-evidence`, `:unaccepted` (an assumption nothing justifies and no one
    accepted), `:unanswered` (a computed claim no rule answers). `:root-cause` says whether its
-   failure is its own (§8.5).
+   failure is its own (§8.5). A claim read from perspectives carries `:perspectives`, their ids, and
+   its `:footprint` is traced from them.
 
    A justification row's `:status` is `:rebutted` (an open rebuttal aims at it), `:holds` or
    `:unjudged`; it carries `:failed true` when its own latest valid truth evidence fails — refuted,
@@ -123,11 +124,21 @@
    ones they contain, the code realizing any of them (a namespace standing for its public
    functions), and every private function those call, transitively. Public callees are not
    followed: each is the realization of an element of its own, traced by the claims that read it.
-   The claim itself is not included."
-  [db claims]
+   The claim itself is not included.
+
+   What an element contains is read from the claim's perspectives (`persp`, `{claim-eid #{perspective}}`):
+   a part is traced unless it stands alone from every perspective — declared a boundary from each
+   of the claim's, or from all — since a claim held from several is judged from each of them."
+  [db claims persp]
   (let [reads    (grouped (q db '[:find ?c ?e :in $ % :where (is ?c :fukan.fabric.claim/Claim) (reads ?c ?x)
                                   (fabric-resolves ?x ?e)]))
         kids     (grouped (q db '[:find ?e ?k :in $ % :where (contains ?e ?k) (not [?k :val/plane "code"])]))
+        bound    (set (map first (q db '[:find ?k :in $ % :where (fabric-boundary ?k ?k)])))
+        bound-from (grouped (q db '[:find ?p ?k :in $ % :where (fabric-boundary-from ?k ?p)]))
+        alone?   (fn [c k] (or (bound k)
+                               (let [ps (persp c)]
+                                 (and (seq ps) (every? #(contains? (bound-from % #{}) k) ps)))))
+        parts    (fn [c e] (remove #(alone? c %) (kids e)))
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
         public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
         private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
@@ -139,7 +150,7 @@
                                 (recur (into seen nxt) (into (pop todo) nxt)))
                               seen)))]
     (into {} (for [c claims
-                   :let [els  (into #{} (mapcat #(cons % (kids %))) (reads c))
+                   :let [els  (into #{} (mapcat #(cons % (parts c %))) (reads c))
                          code (into #{} (mapcat expand) (mapcat realized els))]]
                [c (into els (close code))]))))
 
@@ -178,7 +189,8 @@
         unanswered (one db 'computed-unanswered)
         serving  (grouped (for [[g l c] (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])]
                             [g (ledger/obligation-id (:entity/id (cq/entity db l)) (:entity/id (cq/entity db c)))]))
-        prints   (when code? (footprints db claims))
+        persp    (grouped (q db '[:find ?c ?p :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-perspective-of ?c ?p)]))
+        prints   (when code? (footprints db claims persp))
         ;; what a code reading says of code — its footprints, what each piece realizes, their
         ;; digests — wants only ids and digests, of ten thousand nodes on nido's own model: two
         ;; queries for all of them, not three a node (`ent`)
@@ -221,6 +233,7 @@
                       (assumption x)  (assoc :assumption true)
                       (computed x)    (assoc :computed true)
                       (level x)       (assoc :level (level x))
+                      (persp x)       (assoc :perspectives (vec (sort (map (comp :id ident) (persp x)))))
                       (serving x)     (assoc :serves (vec (sort (serving x))))
                       (seq (get prints x)) (assoc :footprint (vec (sort (keep id-of (get prints x)))))
                       (= :due status) (assoc :root-cause (contains? root x) :why (why x))))
