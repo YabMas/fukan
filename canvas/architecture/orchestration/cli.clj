@@ -71,7 +71,9 @@
      measures, and only a law it could not evaluate makes it undecidable. `view` hands its flags
      to the explorer's own answer as a graph request's parameters, so a view asked here and one
      asked of a running explorer are parsed and refused alike; a request that is refused is
-     undecidable. `explore` prints the address it serves on and does not exit."
+     undecidable. `explore` prints the address it serves on and does not exit. `domain` answers the
+     Lexicon readings over the code as data and never judges: 0 whatever it finds, 2 only when no
+     source it names exists."
     {:signature [:=> [:catn [:args [:sequential :string]]] :nil]
      :performs  [:io :require :state :throws]
      :delegates [infra/load-model pipeline/build-model cozo-law/check lens/focus-nodes

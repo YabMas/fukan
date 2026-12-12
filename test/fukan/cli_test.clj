@@ -14,6 +14,7 @@
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.infra.model :as infra-model]
+            [fukan.model.extraction :as extraction]
             [fukan.model.pipeline :as pipeline]
             [fukan.web.explorer :as explorer]))
 
@@ -516,3 +517,63 @@
     (let [{:keys [code error]} (#'cli/run ["elements" "--format" "text"])]
       (is (= 2 code))
       (is (= "`--format` is not a flag `elements` takes" error)))))
+
+;; ── domain: the Lexicon readings, as data ────────────────────────────────────
+
+(defn- temp-dir [] (doto (java.io.File/createTempFile "fukan-domain" "") (.delete) (.mkdirs)))
+
+(def ^:private no-design
+  "A spec dir that is not there: the model then holds the planes the producers read and no
+   authored design, which is all these answers are about."
+  "no-design-here")
+
+(defn- domain
+  "`run` of `domain` with `args`, the composition root's extractor in the one slot for it and what
+   was there put back after: another test registers its own — the Clojure facts alone — and the
+   domain is the Lexicon producer's plane, which only the composition root's extractor reads."
+  [& args]
+  (let [was @@#'extraction/fact-extractor]
+    (extraction/register-fact-extractor! @#'infra-model/extract-project-facts)
+    (try (#'cli/run (into ["domain"] args))
+         (finally (extraction/register-fact-extractor! was)))))
+
+(deftest domain-answers-the-readings-and-never-judges
+  (testing "over the reference shop and the library it uses, read as two roots: exit 0, and an
+            answer a program reads back — every set a sorted vector"
+    (let [{:keys [code out]} (domain "--src" "reference/shop/src,reference/web/src"
+                                     "--spec-dirs" no-design)
+          answer (edn/read-string out)]
+      (is (= 0 code))
+      (is (= #{:vocabularies :domain-map :context-map :footprint :languages :translators
+               :unread-claims :coverage :unspoken}
+             (set (keys answer))))
+      (is (= ["web"] (get-in answer [:vocabularies "shop" :draws-on])))
+      (is (= {"shop" [14 2 21] "web" [4 0 6]}
+             (update-vals (:coverage answer) (juxt :spoken :through :total))))
+      (is (= [["web" "web.session" "web.session/id"] ["web" "web.session" "web.session/started"]]
+             (filterv #(= "web" (first %)) (:unspoken answer))))
+      (is (= [{:ns "shop.front" :fn "customer" :vocabularies ["shop" "web"]}
+              {:ns "shop.front" :fn "receipt" :vocabularies ["shop" "web"]}]
+             (:translators answer)))))
+  (testing "as text, a person's summary of the same answer"
+    (let [{:keys [code out]} (domain "--src" "reference/shop/src,reference/web/src"
+                                     "--spec-dirs" no-design "--format" "text")]
+      (is (= 0 code))
+      (is (re-find #"(?m)^shop: 6 shapes, 14/21 attributes spoken \(2 through embedding\), draws on web$" out))
+      (is (re-find #"(?m)^  unspoken  web\.session  web\.session/started$" out)))))
+
+(deftest a-project-declaring-no-domain-answers-empty-not-an-error
+  (let [src (temp-dir)]
+    (spit (java.io.File. src "plain.clj") "(ns plain)\n(defn f [x] x)\n")
+    (let [{:keys [code out]} (domain "--src" (str src) "--spec-dirs" no-design)]
+      (is (= 0 code))
+      (is (= {:vocabularies {} :domain-map {:entities [] :parts [] :references []} :context-map []
+              :footprint [] :languages [] :translators [] :unread-claims [] :coverage {}
+              :unspoken []}
+             (edn/read-string out))))))
+
+(deftest domain-refuses-a-source-that-is-not-there
+  (testing "an empty answer would read as `declares no domain` when nothing had looked"
+    (let [{:keys [code error]} (domain "--src" "no/such/root")]
+      (is (= 2 code))
+      (is (re-find #"no source at no/such/root" error)))))

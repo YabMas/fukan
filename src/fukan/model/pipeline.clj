@@ -17,17 +17,21 @@
             [fukan.cozo.build :as cozo-build]
             [fukan.cozo.db :as db]))
 
-(defn ^{:malli/schema [:=> [:cat :Path] :CozoDb]}
+(defn ^{:malli/schema [:=> [:cat [:or :Path [:vector :Path]]] :CozoDb]}
   build-model
   "Build the model — the unified native Cozo structure substrate. Requires the canvas namespaces
    (interning their instance-vars), gathers the extraction FACTS through the plug-point (when
    `code-root` names an existing source tree AND a fact extractor is registered), and assembles
    canvas + code into one Cozo db via `model->cozo` — the :calls graph wired as natural-key refs and
    resolved in the one assembly pass, and the grammar reflected. Pass nil (or build with no extractor
-   registered) for the design model alone."
+   registered) for the design model alone. `code-root` may also be several paths, as a vector: those
+   that exist are handed to the extractor together, and none existing builds the design alone."
   [code-root]
   (let [nss   (canvas-source/require-canvas-namespaces!)
-        facts (if (and code-root (.exists (io/file code-root)))
-                (db/timed :extract #(extraction/extract-facts code-root))
+        roots (if (sequential? code-root)
+                (filterv #(.exists (io/file %)) code-root)
+                (when (and code-root (.exists (io/file code-root))) code-root))
+        facts (if (seq roots)
+                (db/timed :extract #(extraction/extract-facts roots))
                 {:roots []})]
     (cozo-build/model->cozo nss facts)))

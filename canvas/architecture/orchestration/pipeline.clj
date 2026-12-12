@@ -18,7 +18,8 @@
   (Operation build-model
     "Ingest the canvas design specs + fold the extracted code into one native Cozo substrate:
      require the canvas namespaces, gather the extraction facts through the plug-point, and
-     assemble canvas + code via model->cozo."
-    {:signature [:=> [:catn [:source extraction/Path]] cozo-db/CozoDb]
+     assemble canvas + code via model->cozo. The source is one root, or several paths as a vector;
+     those that exist are extracted together, and none existing builds the design alone."
+    {:signature [:=> [:catn [:source [:or extraction/Path [:vector extraction/Path]]]] cozo-db/CozoDb]
      :performs  [:io :require :throws :state]
      :delegates [canvas-source/require-canvas-namespaces! extraction/extract-facts cozo-build/model->cozo]}))
