@@ -1216,6 +1216,10 @@
    evaluated with the ones before it already held, so a list in dependency order derives each
    stratum once. Release them with `release!` (`with-held` does both).
 
+   Under `db/with-stats` each relation's cost is recorded in the stats' `:held` — `{:relation :ms
+   :rows}`, its derivation's wall clock and the rows it holds — at the price of one count per
+   relation, paid only when collecting.
+
    Holding changes what a query costs, never what it answers: a held relation's rows are exactly
    what its rules derive over `db` as it is. So `db` must not be written while they are held."
   [db syms]
@@ -1228,7 +1232,13 @@
                   vs  (mapv #(symbol (str "?h" %)) (range n))
                   {:keys [program]} (binding [*held* held]
                                       (compiled (vec (concat [:find] vs [:where (apply list sym vs)])) db nil))]
-              (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}"))
+              (if (db/stats?)
+                (let [t0 (System/nanoTime)]
+                  (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}"))
+                  (let [ms   (Math/round (/ (- (System/nanoTime) t0) 1e6))
+                        rows (ffirst (db/q db (str "?[count(h0)] := *" rel "[" (str/join ", " (map cvar vs)) "]")))]
+                    (db/record! [:held] (fnil conj []) {:relation (str sym) :ms ms :rows rows})))
+                (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}")))
               (assoc held nm {:rel rel :arity n})))
           (or *held* {}) syms))
 

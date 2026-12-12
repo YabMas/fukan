@@ -13,7 +13,8 @@
    CONSEQUENTIAL effects: :io/:state/:spawn. CODE-LOADING: :require. REFLECTION: :reflect.
    PARTIALITY: :throws.
    Logging/monitoring (println/print/prn/pr/printf/flush, clojure.tools.logging,
-   tap>) is deliberately absent: observational, not a hazard."
+   tap>) is deliberately absent: observational, not a hazard. A project's OWN monitoring is
+   exempted per function instead — see `observational-effects`."
   (merge
    (zipmap '[clojure.core/slurp clojure.core/spit clojure.core/line-seq clojure.core/file-seq
              clj-kondo.core/run!]
@@ -41,6 +42,23 @@
   "Callee namespace -> effect, for whole namespaces that are effectful regardless of var."
   {"clojure.java.io"    :io
    "clojure.java.shell" :io})
+
+(def ^:private observational-effects
+  "The effects a function marked `^:observational` does not answer for: the recording kinds. Such a
+   function exists to note what happened — a run's cost into a stats atom — and writing that down
+   changes nothing its callers compute.
+
+   The exemption is the marked function's OWN direct effects and nothing wider. Its callers keep
+   every effect they perform themselves, and its `:calls` edges stay, so an effect it reaches
+   through something it calls still reaches its callers. A partial or process-starting monitor
+   (`:throws`, `:spawn`, …) is not observational, and keeps those."
+  #{:io :state})
+
+(defn unobserved
+  "`effs`, the direct effects of a function marked `^:observational`, less the ones it does not
+   answer for (`observational-effects`); nil when none remain."
+  [effs]
+  (not-empty (into #{} (remove observational-effects) effs)))
 
 (defn- callee-effect
   "The effect a callee, namespace symbol `to` and name symbol `nm`, performs."

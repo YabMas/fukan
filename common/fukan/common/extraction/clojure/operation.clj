@@ -29,14 +29,17 @@
    by the build. Carries the same input/output/effect shape as the design `Operation` (so the two agree
    by structure) PLUS Clojure's own constructs: the actual `:calls` graph (extraction's actuals — the
    design side authors `:delegates`, never this), and the metadata conventions that mark a public
-   surface (`:private` ← `defn-`, `:export` ← `^:export`, `:test-support` ← `^:test-support`)."
+   surface (`:private` ← `defn-`, `:export` ← `^:export`, `:test-support` ← `^:test-support`), and
+   `:observational` ← `^:observational`, a monitoring function whose own recording effects are not
+   counted (`fukan.common.extraction.clojure.effect/observational-effects`)."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)
-   :test-support [:? :boolean]}                  ; intentionally public for TEST-SUPPORT (^:test-support)
+   :test-support [:? :boolean]                   ; intentionally public for TEST-SUPPORT (^:test-support)
+   :observational [:? :boolean]}                 ; monitoring: its own :io/:state not counted (^:observational)
 
   ;; ── the correspondence's TEETH, at the OPERATION altitude ───────────────────────────────────
   ;; Rides `Fn` for the reason the root law rides `Ns`: `correspond` lowers exclusively to rules,
@@ -250,7 +253,8 @@
                          (cond-> {:val/private (boolean (:private v))}
                            unread?                   (assoc :val/signature-unread true)
                            (:export (:meta v))       (assoc :val/export true)
-                           (:test-support (:meta v)) (assoc :val/test-support true))
+                           (:test-support (:meta v)) (assoc :val/test-support true)
+                           (:observational (:meta v)) (assoc :val/observational true))
                          (cond-> []
                            (seq effs)     (conj {:rk :performs :card :many
                                                  :targets (mapv #(s/value-literal->iv effect-tag %)

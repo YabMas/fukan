@@ -27,4 +27,14 @@
     {:signature [:=> [:cat] :nil]
      :performs  [:state]})                   ; bumps it
   (Operation with-db "Open a db, call (f db), and close it even on throw; returns f's value."
-    {:signature [:=> [:catn [:f [:=> [:catn [:db CozoDb]] :any]]] :any]}))
+    {:signature [:=> [:catn [:f [:=> [:catn [:db CozoDb]] :any]]] :any]})
+  (Operation with-stats "Call a fn collecting what its queries, phases and the layers above cost, and answer {:value :stats} — the run's cost as data, rows beside milliseconds."
+    {:signature [:=> [:catn [:f [:=> [:cat] :any]]] :map]})
+  (Operation stats? "Whether a run is collecting its stats — asked before computing what only the stats would hold."
+    {:signature [:=> [:cat] :boolean]})
+  ;; record! writes into the stats atom, and is ^:observational in the code: noting a run's cost
+  ;; changes nothing its callers compute, so that swap! is not an effect it answers for.
+  (Operation record! "Under with-stats, update the stats at a path; nothing otherwise."
+    {:signature [:=> [:catn [:path [:vector :any]] [:f :any] [:args [:* :any]]] :nil]})
+  (Operation timed "Call a fn, adding its wall clock to the stats' phase of that name when collecting."
+    {:signature [:=> [:catn [:phase :keyword] [:f [:=> [:cat] :any]]] :any]}))

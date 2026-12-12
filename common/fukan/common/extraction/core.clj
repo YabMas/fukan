@@ -515,7 +515,8 @@
         per-module   (for [mname module-names
                            :let [op-roots (for [v (ops-by-ns mname)
                                                 :let [oid  (op-id mname (:name v))
-                                                      effs (get op-effs [(str mname) (str (:name v))])]]
+                                                      effs (cond-> (get op-effs [(str mname) (str (:name v))])
+                                                             (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
                                                       v effs (get calls oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))

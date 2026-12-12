@@ -33,6 +33,7 @@
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.cozo.build :as cozo-build]
+            [fukan.cozo.db :as db]
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
             [fukan.fabric]
@@ -54,8 +55,8 @@
           ;; part of a large codebase extracts that part, at a fraction of the whole's cost
           paths (when src (filterv #(.exists (io/file %)) (str/split (str src) #",")))
           code  (cond (empty? paths)     {:roots []}
-                      (= 1 (count paths)) (extraction/extract-facts (first paths))
-                      :else              (extraction/extract-facts paths))
+                      (= 1 (count paths)) (db/timed :extract #(extraction/extract-facts (first paths)))
+                      :else              (db/timed :extract #(extraction/extract-facts paths)))
           ;; the ids the model will hold, so a facts node naming one points at it, not at a mention
           known (into (set (for [n nss, [_ v] (ns-interns n)
                                  :let [iv (deref v)]
@@ -291,7 +292,7 @@
    `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
    from this reading traces what it read at this revision."
   [db opts]
-  (cq/with-held db strata #(reading db opts)))
+  (db/timed :reading #(cq/with-held db strata (fn [] (reading db opts)))))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?

@@ -27,3 +27,39 @@
       (fn [db]
         (is (thrown? clojure.lang.ExceptionInfo
                      (cozo/q db "?[x] <- [[ this is not valid cozoscript")))))))
+
+;; ── what a run cost ──────────────────────────────────────────────────────────
+
+(deftest with-stats-counts-every-query-and-the-rows-it-answered
+  (testing "rows are the figure that does not move with the machine, so they are counted exactly"
+    (cozo/with-db
+      (fn [db]
+        (let [{:keys [value stats]}
+              (cozo/with-stats #(do (cozo/q db "?[a] <- [[1], [2], [3]]")
+                                    (cozo/q db "?[a] <- [[1]]")
+                                    :done))]
+          (is (= :done value))
+          (is (= 2 (get-in stats [:queries :count])))
+          (is (= 4 (get-in stats [:queries :rows])))
+          (is (empty? (:slow stats)) "a fast query is summed, not kept by itself"))))))
+
+(deftest a-query-that-throws-is-counted-as-failed
+  (testing "a run that failed is the one whose cost a reader needs, so a throw still counts"
+    (cozo/with-db
+      (fn [db]
+        (let [{:keys [stats]}
+              (cozo/with-stats #(try (cozo/q db "?[x] <- [[ not cozoscript") (catch Exception _ :threw)))]
+          (is (= 1 (get-in stats [:queries :count])))
+          (is (= 1 (get-in stats [:queries :failed]))))))))
+
+(deftest phases-sum-and-collecting-is-opt-in
+  (testing "a phase timed twice sums; outside `with-stats` nothing is collected and `timed` and
+            `record!` only answer"
+    (let [{:keys [stats]} (cozo/with-stats #(do (cozo/timed :a (constantly 1))
+                                                (cozo/timed :a (constantly 2))
+                                                (cozo/record! [:note] (constantly :kept))))]
+      (is (contains? (:phases stats) :a))
+      (is (= :kept (:note stats))))
+    (is (not (cozo/stats?)))
+    (is (= 3 (cozo/timed :a (constantly 3))))
+    (is (nil? (cozo/record! [:note] (constantly :lost))))))
