@@ -14,7 +14,8 @@
   (:require [clojure.java.io :as io]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.model.extraction :as extraction]
-            [fukan.cozo.build :as cozo-build]))
+            [fukan.cozo.build :as cozo-build]
+            [fukan.cozo.db :as db]))
 
 (defn ^{:malli/schema [:=> [:cat :Path] :CozoDb]}
   build-model
@@ -27,6 +28,6 @@
   [code-root]
   (let [nss   (canvas-source/require-canvas-namespaces!)
         facts (if (and code-root (.exists (io/file code-root)))
-                (extraction/extract-facts code-root)
+                (db/timed :extract #(extraction/extract-facts code-root))
                 {:roots []})]
     (cozo-build/model->cozo nss facts)))

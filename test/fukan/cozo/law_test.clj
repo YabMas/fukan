@@ -170,6 +170,22 @@
             "the offender the write introduced is reported, not cached away")
         (finally (db/close cdb))))))
 
+(deftest a-check-records-each-laws-cost-and-a-memo-hit-says-so
+  (testing "every law is listed with its outcome; the memo answers the second check, and the stats
+            say it was a hit and carry the COLD cost the laws had when they were decided — a cached
+            run must never read as a fast one"
+    (let [cdb (memo-db)]
+      (try
+        (let [cold (:stats (db/with-stats #(law/check-structural cdb)))
+              hit  (:stats (db/with-stats #(law/check-structural cdb)))
+              memo (first (filter #(= "nothing is flagged" (:law %)) (:laws cold)))]
+          (is (false? (:laws-cached? cold)))
+          (is (true? (:laws-cached? hit)))
+          (is (= :held (:outcome memo)))
+          (is (nat-int? (:ms memo)))
+          (is (= (:laws cold) (:laws hit)) "the hit reports the cold cost, unchanged"))
+        (finally (db/close cdb))))))
+
 (deftest the-budget-is-part-of-the-key
   (testing "a budget is part of the VERDICT, not of the question: the same laws over the same
             model decide or fail to decide depending on it, so a green answer must not be served

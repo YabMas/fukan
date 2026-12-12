@@ -306,6 +306,15 @@ alle[e] := *t_bool[e, _, _]
                          [id (in-plane plane (sub/stamp-stratum iv))]))
                nil))
 
+(defn- model-size
+  "What the built model holds, as the stats keep it (`db/with-stats`): `:datoms` per stored relation, and `:nodes` per structure tag — the inputs every cost is a
+   function of, so a cost that grew can be read against what it grew over."
+  [cdb]
+  {:datoms (into (sorted-map)
+                 (for [b ["t_int" "t_str" "t_bool"]]
+                   [b (or (ffirst (db/q cdb (str "?[count(e)] := *" b "[e, a, v]"))) 0)]))
+   :nodes  (into (sorted-map) (db/q cdb "?[t, count(e)] := *t_str[e, 'structure/of', t]"))})
+
 (defn ^{:malli/schema [:=> [:cat [:vector :symbol] :map] :CozoDb]}
   model->cozo
   "Native FULL build: the instance-vars of canvas `ns-syms` + the
@@ -316,17 +325,28 @@ alle[e] := *t_bool[e, _, _]
 
    REFUSES, by throwing before anything is written, a build in which two distinct roots share an
    `:entity/id` (unless both are `^:value`s) or a relation end names an id no node has: either
-   used to load silently, as one merged node or as a relation to nothing."
+   used to load silently, as one merged node or as a relation to nothing.
+
+   Under `db/with-stats` its wall clock is the `:build` phase and what it built is the stats'
+   `:model` (`model-size`)."
   [ns-syms {:keys [roots planes]}]
-  (let [roots (vec (concat (roots-of (collect ns-syms))
-                           ;; provenance is the KERNEL's: every non-value node arriving through the
-                           ;; extraction plug-point is stamped fact-stratum HERE — extractors no longer
-                           ;; hand-stamp (`sub/stamp-stratum` skips ^:value targets)
-                           (map (fn [[id iv]] [id (sub/stamp-stratum iv)]) roots)
-                           ;; facts arriving under a PLANE are stamped the same way and labelled with it.
-                           ;; The label is whatever the composition named; nothing here reads it.
-                           (for [[plane rs] planes, [id iv] rs]
-                             [id (in-plane plane (sub/stamp-stratum iv))])))]
-    ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance law-holder
-    ;; stratum still reflects; every refusal runs before the first write (`roots->cozo`)
-    (roots->cozo roots ns-syms)))
+  (let [cdb (db/timed
+             :build
+             (fn []
+               (let [roots (vec (concat (roots-of (collect ns-syms))
+                                        ;; provenance is the KERNEL's: every non-value node arriving
+                                        ;; through the extraction plug-point is stamped fact-stratum
+                                        ;; HERE — extractors no longer hand-stamp
+                                        ;; (`sub/stamp-stratum` skips ^:value targets)
+                                        (map (fn [[id iv]] [id (sub/stamp-stratum iv)]) roots)
+                                        ;; facts arriving under a PLANE are stamped the same way and
+                                        ;; labelled with it. The label is whatever the composition
+                                        ;; named; nothing here reads it.
+                                        (for [[plane rs] planes, [id iv] rs]
+                                          [id (in-plane plane (sub/stamp-stratum iv))])))]
+                 ;; seed reflection with EVERY canvas ns (as build-model does) so a zero-instance
+                 ;; law-holder stratum still reflects; every refusal runs before the first write
+                 ;; (`roots->cozo`)
+                 (roots->cozo roots ns-syms))))]
+    (when (db/stats?) (db/record! [:model] (constantly (model-size cdb))))
+    cdb))

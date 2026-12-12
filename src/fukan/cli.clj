@@ -35,6 +35,12 @@
                                             [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
 
+   Every verb also takes `--stats <file>`, and writes there, as EDN, what the run cost: its phases'
+   wall clock, every law's (`:laws`, with its rows and outcome), each held relation's, the
+   slowest queries by their entry rule, the model's size, and the exit code — written for an
+   UNDECIDABLE run too, which is when it is needed. Rows are the figure to compare across runs;
+   milliseconds move with the machine (`fukan.cozo.db/with-stats`).
+
    `view` composes a view on the fly, with no server running. `--nest`, `--link`, `--select`,
    `--open`, `--unplaced`, `--root` and `--plane` are the explorer's own graph-request parameters, each as a
    flag and in the same encoding, and they are handed to the explorer's own answer as given: a
@@ -142,6 +148,7 @@
             [fukan.canvas.core.lens :as lens]
             [fukan.canvas.core.structure :as s]
             [fukan.canvas.projection.instance :as inst]
+            [fukan.cozo.db :as db]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.infra.model :as infra-model]
@@ -153,7 +160,8 @@
    refusal can name it back to the caller in the form they typed."
   {:src "--src" :spec-dirs "--spec-dirs" :format "--format" :select "--select" :port "--port"
    :nest "--nest" :link "--link" :open "--open" :unplaced "--unplaced" :root "--root"
-   :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger" :facts "--facts"})
+   :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger" :facts "--facts"
+   :stats "--stats"})
 
 (def ^:private view-parameters
   "The flags of `view` that are a graph request's parameters, under the names the explorer's
@@ -219,6 +227,7 @@
         ;; kept as typed: `view` hands it to the explorer's parse, and the other verbs read it
         ;; in `with-defaults`
         "--select"    (recur more (assoc out :select value))
+        "--stats"     (recur more (assoc out :stats value))
         ;; repeatable, and comma-separated: every file named is read
         "--ledger"    (recur more (update out :ledger (fnil into []) (.split ^String value ",")))
         ;; repeatable: `<plane>=<file>`, every file named put on its plane
@@ -244,7 +253,7 @@
    refused as one. Keying off truthiness let it through to a whole-model verdict, which is the
    belief this refusal exists to prevent."
   [verb opts]
-  (let [takes (verb-flags verb)
+  (let [takes (conj (verb-flags verb) :stats)        ; every verb can say what it cost
         fmt   (:format opts)]
     (or (when-let [k (first (remove takes (keys opts)))]
           (str "`" (flag-spelling k) "` is not a flag `" verb "` takes"))
@@ -617,6 +626,13 @@
      :serving server
      :out     (str "fukan explorer: http://localhost:" (explorer/port server) "/\n")}))
 
+(defn- printed
+  "Call `(f)`, which writes an answer out as text, timed as the run's `:print` phase — a phase of
+   its own because laying out an answer has cost more than deciding it (`liveness`'s twelve
+   megabytes took thirty seconds in `clojure.pprint`)."
+  [f]
+  (db/timed :print f))
+
 (defn- liveness-verb
   "The fabric's liveness reading. The tier is resolved when the verb runs, so nothing else this
    namespace does loads it — the kernel and its verbs name nothing of the fabric."
@@ -633,9 +649,24 @@
           code?  (boolean (and src (some #(.exists (java.io.File. ^String %)) (str/split src #","))))
           answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts}) {:code? code?})]
       {:ok  (quiet? answer)
-       :out (if (= :text format)
-              (str (text answer) "\n")
-              (edn answer))})))
+       :out (printed #(if (= :text format)
+                        (str (text answer) "\n")
+                        (edn answer)))})))
+
+(defn- with-stats-to
+  "Call `(f)`, and when `file` names one, write what the run cost there as EDN (`db/with-stats`,
+   with the verb, the `:total` phase, and the run's `:code`) — whatever the run answered,
+   including UNDECIDABLE, because a run that blew its budget is the one whose cost a reader needs.
+   A stats file that cannot be written is said on stderr and changes nothing about the answer."
+  [file verb f]
+  (if-not file
+    (f)
+    (let [{:keys [value stats]} (db/with-stats #(db/timed :total f))]
+      (try (spit file (pr-str (assoc stats :verb verb
+                                     :code (cond (:undecidable value) 2 (:ok value) 0 :else 1))))
+           (catch Exception e
+             (binding [*out* *err*] (println "fukan: could not write --stats to" file "—" (ex-message e)))))
+      value)))
 
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:
@@ -654,7 +685,7 @@
     (explore-verb opts)
 
     (= "view" verb)
-    {:ok true :out (with-out-str (pp/pprint (view-verb opts)))}
+    (let [v (view-verb opts)] {:ok true :out (printed #(with-out-str (pp/pprint v)))})
 
     (= "selection" verb)
     {:ok true :out (str (selection-verb opts) "\n")}
@@ -665,7 +696,7 @@
     ;; a listing is not a verdict, so it is `:ok` whatever the laws say; a model that would not
     ;; build arrives as a throw and is undecidable like any other
     (= "elements" verb)
-    {:ok true :out (with-out-str (pp/pprint (elements-verb opts)))}
+    (let [v (elements-verb opts)] {:ok true :out (printed #(with-out-str (pp/pprint v)))})
 
     ;; a report is not a verdict, so it is `:ok` however many violations it counted. Only a law
     ;; that could not be evaluated stops it, and that arrives as a throw, not as a false bit.
@@ -676,7 +707,8 @@
        :out (case format
               :count (str head "\n")
               :text  (str head "\n\n" (inst/violations-text db in-scope) "\n")
-              (with-out-str (pp/pprint (assoc tally :violations (:violations (findings db in-scope))))))})
+              (let [v (assoc tally :violations (:violations (findings db in-scope)))]
+                (printed #(with-out-str (pp/pprint v)))))})
 
     :else
     (let [{:keys [ok db raw] :as result} (check-verb opts)]
@@ -685,7 +717,7 @@
               (str (inst/violations-text db raw) "\n")
               ;; rendered to a string rather than streamed, so a report that fails half-way
               ;; leaves stdout clean instead of a truncated one under an exit 2
-              (with-out-str (pp/pprint (dissoc result :db :raw))))})))
+              (printed #(with-out-str (pp/pprint (dissoc result :db :raw)))))})))
 
 (defn- run
   "One invocation, decided but not yet printed: `{:code :out :error}`, and `:serving` when the
@@ -709,11 +741,12 @@
                  :else
                  (if-let [refusal (unconsumable verb opts)]
                    {:undecidable true :error refusal}
-                   (try (render verb (with-defaults verb opts))
-                        (catch Throwable t
-                          {:undecidable true
-                           :error       (.getMessage t)
-                           :because     (mapv :law (:unsupported (ex-data t)))}))))]
+                   (with-stats-to (:stats opts) verb
+                     #(try (render verb (with-defaults verb opts))
+                           (catch Throwable t
+                             {:undecidable true
+                              :error       (.getMessage t)
+                              :because     (mapv :law (:unsupported (ex-data t)))})))))]
     (if (:undecidable result)
       {:code 2 :error (:error result) :out (with-out-str (pp/pprint result))}
       (cond-> {:code (if (:ok result) 0 1) :out (:out result)}

@@ -590,7 +590,10 @@
 ;; six (the target types of `:in`/`:out`/`:guard`, `:out`'s exactly-one pair, `:guard`'s at most
 ;; one); `Schema` trades its `:in`/`:out` checks (−3) for `:arrow-shape`'s target type and at most
 ;; one, and `:param-names`' type check (+3).
-(def ^:private golden-laws  {:count 130 :hash -720466163})
+;; 2026-12-12 (monitoring is observational): `Fn` gained `:observational` — a monitoring function
+;; whose own recording effects are not counted. Laws 130→131, the slot's generated type check;
+;; terms unchanged (a scalar slot emits no rule).
+(def ^:private golden-laws  {:count 131 :hash 281311907})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

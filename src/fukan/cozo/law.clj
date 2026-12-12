@@ -113,12 +113,20 @@
    in time, and `f`'s own throw is re-thrown on this thread. The thread is INTERRUPTED and
    abandoned rather than waited on: a Cozo query is a native call that may not observe the
    interrupt, and the point of a budget is that the caller stops paying. Daemon, so an abandoned
-   one cannot hold the JVM open at exit."
+   one cannot hold the JVM open at exit. The engine cannot be told to stop instead — `db/q` says
+   why — so an abandoned query runs on beside the laws after it, costing them a core.
+
+   The thread carries this run's stats collector (`db/with-stats`) and no other binding, so the
+   queries it makes count in this run's stats."
   [f]
   (if-let [ms *law-budget-ms*]
-    (let [p (promise)
-          t (doto (Thread. #(deliver p (try {:value (f)} (catch Throwable e {:thrown e})))
-                           "fukan-law")
+    (let [p     (promise)
+          stats db/*stats*
+          t     (doto (Thread. ^Runnable
+                               (fn []
+                                 (binding [db/*stats* stats]
+                                   (deliver p (try {:value (f)} (catch Throwable e {:thrown e})))))
+                               "fukan-law")
               (.setDaemon true)
               (.start))]
       (if-let [r (deref p ms nil)]
@@ -147,6 +155,29 @@
    them."
   (atom nil))
 
+(defn- law-outcome
+  "What became of one law's evaluation, as the stats name it."
+  [r]
+  (cond (:over-budget r) :over-budget
+        (:unsupported r) :unsupported
+        (:offenders r)   :fired
+        :else            :held))
+
+(defn- record-laws!
+  "Put each law's cost on the run's stats (`db/with-stats`): `:laws`, one `{:structure :law :ms
+   :rows :outcome}` per law, slowest first, and `:laws-cached?`. A memo hit records the cost the
+   laws had when they were evaluated — the cold cost — and says it was a hit, so a cached run
+   never reads as a fast one."
+  [results cached?]
+  (when (db/stats?)
+    (db/record! [:laws-cached?] (constantly cached?))
+    (db/record! [:laws] (constantly
+                         (->> results
+                              (map (fn [r] {:structure (:structure r) :law (:law r) :ms (:ms r)
+                                            :rows (count (:offenders r)) :outcome (law-outcome r)}))
+                              (sort-by :ms >)
+                              vec)))))
+
 (defn- run-laws
   "Evaluate every law over `cdb` — the uncached body of `check-structural`, which holds the
    docstring that says what the result means.
@@ -154,36 +185,40 @@
    The vocab index is compiled INSIDE the bucket binding, with the same map every law then
    compiles against: a rule compiled with no bucket index in force reads a three-way union helper
    for every attribute instead of the one stored relation that holds it — and the index compiled
-   outside would also miss the memo the laws go on to hit."
+   outside would also miss the memo the laws go on to hit.
+
+   Each law's wall clock rides its result as `:ms`, so the memo keeps the COLD cost of a law next to
+   its verdict and a cached run can say what deciding it cost (`record-laws!`)."
   [cdb buckets]
   (let [index   (binding [query/*attr-buckets* buckets] (query/vocab-index))
         fired   (fn [tag law rows]
                   (cond-> {:structure tag :law (:desc law) :vars (vec (:offenders law))}
                     (:key law)  (assoc :key (:key law))
-                    (seq rows)  (assoc :offenders (vec rows))))]
-    (vec (for [[tag law] (all-laws)]
-           (cond
-             (value-check-law law)
-             (let [offs (bounded #(value-offenders cdb (value-check-law law)))]
-               (if (= offs ::over-budget)
-                 {:structure tag :law (:desc law) :over-budget true}
-                 (fired tag law offs)))
-
-             :else
-             (let [unsupported (fn [stage e]
-                                 {:structure tag :law (:desc law) :unsupported true
-                                  :stage stage :reason (ex-message e)})
-                   program     (try (binding [query/*attr-buckets* buckets]
-                                      (compile-law law index))
-                                    (catch clojure.lang.ExceptionInfo e (unsupported :compile e)))]
-               (if (map? program)
-                 program
-                 (let [rows (try (bounded #(db/q cdb program))
-                                 (catch clojure.lang.ExceptionInfo e (unsupported :evaluate e)))]
-                   (cond
-                     (map? rows)            rows
-                     (= rows ::over-budget) {:structure tag :law (:desc law) :over-budget true}
-                     :else                  (fired tag law rows))))))))))
+                    (seq rows)  (assoc :offenders (vec rows))))
+        decide  (fn [tag law]
+                  (if-let [vlaw (value-check-law law)]
+                    (let [offs (bounded #(value-offenders cdb vlaw))]
+                      (if (= offs ::over-budget)
+                        {:structure tag :law (:desc law) :over-budget true}
+                        (fired tag law offs)))
+                    (let [unsupported (fn [stage e]
+                                        {:structure tag :law (:desc law) :unsupported true
+                                         :stage stage :reason (ex-message e)})
+                          program     (try (binding [query/*attr-buckets* buckets]
+                                             (compile-law law index))
+                                           (catch clojure.lang.ExceptionInfo e (unsupported :compile e)))]
+                      (if (map? program)
+                        program
+                        (let [rows (try (bounded #(db/q cdb program))
+                                        (catch clojure.lang.ExceptionInfo e (unsupported :evaluate e)))]
+                          (cond
+                            (map? rows)            rows
+                            (= rows ::over-budget) {:structure tag :law (:desc law) :over-budget true}
+                            :else                  (fired tag law rows)))))))]
+    (vec (for [[tag law] (all-laws)
+               :let [t0     (System/nanoTime)
+                     result (decide tag law)]]
+           (assoc result :ms (Math/round (/ (- (System/nanoTime) t0) 1e6)))))))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb] :any]}
   check-structural
@@ -210,9 +245,11 @@
         k       [(query/compiled-generation) *law-budget-ms*]
         c       @structural-cache]
     (if (and c (= k (:key c)) (identical? buckets (:buckets c)))
-      (:results c)
-      (let [results (run-laws cdb buckets)]
+      (do (record-laws! (:results c) true)
+          (:results c))
+      (let [results (db/timed :laws #(run-laws cdb buckets))]
         (reset! structural-cache {:key k :buckets buckets :results results})
+        (record-laws! results false)
         results))))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb] :any]}
