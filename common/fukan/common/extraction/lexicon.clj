@@ -662,3 +662,124 @@
        (reduce (fn [m [n f v]] (update m [n f] (fnil conj #{}) v)) {})
        (filter #(next (val %)))
        (into {})))
+
+;; ── how much of the vocabulary is spoken ─────────────────────────────────────
+;; The other direction from the signature law. That law sees code saying a word the vocabulary
+;; lacks; these see the vocabulary holding words nothing says. Each is computed POSITIVELY — the
+;; attributes something takes, gives or selects, gathered by three queries, and those a spoken
+;; attribute embeds, followed here over the `:embeds` facts — and what is not spoken is the set
+;; difference, taken here. Asked as a negation (an attribute with no
+;; `takes-attribute`), the engine would evaluate the whole of `speaks-of`, recursion through
+;; `schema-part+` included, for every attribute the model holds.
+
+(def ^:private ns-sort :fukan.common.extraction.clojure.module/Ns)
+
+(defn vocabularies
+  "Each vocabulary as declared: `{name {:shapes {shape :entity|:value} :draws-on #{name}}}`."
+  [db]
+  (let [rules  (s/vocab-rules)
+        shapes (fn [tag]
+                 (cq/q (list :find '?vn '?sn :in '$ '%
+                             :where '(declares-shape ?v ?s) (list 'is '?s tag)
+                             '[?v :entity/name ?vn] '[?s :entity/name ?sn])
+                       db rules))
+        named  (cq/q '[:find [?n ...] :in $ % :where (is ?v ::Vocabulary) [?v :entity/name ?n]]
+                     db rules)
+        uses   (cq/q '[:find ?an ?bn :in $ %
+                       :where (draws-on ?a ?b) [?a :entity/name ?an] [?b :entity/name ?bn]]
+                     db rules)
+        empty  (into {} (map (fn [n] [n {:shapes {} :draws-on #{}}])) named)]
+    (as-> empty m
+      (reduce (fn [m [v s]] (assoc-in m [v :shapes s] :entity)) m (shapes ::Entity))
+      (reduce (fn [m [v s]] (assoc-in m [v :shapes s] :value)) m (shapes ::Value))
+      (reduce (fn [m [a b]] (update-in m [a :draws-on] conj b)) m uses))))
+
+(defn coverage
+  "How much of each vocabulary is spoken, and by what: `{vocabulary {:spoken n :through n :total n
+   :shapes {shape {:sort :entity|:value :spoken n :through n :total n :attributes {attribute
+   row}}}}}`, each row `{:kind \"stored\"|\"ref\"|\"many\"|\"derived\" :refers-to entity? :takes n
+   :gives n :views n :namespaces #{ns} :spoken? bool :through #{attribute}?}`; `:spoken` counts
+   every attribute spoken, `:through` those of them spoken through embedding.
+
+   An attribute is SPOKEN when a signature — an authored Operation's or a function's — takes or
+   gives it, or a declared view selects it; `:takes`/`:gives` count the things whose signature
+   does, `:views` the views selecting it, `:namespaces` the namespaces holding a function that
+   takes or gives it. It is also spoken THROUGH EMBEDDING: a value shape passes whole under the
+   attribute embedding it, so every attribute of a shape a spoken attribute embeds is spoken —
+   transitively, a shape nested in a shape included. Such a row carries `:through`, the set of
+   embedding attributes it is spoken through (each the one directly embedding its shape), and its
+   own counts stay what is said of it directly.
+
+   A reading, not a law: a vocabulary may declare a word before any code says it, and how much
+   of it is said yet is what this measures."
+  [db]
+  (let [rules    (s/vocab-rules)
+        pairs    (fn [rel] (cq/q (list :find '?an '?x :in '$ '%
+                                       :where (list rel '?x '?a) '[?a :entity/name ?an])
+                                 db rules))
+        takes    (pairs 'takes-attribute)
+        gives    (pairs 'gives-attribute)
+        selected (cq/q '[:find ?an ?v :in $ % :where (selects ?v ?a) [?a :entity/name ?an]] db rules)
+        home     (into {} (cq/q (list :find '?x '?nn :in '$ '%
+                                      :where '(child ?ns ?x) (list 'is '?ns ns-sort) '[?ns :entity/name ?nn])
+                                db rules))
+        count-by (fn [rows] (update-vals (group-by first rows) #(count (set (map second %)))))
+        n-takes  (count-by takes)
+        n-gives  (count-by gives)
+        n-views  (count-by selected)
+        nss      (reduce (fn [m [a x]] (if-let [n (home x)] (update m a (fnil conj #{}) n) m))
+                         {} (concat takes gives))
+        rows     (cq/q '[:find ?vn ?sn ?an ?k :in $ %
+                         :where (declares-shape ?v ?s) (attribute ?s ?a)
+                                [?v :entity/name ?vn] [?s :entity/name ?sn]
+                                [?a :entity/name ?an] [?a :val/kind ?k]]
+                       db rules)
+        embeds   (reduce (fn [m [a s]] (update m a (fnil conj #{}) s)) {}
+                         (cq/q '[:find ?an ?sn :in $ %
+                                 :where (embeds ?a ?s) [?a :entity/name ?an] [?s :entity/name ?sn]]
+                               db rules))
+        members  (reduce (fn [m [_ s a _]] (update m s (fnil conj #{}) a)) {} rows)
+        direct   (set (map first (concat takes gives selected)))
+        ;; attribute -> the embedding attributes it is spoken through, followed from every
+        ;; directly spoken attribute to a fixpoint
+        through  (loop [front direct, seen direct, acc {}]
+                   (if (empty? front)
+                     acc
+                     (let [step (for [a front, s (embeds a), b (members s)] [b a])
+                           acc  (reduce (fn [m [b a]] (update m b (fnil conj #{}) a)) acc step)
+                           new  (remove seen (map first step))]
+                       (recur (set new) (into seen new) acc))))
+        targets  (into {} (cq/q '[:find ?an ?fn :in $ %
+                                  :where (refers-to ?a ?f) [?a :entity/name ?an] [?f :entity/name ?fn]]
+                                db rules))
+        sorts    (into {} (for [[v {:keys [shapes]}] (vocabularies db), [s t] shapes] [[v s] t]))
+        row      (fn [a k]
+                   (let [t (n-takes a 0) g (n-gives a 0) v (n-views a 0)]
+                     (cond-> {:kind k :takes t :gives g :views v
+                              :namespaces (nss a #{}) :spoken? (or (pos? (+ t g v)) (contains? through a))}
+                       (through a) (assoc :through (through a))
+                       (targets a) (assoc :refers-to (targets a)))))
+        tally    (fn [m] (assoc m :spoken (count (filter :spoken? (vals (:attributes m))))
+                                  :through (count (filter :through (vals (:attributes m))))
+                                  :total (count (:attributes m))))
+        shaped   (reduce (fn [m [v s a k]]
+                           (assoc-in m [v :shapes s :attributes a] (row a k)))
+                         {} rows)]
+    (into {}
+          (for [[v voc] shaped
+                :let [shapes (into {} (for [[s m] (:shapes voc)]
+                                        [s (tally (assoc m :sort (sorts [v s])))]))]]
+            [v {:shapes  shapes
+                :spoken  (reduce + (map :spoken (vals shapes)))
+                :through (reduce + (map :through (vals shapes)))
+                :total   (reduce + (map :total (vals shapes)))}]))))
+
+(defn unspoken
+  "The attributes of every vocabulary that no signature takes or gives, no view selects and no
+   spoken attribute embeds, as a set of `[vocabulary shape attribute]` name triples —
+   `coverage`'s gaps."
+  ([db] (unspoken db (coverage db)))
+  ([_db cov]
+   (set (for [[v {:keys [shapes]}] cov, [s {:keys [attributes]}] shapes,
+              [a {:keys [spoken?]}] attributes :when (not spoken?)]
+          [v s a]))))

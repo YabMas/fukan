@@ -98,3 +98,39 @@
       (is (= {["shop.front" "customer"] #{"shop" "web"}
               ["shop.front" "receipt"]  #{"shop" "web"}}
              (lx/translators db))))))
+
+(deftest how-much-of-each-vocabulary-is-spoken
+  (let [db  (model)
+        cov (lx/coverage db)]
+    (testing "every word nothing speaks, by hand from the declarations: a signature takes or gives
+              it, a view selects it, or a spoken attribute embeds its shape — or it is unspoken.
+              `customer/address` is spoken, so the address it embeds is spoken whole."
+      (is (= #{["shop" "customer" "customer/orders"] ["shop" "customer" "customer/logins"]
+               ["shop" "product" "product/title"] ["shop" "order" "order/lines"]
+               ["shop" "line" "line/id"] ["shop" "line" "line/order"] ["shop" "line" "line/quantity"]
+               ["web" "web.session" "web.session/id"] ["web" "web.session" "web.session/started"]}
+             (lx/unspoken db))))
+    (testing "the figures: 14 of the shop's 21 words, two of them through embedding; 4 of the
+              web's 6"
+      (is (= {"shop" [14 2 21] "web" [4 0 6]}
+             (update-vals cov (juxt :spoken :through :total))))
+      (is (= [3 5 :entity] ((juxt :spoken :total :sort) (get-in cov ["shop" :shapes "customer"]))))
+      (is (= [2 2 2 :value] ((juxt :spoken :through :total :sort) (get-in cov ["shop" :shapes "address"])))))
+    (testing "an attribute spoken through embedding says through what, and nothing says it directly"
+      (is (= {:kind "stored" :takes 0 :gives 0 :views 0 :namespaces #{} :spoken? true
+              :through #{"customer/address"}}
+             (get-in cov ["shop" :shapes "address" :attributes "address/city"]))))
+    (testing "and who speaks a word: `customer/address` is given by billing's `summary` (through
+              its view) and `destination`, each designed and written — four signatures — taken by
+              none, and selected by one view"
+      (is (= {:kind "stored" :takes 0 :gives 4 :views 1 :namespaces #{"shop.billing"} :spoken? true}
+             (get-in cov ["shop" :shapes "customer" :attributes "customer/address"])))
+      (is (= {:kind "many" :takes 0 :gives 0 :views 0 :namespaces #{} :spoken? false
+              :refers-to "order"}
+             (get-in cov ["shop" :shapes "customer" :attributes "customer/orders"]))))
+    (testing "the vocabularies as declared"
+      (is (= {"shop" {:shapes {"customer" :entity "login" :entity "order" :entity "line" :entity
+                               "product" :entity "address" :value}
+                      :draws-on #{"web"}}
+              "web"  {:shapes {"web.request" :entity "web.session" :entity} :draws-on #{}}}
+             (lx/vocabularies db))))))
