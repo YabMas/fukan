@@ -484,6 +484,24 @@ brian's 529 unresolved names would resolve.) What made it work, and what is stil
   vocabulary declares) feed two READINGS, `lx/languages` (namespace → vocabularies) and
   `lx/translators` (functions speaking more than one). No law says which module may speak
   which vocabulary.
+- HOW MUCH OF A VOCABULARY IS SPOKEN (2026-12-12): the signature law sees code saying a word the
+  vocabulary lacks; `lx/coverage` sees the other direction — per vocabulary and shape, each
+  attribute's kind, how many signatures (Operation or Fn) take and give it, how many views select
+  it, the namespaces whose functions speak it, and `:spoken?`; `lx/unspoken` is its gaps as
+  `[vocabulary shape attribute]`. A READING, never a law: a vocabulary may declare ahead of the
+  code. Spoken means NAMED, or THROUGH EMBEDDING: a value shape passes whole under the attribute
+  embedding it, so a spoken attribute speaks every attribute of the shapes it embeds,
+  transitively; such a row carries `:through` (the embedding attributes) beside its direct
+  counts, and `:through` counts them per shape and vocabulary. ⚠ Read POSITIVELY: three queries gather what is taken, given and selected, and
+  the unspoken set is a Clojure set difference; `(not (takes-attribute …))` would evaluate the
+  whole `speaks-of` recursion for every attribute in the model (the negation ⚠ above).
+  `lx/vocabularies` is each vocabulary's shapes (entity or value) and what it draws on.
+- THE `domain` VERB answers every reading above to a program that holds no REPL (a dashboard's
+  domain page): `fukan.cli domain --src src[,path…] [--spec-dirs canvas] [--format edn|text]`.
+  Sets print as sorted vectors and maps sorted, so one tree prints one text. Exit 0 whatever it
+  finds; a project declaring no vocabulary answers the same keys empty; a `--src` naming nothing
+  that exists is 2. `pipeline/build-model` (and `extract-facts`) take a vector of paths for it,
+  and say so in their signatures.
 - ⚠ Not yet: nothing checks a view's namespace against the Module declaring it, nor a design
   Operation's claim against its function's footprint; brian and nido are not ported.
 
@@ -939,7 +957,9 @@ mixing them corrupts history.
   `describe`: `… view --nest child [--link …] [--select …] [--open …] [--root …] [--out v.png]`
   (one view with no server: the graph, the address that opens it in an explorer, and with `--out`
   a PNG + SVG) and `… selection` (the selection language for THIS model — every example printed
-  was run; `canvas/projection/reference.clj`). An engine refusal of a selection is a plain
+  was run; `canvas/projection/reference.clj`). `… domain --src src[,path…]` answers the Lexicon
+  readings (vocabularies, domain/context maps, footprint, languages, translators, unread claims,
+  coverage, unspoken) as data and never judges. An engine refusal of a selection is a plain
   sentence naming the clause (`cozo/query.clj` `refusal`), not cozo's terminal diagnostic
 - `src/fukan/canvas/projection/prose.clj` — the PROSE dual: the same declarations as SENTENCES.
   A form dual renders the AUTHOR's view (`{:may-depend [:* Band]}` is what you would write to
