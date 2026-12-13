@@ -687,7 +687,7 @@
         ;; MERGED set, which is the only way to tell a caller's redefinition from the same rule
         ;; simply being passed through again. `::kept` is the definitions that COMPILED — the only
         ;; vocabulary bodies a program can hold, which is what a reader of a refusal walks.
-        (assoc ::inline inl ::rules rules))))
+        (assoc ::inline inl ::rules rules ::inline-scoped (inline-index (distinct rules))))))
 
 (def ^:private vocab-index-cache
   "The last compiled index, with what it was compiled FROM: the vocabulary generation, and the
@@ -725,6 +725,55 @@
    fabric's `liveness` report — paid for `wanted`, `met` and the realization join forty times
    over; held, it pays once."
   nil)
+
+(defn- inlined-names
+  "The rule names compiling `rule` under `inl` may fold into it: the plain rule calls of its body
+   that `inl` inlines, and theirs, transitively. An over-approximation (depth and size caps are
+   ignored) — it is used to choose what to compile again, where too many costs only time."
+  [[_ & body] inl]
+  (loop [seen #{}, todo (vec (keep #(when (plain-rule-call? %) (rname (first %))) body))]
+    (if-let [n (peek todo)]
+      (let [todo (pop todo)]
+        (if (or (seen n) (not (contains? inl n)))
+          (recur seen todo)
+          (recur (conj seen n)
+                 (into todo (keep #(when (plain-rule-call? %) (rname (first %))) (:body (inl n)))))))
+      seen)))
+
+(def ^:private held-index-cache
+  "The last index `held-index` derived, with the index and held names it was derived from."
+  (atom nil))
+
+(defn- held-index
+  "`index` as programs over the relations `*held*` names must compile it: every vocabulary rule
+   that inlined a held relation compiled again with that relation left a call, so the closure
+   reaches the stored rows (`held-line`) instead of the derivation folded in at index time. The
+   index itself is compiled with nothing held; without this, a held relation with one definition
+   was read by no program — each derived it again. Rules that inlined no held name are shared
+   unchanged. Memoized on the base index (by identity) and the held names."
+  [index]
+  (let [hs  (set (keys *held*))
+        inl (::inline index)]
+    (if (not-any? #(contains? inl %) hs)
+      index
+      (let [c @held-index-cache]
+        (if (and c (identical? index (:base c)) (= hs (:held c)))
+          (:index c)
+          (let [inl'     (reduce dissoc inl hs)
+                touched  (into #{} (comp (filter #(some hs (inlined-names % inl)))
+                                         (map #(rname (ffirst %))))
+                               (::kept index))
+                defs     (filter #(touched (rname (ffirst %))) (::kept index))
+                idx      (reduce (fn [idx rule]
+                                   (let [[lines refs] (compile-rule rule inl')
+                                         nm           (rname (ffirst rule))]
+                                     (-> idx
+                                         (update-in [nm :lines] (fnil into []) lines)
+                                         (update-in [nm :refs] (fnil into #{}) refs))))
+                                 (assoc (reduce dissoc index touched) ::inline inl')
+                                 defs)]
+            (reset! held-index-cache {:base index :held hs :index idx})
+            idx))))))
 
 (defn- held-line
   "The rule definition a held relation compiles to: a read of the stored relation holding it."
@@ -780,9 +829,17 @@
         ;; shadowing a `%`-supplied `pair` is how this surfaced); a name the caller merely passes
         ;; through again dedups to one and still inlines — which matters, because the readings hand
         ;; `q` the WHOLE vocab rule set as `%`.
-        inl                 (if-let [vr (::rules index)]
-                              (inline-index (distinct (concat extra-rules vr)))
-                              (::inline index))
+        ;; With no rules of its own the merged set IS the vocabulary's, whose index was built once
+        ;; with it (`::inline-scoped`); rebuilding it per query was a pass over every rule form.
+        ;; A HELD name is never inlined: its rows are stored, and folding its body back in is
+        ;; deriving it again in every program that reaches it — the cost holding exists to remove.
+        inl                 (cond
+                              (and (::rules index) (seq extra-rules))
+                              (inline-index (distinct (concat extra-rules (::rules index))))
+                              (::rules index)
+                              (or (::inline-scoped index) (inline-index (distinct (::rules index))))
+                              :else (::inline index))
+        inl                 (if *held* (reduce dissoc inl (keys *held*)) inl)
         where*              (cond-> where* (seq inl) (inline-clauses inl))]
     {:where where* :rules extra-rules :inline inl}))
 
@@ -1193,7 +1250,7 @@
         where*  (structure/expand-clauses substituted)
         [rule-lines body kept]
         (binding [*attr-buckets* (buckets-of db)]
-          (let [index (vocab-index)]
+          (let [index (held-index (vocab-index))]
             (conj (compile-body where* (vec rules) index (find-vars find)) (::kept index))))
         head    (str/join ", " (map cvar (find-vars find)))]
     {:find find :where where :substituted substituted :rules rules :kept kept
