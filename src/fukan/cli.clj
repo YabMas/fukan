@@ -15,6 +15,10 @@
      domain     what does the domain declare, and how much of it does the code speak? — the
                 Lexicon readings, as data
 
+   one for asking several of those at once:
+
+     batch      the requests on stdin, one answer each, every model they share built once
+
    and three for LOOKING at the declaration rather than judging against it:
 
      view       one view of it — the graph, an image, and the address that shows it in an explorer
@@ -202,7 +206,9 @@
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
    "liveness"  #{:src :spec-dirs :format :ledger :facts}
    ;; the Lexicon readings: the code under `--src` is what speaks the vocabulary, so it is read
-   "domain"    #{:src :spec-dirs :format}})
+   "domain"    #{:src :spec-dirs :format}
+   ;; its requests come on stdin, each with its own flags
+   "batch"     #{}})
 
 (def ^:private format-flags
   "Flags the answer a `--format` names cannot consume, whatever its verb takes. The index
@@ -392,6 +398,22 @@
                     (for [{:keys [structure law in total]} laws]
                       (format "  %4d/%-4d %s  [%s]" in total law (name structure))))))
 
+(def ^:dynamic ^:private *builds*
+  "Under `batch`: `[spec-dirs src]` → the model built for it, for the batch's requests to share.
+   Nil everywhere else — a single verb builds its own. The operation scope: it lives for one
+   invocation, whose inputs do not change while it runs, so nothing in it can go stale."
+  nil)
+
+(defn- built
+  "The model for `src` under the spec dirs in force: `(build)`, or under `batch` the one an earlier
+   request of the batch built for the same spec dirs and source root."
+  [src build]
+  (if-let [b *builds*]
+    (let [k [canvas-source/*spec-dirs* src]]
+      (or (get @b k)
+          (let [db (build)] (vswap! b assoc k db) db)))
+    (build)))
+
 (defn- check-verb
   "Build the model under `spec-dirs` from `src` and check it, leaving the render to `render`.
 
@@ -405,7 +427,7 @@
   ;; extractor's warning) goes to stderr, or a consumer parsing stdout reads prose where it
   ;; expected data.
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db         (infra-model/load-model src)
+    (let [db         (built src #(infra-model/load-model src))
           violations (law/check db)]
       (if (= :text format)
         {:ok (empty? violations) :db db :raw violations}
@@ -421,7 +443,7 @@
    incomparable, which is the one property a countdown needs."
   [{:keys [src spec-dirs select]}]
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db         (infra-model/load-model src)
+    (let [db         (built src #(infra-model/load-model src))
           violations (law/check db)
           focus      (when select (lens/focus-nodes db select))
           in-scope   (vec (for [v violations
@@ -440,7 +462,7 @@
    and a design document that moved when the code moved would not be one."
   [{:keys [spec-dirs format select]}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
-    (let [db (pipeline/build-model nil)]
+    (let [db (built nil #(pipeline/build-model nil))]
       {:ok true
        :text (if (= :index format)
                ;; the index is a way IN, so it describes the WHOLE design however narrow the
@@ -543,7 +565,7 @@
                          "and there is no code to read")
                     {:src src})))
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db (infra-model/load-model src)]
+    (let [db (built src #(infra-model/load-model src))]
       {:elements (element-rows db {:src src :focus (when select (lens/focus-nodes db select))})})))
 
 (def ^:private readable-side
@@ -645,6 +667,22 @@
      :serving server
      :out     (str "fukan explorer: http://localhost:" (explorer/port server) "/\n")}))
 
+(defn- edn-lines
+  "`answer` — a map, or a vector — as EDN with one entry of the map (one element of the vector) to
+   a line, and one element of each vector value to a line. Not `clojure.pprint`, which spent five
+   of the six seconds `elements` took over nido's design laying out its 4,500 rows; this prints
+   them in a fraction of one and reads back as the same data (`fukan.fabric.liveness/edn` does the
+   same for the same reason)."
+  [answer]
+  (binding [*print-namespace-maps* false *print-length* nil *print-level* nil]
+    (let [entry (fn [[k v]]
+                  (if (and (vector? v) (seq v))
+                    (str (pr-str k) "\n [" (str/join "\n  " (map pr-str v)) "]")
+                    (str (pr-str k) " " (pr-str v))))]
+      (if (map? answer)
+        (str "{" (str/join "\n " (map entry answer)) "}\n")
+        (str "[" (str/join "\n " (map pr-str answer)) "]\n")))))
+
 (defn- printed
   "Call `(f)`, which writes an answer out as text, timed as the run's `:print` phase — a phase of
    its own because laying out an answer has cost more than deciding it (`liveness`'s twelve
@@ -739,6 +777,30 @@
                                       (str "\n  unspoken  " s "  " a))))))
          "\n")))
 
+(declare run)
+
+(defn- batch-verb
+  "Answer every request read from stdin — an EDN vector of argument vectors, each what one verb
+   would be given — in order, as `[{:args :code :out :error}]`, each exactly what that verb alone
+   answers. A model two requests build alike (the same spec dirs and source root) is built once:
+   a landing that asks `check` and `elements` of one worktree pays one JVM and one build, not two.
+
+   A request may not be `batch` (nothing to nest) or `explore` (its answer is a server that never
+   returns)."
+  []
+  (let [requests (edn/read (java.io.PushbackReader. *in*))]
+    (when-not (and (vector? requests) (every? #(and (vector? %) (every? string? %)) requests))
+      (throw (ex-info "`batch` reads an EDN vector of argument vectors on stdin, like [[\"check\" \"--src\" \"src\"]]"
+                      {:requests requests})))
+    (binding [*builds* (volatile! {})]
+      (mapv (fn [args]
+              (if (#{"batch" "explore"} (first args))
+                {:args args :code 2 :error (str "`" (first args) "` cannot be asked in a batch")}
+                (let [{:keys [code out error]} (run args)]
+                  (cond-> {:args args :code code :out out}
+                    error (assoc :error error)))))
+            requests))))
+
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:
    `{:ok :out}`. `:out` carries its own trailing newline.
@@ -764,6 +826,10 @@
     (= "liveness" verb)
     (liveness-verb opts)
 
+    ;; each request answers for itself; the batch is `:ok` once all of them were asked
+    (= "batch" verb)
+    (let [v (batch-verb)] {:ok true :out (printed #(edn-lines v))})
+
     ;; a reading, not a verdict: `:ok` whatever it finds
     (= "domain" verb)
     (let [answer (domain-verb opts)]
@@ -775,7 +841,7 @@
     ;; a listing is not a verdict, so it is `:ok` whatever the laws say; a model that would not
     ;; build arrives as a throw and is undecidable like any other
     (= "elements" verb)
-    (let [v (elements-verb opts)] {:ok true :out (printed #(with-out-str (pp/pprint v)))})
+    (let [v (elements-verb opts)] {:ok true :out (printed #(edn-lines v))})
 
     ;; a report is not a verdict, so it is `:ok` however many violations it counted. Only a law
     ;; that could not be evaluated stops it, and that arrives as a throw, not as a false bit.
