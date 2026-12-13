@@ -41,6 +41,11 @@
   (Operation caches "Every declared cache's manifest, with the entries it holds now."
     {:signature [:=> [:cat] [:vector :map]]
      :performs  [:state]})
+  (Operation explain "Cozo's plan for a script — one row per operation of each rule. Plans, runs nothing, and counts as no query."
+    {:signature [:=> [:catn [:db CozoDb] [:script :string]] [:vector :any]]
+     :performs  [:throws]})
+  (Operation scans "The stored relations a plan joins with no key prefix bound — read whole where a bound prefix would seek — sorted, so a program's scans compare across runs."
+    {:signature [:=> [:catn [:plan [:vector :any]]] [:vector :string]]})
   (Operation with-db "Open a db, call (f db), and close it even on throw; returns f's value."
     {:signature [:=> [:catn [:f [:=> [:catn [:db CozoDb]] :any]]] :any]})
   (Operation with-stats "Call a fn collecting what its queries, phases and the layers above cost, and answer {:value :stats} — the run's cost as data, rows beside milliseconds."

@@ -6,13 +6,20 @@
    :rows 126795,
    :held 22,
    :held-rows 70352,
-   :laws {"held" 274}},
+   :laws {"held" 274},
+   :scans
+   {"held_corresponds" 2,
+    "held_fabric_resolves" 1,
+    "held_reg_within" 1}},
   :accepted
   [{:fukan "22d2adcf0683",
     :reason "the corpus's first baseline: nido at c3f88930"}
    {:fukan "22d2adcf0683",
     :reason
-    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}
+   {:fukan "d23051b24d26",
+    :reason
+    "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -21,13 +28,17 @@
    :rows 115484,
    :held 0,
    :held-rows 0,
-   :laws {}},
+   :laws {},
+   :scans {}},
   :accepted
   [{:fukan "22d2adcf0683",
     :reason "the corpus's first baseline: nido at c3f88930"}
    {:fukan "22d2adcf0683",
     :reason
-    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}
+   {:fukan "d23051b24d26",
+    :reason
+    "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -36,13 +47,17 @@
    :rows 66910,
    :held 0,
    :held-rows 0,
-   :laws {}},
+   :laws {},
+   :scans {}},
   :accepted
   [{:fukan "22d2adcf0683",
     :reason "the corpus's first baseline: nido at c3f88930"}
    {:fukan "22d2adcf0683",
     :reason
-    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}
+   {:fukan "d23051b24d26",
+    :reason
+    "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -51,13 +66,17 @@
    :rows 203071,
    :held 0,
    :held-rows 0,
-   :laws {}},
+   :laws {},
+   :scans {}},
   :accepted
   [{:fukan "22d2adcf0683",
     :reason "the corpus's first baseline: nido at c3f88930"}
    {:fukan "22d2adcf0683",
     :reason
-    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}
+   {:fukan "d23051b24d26",
+    :reason
+    "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -66,10 +85,14 @@
    :rows 138844,
    :held 18,
    :held-rows 32243,
-   :laws {}},
+   :laws {},
+   :scans {}},
   :accepted
   [{:fukan "22d2adcf0683",
     :reason "the corpus's first baseline: nido at c3f88930"}
    {:fukan "22d2adcf0683",
     :reason
-    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]}}
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}
+   {:fukan "d23051b24d26",
+    :reason
+    "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}]}}
