@@ -43,7 +43,9 @@
          :extra-deps {io.github.cognitect-labs/test-runner
                       {:git/tag "v0.5.1" :git/sha "dfb30dd"}
                       org.clojure/test.check {:mvn/version "1.1.1"}}
-         :jvm-opts ["-Dclj-reload.auto-init=false"]
+         ;; `fukan.cache.dir`: the extractions the tests remember stay in this checkout (see
+         ;; `fukan.infra.model/remembered-dir`), never in the store consumers read back from.
+         :jvm-opts ["-Dclj-reload.auto-init=false" "-Dfukan.cache.dir=.cpcache/fukan-test"]
          :main-opts ["-m" "cognitect.test-runner"]}
   ;; Regenerate the clj-kondo instance-constructor hooks from a defstructure scan
   ;; (`tasks.kondo`, reachable via the `.` classpath root). Run after adding or
