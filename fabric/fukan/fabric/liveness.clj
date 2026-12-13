@@ -187,8 +187,7 @@
                          (identity ?j ?ji) (identity ?p ?pi)])
         waiting  (reduce (fn [m [x j p]] (update-in m [x j] (fnil conj #{}) p)) {} waits)
         unanswered (one db 'computed-unanswered)
-        serving  (grouped (for [[g l c] (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])]
-                            [g (ledger/obligation-id (:entity/id (cq/entity db l)) (:entity/id (cq/entity db c)))]))
+        serves   (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])
         persp    (grouped (q db '[:find ?c ?p :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-perspective-of ?c ?p)]))
         prints   (when code? (footprints db claims persp))
         ;; what a code reading says of code — its footprints, what each piece realizes, their
@@ -200,15 +199,31 @@
         holds-of (one db 'holds)
         justs    (q db '[:find ?j ?t :in $ % :where (is ?j :fukan.fabric.justification/Justification) (target ?j ?t)])
         premises (grouped (q db '[:find ?j ?p :in $ % :where (fabric-premise ?j ?i ?p)]))
-        ;; every claim and argument is a row, read whole: fetched together, so the reading's
-        ;; queries do not grow with the claims it holds — anything else is read on demand
-        known    (cq/entities db (concat claims (map first justs)))
+        ;; the obligation each argument's target names, for every argument at once
+        named-ob (into {} (for [[o l c] (q db '[:find ?o ?l ?c :in $ % :where
+                                                 (is ?j :fukan.fabric.justification/Justification) (target ?j ?o)
+                                                 (fabric-names-obligation ?o ?l ?c)])]
+                            [o [l c]]))
+        obs      (into {} (for [[rel status] [['live-ob :live] ['due-ob :due] ['moot-ob :moot]]]
+                            [status (two db rel)]))
+        unit-of  {:activated (one db 'activated) :exposed (one db 'exposed) :reoriented (one db 'reoriented)}
+        flagged  {:unassigned (one db 'unassigned) :irrelevant (one db 'irrelevant)
+                  :orphans (one db 'orphan) :unaccounted (one db 'unaccounted)}
+        ;; every entity a row names is read whole, all of them together: the reading's queries do
+        ;; not grow with the claims, arguments, obligations or units it holds
+        known    (cq/entities db (distinct (concat claims (map first justs) (map second justs)
+                                                   (mapcat val premises) (mapcat val persp)
+                                                   (mapcat rest serves) (mapcat val named-ob)
+                                                   (mapcat #(apply concat (val %)) obs)
+                                                   (mapcat val unit-of) (mapcat val flagged)
+                                                   compound unanswered)))
         ent      (memoize (fn [e] (or (get known e) (cq/entity db e))))
         ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
-        target-id (fn [t] (let [e (ent t)]
-                            (if-let [[l c] (first (q db '[:find ?l ?c :in $ % ?o :where (fabric-names-obligation ?o ?l ?c)] t))]
-                              (ledger/obligation-id (:entity/id (ent l)) (:entity/id (ent c)))
-                              (:entity/id e))))
+        serving  (grouped (for [[g l c] serves]
+                            [g (ledger/obligation-id (:entity/id (ent l)) (:entity/id (ent c)))]))
+        target-id (fn [t] (if-let [[l c] (named-ob t)]
+                            (ledger/obligation-id (:entity/id (ent l)) (:entity/id (ent c)))
+                            (:entity/id (ent t))))
         assumption (one db 'assumption)
         unread   (if code?
                    #{}
@@ -241,8 +256,7 @@
                   (for [x live :when (claims x)] (claim-row x :live))
                   (for [x due :when (claims x)] (claim-row x (if (unread x) :unread :due)))
                   (for [x moot :when (claims x)] (claim-row x :moot))
-                  (for [[rel status] [['live-ob :live] ['due-ob :due] ['moot-ob :moot]]
-                        [l c] (two db rel)]
+                  (for [[status pairs] obs, [l c] pairs]
                     (cond-> {:node (ledger/obligation-id (:id (ident l)) (:id (ident c)))
                              :kind :obligation :link (:name (ident l)) :claim (:name (ident c))
                              :status status}
@@ -259,7 +273,7 @@
                       ;; `:rebutted` row says an open rebuttal aims at it, whatever the evidence says
                       (failed j) (assoc :failed true)
                       (serving j) (assoc :serves (vec (sort (serving j)))))))
-        units    (let [a (one db 'activated) e (one db 'exposed) r (one db 'reoriented)]
+        units    (let [{a :activated e :exposed r :reoriented} unit-of]
                    (for [u (sort-by (comp str :id ident) (distinct (concat a e r)))
                          :let [row (cond-> (assoc (ident u) :unit (:id (ident u)))
                                      (a u) (assoc :activated true)
@@ -271,16 +285,16 @@
         unformed (for [c claims :when (not (formed c))
                        :let [signs (form-signs (:entity/doc (ent c)))]]
                    (cond-> {:claim (:id (ident c))} (seq signs) (assoc :signs signs)))
-        flags    {:unassigned          (named (one db 'unassigned))
+        flags    {:unassigned          (named (:unassigned flagged))
                   :compound            (vec (for [c (sort-by (comp :id ident) compound)]
                                               {:claim (:id (ident c))
                                                :signs (form-signs (:entity/doc (ent c)))}))
                   :unformed            (vec (sort-by :claim unformed))
-                  :irrelevant          (named (one db 'irrelevant))
-                  :orphans             (named (one db 'orphan))
+                  :irrelevant          (named (:irrelevant flagged))
+                  :orphans             (named (:orphans flagged))
                   :computed-unanswered (named unanswered)
                   ;; a public function the design names no operation for, in a namespace it itemizes
-                  :unaccounted         (named (one db 'unaccounted))
+                  :unaccounted         (named (:unaccounted flagged))
                   :unread              (named (filter claims unread))
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
