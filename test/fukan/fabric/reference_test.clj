@@ -195,6 +195,26 @@
     (testing "and releases what it held: the same questions afterwards answer the same"
       (is (= plain (read db))))))
 
+;; holding pays only when a program READS the stored rows. A held relation with one definition was
+;; once folded back into its body wherever it was called — by the vocabulary index, compiled with
+;; nothing held — so every program reaching it derived it again, and answered the same: the test
+;; above could not see it. On nido's reading that was a third of the reading's time.
+(deftest a-held-relation-is-read-not-derived-again
+  (let [with-held (requiring-resolve 'fukan.cozo.query/with-held)
+        held      (requiring-resolve 'fukan.cozo.query/*held*)
+        compiled  (requiring-resolve 'fukan.cozo.query/compiled)
+        arity-of  (requiring-resolve 'fukan.cozo.query/arity-of)
+        rname     (requiring-resolve 'fukan.cozo.query/rname)
+        strata    @(requiring-resolve 'fukan.fabric.liveness/strata)
+        db        (db)]
+    (with-held db strata
+      (fn []
+        (doseq [s strata
+                :let [vs  (mapv #(symbol (str "?h" %)) (range (arity-of s)))
+                      rel (:rel (get @held (rname s)))
+                      {:keys [program]} (compiled (vec (concat [:find] vs [:where (apply list s vs)])) db nil)]]
+          (is (str/includes? program (str "*" rel "[")) (str s " is read from the rows held for it")))))))
+
 (deftest the-printed-reading-reads-back-as-the-reading
   (let [r   ((requiring-resolve 'fukan.fabric.liveness/report) (db) {:code? true})
         out ((requiring-resolve 'fukan.fabric.liveness/edn) r)]
