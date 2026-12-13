@@ -1,0 +1,42 @@
+;; The consumer corpus `clojure -M:bench` runs (`tasks.bench`): each entry is one fukan verb over
+;; one consumer tree PINNED at a revision, so its counters move only when fukan does.
+;;
+;;   :repo   the consumer's checkout; `FUKAN_BENCH_REPO_<NAME>` overrides it on another machine
+;;   :rev    the commit its tree is exported at (`git archive`) — move it on purpose, re-accepting
+;;   :paths  what is exported: the declaration, the code it is checked against, and the deps.edn
+;;           the consumer loads its canvas with
+;;   :args   the verb and its flags, as the consumer runs them (nido: `nido.design.check`).
+;;           `{{private}}` is `$FUKAN_BENCH_PRIVATE` (default ~/.fukan-bench): inputs a consumer
+;;           does not publish — a workstream's ledger and facts — kept on the machine that runs
+;;           the bench and never in this repository. An entry whose inputs are missing is skipped,
+;;           and says so.
+;;
+;; brian is not here yet: its model runs on an older fukan (`.fukan/config.edn`).
+[{:name  "nido/check"
+  :repo  "~/Code/nido"
+  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :paths ["src" "canvas" "deps.edn"]
+  :args  ["check" "--src" "src" "--spec-dirs" "canvas"]}
+ {:name  "nido/elements"
+  :repo  "~/Code/nido"
+  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :paths ["src" "canvas" "deps.edn"]
+  :args  ["elements" "--src" "src" "--spec-dirs" "canvas"]}
+ {:name  "nido/describe-bands"
+  :repo  "~/Code/nido"
+  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :paths ["src" "canvas" "deps.edn"]
+  :args  ["describe" "--spec-dirs" "canvas" "--select" "[(Band ?n)]"]}
+ {:name  "nido/describe"
+  :repo  "~/Code/nido"
+  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :paths ["src" "canvas" "deps.edn"]
+  :args  ["describe" "--spec-dirs" "canvas"]}
+ {:name  "nido/liveness"
+  :repo  "~/Code/nido"
+  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :paths ["src" "canvas" "deps.edn"]
+  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src"
+          "--ledger" "{{private}}/nido/ledger.edn"
+          "--facts" "intent={{private}}/nido/intent.facts.edn"
+          "--facts" "workstream={{private}}/nido/workstream.facts.edn"]}]

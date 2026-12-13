@@ -454,6 +454,25 @@
       (is (= :fukan.cli-test/Card (:sort (by-name "Good"))))
       (is (re-matches #"[0-9a-f]{64}" (:declaration (by-name "Good")))))))
 
+(defn- listing-queries
+  "The queries `element-rows` asks of a model of `n` cards."
+  [n]
+  (let [cards (vec (for [i (range n)
+                         :let [sym (symbol (str "card-" i))]]
+                     (do (binding [*ns* (the-ns 'fukan.cli-test)]
+                           (eval `(Card ~(with-meta sym {:name (str "C" i)}) {:card "one"})))
+                         (ns-resolve 'fukan.cli-test sym))))
+        db    (build/vars->cozo cards)
+        {:keys [value stats]} ((requiring-resolve 'fukan.cozo.db/with-stats) #(cli/element-rows db {}))]
+    {:rows (count value) :queries (get-in stats [:queries :count])}))
+
+(deftest a-listings-queries-do-not-grow-with-the-design
+  ;; 2026-12-13, found by the consumer corpus (bench/): each element read its entity twice, three
+  ;; queries a read — 26,927 queries to list nido's design, 32 batched
+  (let [few (listing-queries 1) many (listing-queries 30)]
+    (is (= [1 30] [(:rows few) (:rows many)]))
+    (is (= (:queries few) (:queries many)))))
+
 (deftest a-declaration-digest-moves-with-the-declaration-and-only-with-it
   (testing "a consumer learns an element changed by comparing digests, so two builds of one
             declaration must agree and a changed declaration must not"

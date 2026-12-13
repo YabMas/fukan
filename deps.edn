@@ -71,6 +71,10 @@
   ;; real-sized repo that is an OOM, not a slowdown — and a consumer is by definition the case where
   ;; the tree is real. `-Dclj-reload.auto-init=false` is the other half of the same fix and is
   ;; required, not tuning; `:dev`, `:test` and `:nrepl` set it for the same reason.
+  ;; The consumer corpus and its count gate (`tasks.bench`, bench/corpus.edn): each verb over a
+  ;; consumer tree at a pinned revision, its counters compared with bench/baseline.edn.
+  :bench {:extra-paths ["."]
+          :main-opts ["-m" "tasks.bench"]}
   :consumer {:extra-paths ["."]
              :jvm-opts    ["-Dclj-reload.auto-init=false"]}
 

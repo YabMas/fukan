@@ -494,7 +494,10 @@
                                 :where (Module ?m) (design ?m) (contains ?m ?e)]
                               db rules))
         nodes  (design/declared-nodes db)
-        ids    (into {} (map (fn [[e _]] [e (:entity/id (cq/entity db e))])) nodes)
+        ;; every element read in one batch: one `entity` apiece was three queries an element,
+        ;; twenty-seven thousand for nido's design
+        ents   (cq/entities db (map first nodes))
+        ids    (into {} (map (fn [[e _]] [e (:entity/id (ents e))])) nodes)
         ;; a target outside `ids` is an anonymous value or an extracted fact: it names no element
         ;; ?r is in the find so two relations with one kind and target stay two rows
         refs   (reduce (fn [m [_ from k to]]
@@ -508,7 +511,7 @@
     (->> nodes
          (filter (fn [[e _]] (or (nil? focus) (contains? focus e))))
          (map (fn [[e t]]
-                (let [ent  (cq/entity db e)
+                (let [ent  (ents e)
                       ns   (or (paired e) (some-> (owner e) paired))
                       file (when ns (source-file src ns))
                       rs   (refs e)]
