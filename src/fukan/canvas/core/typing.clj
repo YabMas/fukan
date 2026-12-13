@@ -26,7 +26,7 @@
             [fukan.canvas.core.structure :as s]
             [fukan.canvas.core.substrate :as sub]))
 
-(defonce ^:private dialect (atom nil))
+(defonce ^{:private true :fukan/state "the registered type dialect — a plug-point"} dialect (atom nil))
 
 (defn ^{:malli/schema [:=> [:cat :any] :any]}
   register-type-dialect!

@@ -12,7 +12,7 @@
    yet."
   (:refer-clojure :exclude []))
 
-(defonce ^:private fact-extractor (atom nil))
+(defonce ^{:private true :fukan/state "the registered fact extractor — a plug-point"} fact-extractor (atom nil))
 
 (defn ^{:malli/schema [:=> [:cat :any] :Unit]}
   register-fact-extractor!

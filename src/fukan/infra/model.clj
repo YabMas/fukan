@@ -160,7 +160,7 @@
 
 (extraction/register-fact-extractor! extract-project-facts)
 
-(defonce ^:private state (atom {:cozo nil :src nil}))
+(defonce ^{:private true :fukan/state "the held model of a session — a handle, rebuilt on reload"} state (atom {:cozo nil :src nil}))
 
 (defn- hold!
   "Hold the model — the `cozo` db consumers read — closing the prior Cozo db first."
