@@ -178,9 +178,51 @@
                               (sort-by :ms >)
                               vec)))))
 
+(defn- shared-plan
+  "The relations two or more laws' programs derive (`query/shared-relations`), in the order they
+   are held. A law that does not compile plans nothing; it is refused again when it is decided."
+  [buckets]
+  (binding [query/*attr-buckets* buckets]
+    (let [index    (query/vocab-index)
+          programs (for [[_ law] (all-laws)
+                         :when (not (value-check-law law))
+                         :let  [p (try (compile-law law index) (catch clojure.lang.ExceptionInfo _ nil))]
+                         :when p]
+                     p)]
+      (query/shared-relations programs index))))
+
+(defn- hold-plan!
+  "Hold each relation of `plan` on `cdb`, in order, each with those before it held — and answer
+   what `query/*held*` is then bound to. Each hold is bounded like a law (`bounded`): a held
+   derivation is work a law would otherwise do inside its own budget, and must not escape it. A
+   relation that overruns, or that the engine refuses to derive on its own, is left unheld — the
+   laws reaching it derive it as they did, and are judged (over budget, refused) where they do."
+  [cdb plan]
+  (reduce (fn [held sym]
+            (let [r (try (bounded #(binding [query/*held* held] (query/hold! cdb [sym])))
+                         (catch clojure.lang.ExceptionInfo _ ::refused))]
+              (if (map? r) r held)))
+          {} plan))
+
+(declare evaluate-laws)
+
 (defn- run-laws
   "Evaluate every law over `cdb` — the uncached body of `check-structural`, which holds the
    docstring that says what the result means.
+
+   The relations two or more laws would each derive are held first (`shared-plan`), so each is
+   derived once for the run: the laws are independent programs, and Cozo keeps nothing between
+   programs. Holding changes what deciding a law costs, never its verdict."
+  [cdb buckets]
+  (let [plan    (shared-plan buckets)
+        held    (hold-plan! cdb plan)]
+    (try
+      (binding [query/*held* held]
+        (evaluate-laws cdb buckets))
+      (finally (query/release! cdb held)))))
+
+(defn- evaluate-laws
+  "Decide every law over `cdb`, each compiled against the relations `query/*held*` names.
 
    The vocab index is compiled INSIDE the bucket binding, with the same map every law then
    compiles against: a rule compiled with no bucket index in force reads a three-way union helper
