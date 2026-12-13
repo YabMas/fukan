@@ -53,11 +53,19 @@
 ;; names, and costs a fraction of a second.
 
 (def ^:private remembered-max
-  "How many remembered extractions are kept; the oldest beyond it are deleted."
-  8)
+  "How many remembered extractions are kept; the oldest beyond it are deleted. A key names the
+   fukan checkout too, so every worktree of fukan and every consumer tree it reads holds a slot of
+   its own; at eight, a few worktrees reading two projects evicted one another."
+  16)
 
-(defn- remembered-dir []
-  (io/file (or (System/getenv "FUKAN_CACHE_DIR") (System/getProperty "java.io.tmpdir"))
+(defn- remembered-dir
+  "Where extractions are remembered: the `fukan.cache.dir` property, else `$FUKAN_CACHE_DIR`, else
+   the JVM's temp dir. The property is how fukan's own tests keep their store apart (`:test` in
+   deps.edn): every test tree is a fresh temp dir, a key never seen again, and in the shared store
+   they evicted the extractions consumers read back — seven of eight slots on one machine."
+  []
+  (io/file (or (System/getProperty "fukan.cache.dir") (System/getenv "FUKAN_CACHE_DIR")
+               (System/getProperty "java.io.tmpdir"))
            "fukan-extraction"))
 
 (defn- files-under
