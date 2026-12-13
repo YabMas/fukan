@@ -15,6 +15,8 @@
             [fukan.canvas.core.structure :as s]
             ;; force the full self-model vocabulary to register
             [fukan.common.vocab.grouping]
+            ;; …and `Role`, the structural primitive beside it (2026-12-12)
+            [fukan.common.vocab.role]
             [fukan.common.typing.malli]
             [fukan.common.vocab.code.kind]
             [fukan.common.vocab.code.effect]
@@ -566,7 +568,10 @@
 ;; so the hash moves there.
 ;; 2026-12-07 (stored identity and digests): terms 299→301, the two substrate rules
 ;; `(identity ?n ?id)` and `(digest ?n ?d)` — each one body over a stored attribute.
-(def ^:private golden-terms {:count 301 :hash -2049132678})
+;; 2026-12-13 (a part elements play): `Role` joins the structural primitives beside `Grouping`.
+;; Terms 301→305: its kind rule, the `plays` slot rule and the two rules of its closure. Laws
+;; unchanged — `:plays` targets `Any`, which generates no type check.
+(def ^:private golden-terms {:count 305 :hash -2028861897})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether

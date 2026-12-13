@@ -12,6 +12,9 @@
      interior seen from there (`fabric-in-interior-from`). With none, it is read under no
      perspective: the interior only a perspective-free boundary stops.
 
+   - `:instance-of` — the `Generic` this claim is one instance of, when it is one: the generic's
+     statement, made of the one element the claim reads and is owned by.
+
    A claim's level is its owner's (the relation `fabric-level-of`).
 
    COMPUTED claims are answered by two OPEN relations, `fabric-computed-holds` and `fabric-computed-fails`: a
@@ -21,7 +24,8 @@
   (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
             [fukan.common.vocab.grouping]
             [fukan.fabric.level]
-            [fukan.fabric.produced]))
+            [fukan.fabric.produced]
+            [fukan.fabric.generic :refer [Generic]]))
 
 (defrelation :fabric-computed-holds
   "`(fabric-computed-holds ?c ?c)` — a rule over the current model answers the computed claim `?c`:
@@ -59,12 +63,37 @@
    :reads       [:+ Any]
    :kind        [:enum "guarantee" "assumption"]
    :source      [:enum "computed" "judged"]
-   :perspective [:* Any]}
+   :perspective [:* Any]
+   :instance-of [:? Generic]}
 
   (law "a claim's owner is at some level — an element in no level owns no claim"
     {:key :fabric/owner-in-no-level
      :offenders [?c ?o]
      :where [(is ?c ::Claim) (owner ?c ?x) (fabric-resolves ?x ?o) (not-join [?o] (fabric-level-of ?o ?l))]})
+
+  (law "an instance reads its own element and nothing else"
+    {:key :fabric/instance-reads-beyond-its-element
+     :offenders [?c ?n]
+     :where [(fabric-instance-of ?c ?g) (fabric-claim-owner ?c ?u) (fabric-claim-reads ?c ?n) [(not= ?n ?u)]]})
+
+  (law "an instance has an owner — the element it is about"
+    {:key :fabric/instance-unowned
+     :offenders [?c]
+     :where [(fabric-instance-of ?c ?g) (not-join [?c] (fabric-claim-owner ?c ?u))]})
+
+  (law "an instance is of its generic's kind and source"
+    {:key :fabric/instance-unlike-its-generic
+     :offenders [?c ?g]
+     :rules [[(differs ?c ?g) [?c :val/kind ?a] [?g :val/kind ?b] [(not= ?a ?b)]]
+             [(differs ?c ?g) [?c :val/source ?a] [?g :val/source ?b] [(not= ?a ?b)]]]
+     :where [(fabric-instance-of ?c ?g) (differs ?c ?g)]})
+
+  (law "one instance of a generic per element"
+    {:scope :global
+     :key :fabric/instance-twice
+     :offenders [?a ?b]
+     :where [(fabric-instance-of ?a ?g) (fabric-instance-of ?b ?g) (fabric-claim-owner ?a ?u)
+             (fabric-claim-owner ?b ?u) [(< ?a ?b)]]})
 
   (law "L9 — every element a claim reads is in its owner's interior, or one its owner has an assumption about"
     {:key :fabric/footprint
@@ -83,6 +112,11 @@
      :where [(is ?c ::Claim) (outside ?c ?n)]}))
 
 ;; ── reading a claim ─────────────────────────────────────────────────────────
+
+(defrelation :fabric-instance-of
+  "The claim `?c` is an instance of the generic `?g`."
+  [?c ?g]
+  [(is ?c ::Claim) (instance-of ?c ?x) (fabric-resolves ?x ?g)])
 
 (defrelation :fabric-claim-owner
   "The element `?u` answering for the claim `?c`."
