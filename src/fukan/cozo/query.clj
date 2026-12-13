@@ -689,6 +689,8 @@
         ;; vocabulary bodies a program can hold, which is what a reader of a refusal walks.
         (assoc ::inline inl ::rules rules ::inline-scoped (inline-index (distinct rules))))))
 
+(declare held-index)
+
 (def ^:private vocab-index-cache
   "The last compiled index, with what it was compiled FROM: the vocabulary generation, and the
    attr→bucket map in force (compared by `identical?` — `buckets-of` already hands out one map per
@@ -702,6 +704,9 @@
    :refs #{names it calls}}`, a rule's multiple definitions merged, uncompilable rules skipped,
    the synthetic predicate-port rules seeded in.
 
+   Under `with-held` the index is the one programs over those held relations compile against
+   (`held-index`): every rule that had folded a held relation in reads its stored rows instead.
+
    MEMOIZED against the vocabulary generation and the bucket index, because neither moves between
    queries on a held model while this compiles the whole rule set on every call — 86% of a trivial
    query's cost went here. Registering a structure, a correspondence or a predicate port bumps the
@@ -709,11 +714,12 @@
   []
   (let [gen (compiled-generation)
         c   @vocab-index-cache]
-    (if (and c (= gen (:gen c)) (identical? *attr-buckets* (:buckets c)))
-      (:index c)
-      (let [idx (compile-vocab-index)]
-        (reset! vocab-index-cache {:gen gen :buckets *attr-buckets* :index idx})
-        idx))))
+    (held-index
+     (if (and c (= gen (:gen c)) (identical? *attr-buckets* (:buckets c)))
+       (:index c)
+       (let [idx (compile-vocab-index)]
+         (reset! vocab-index-cache {:gen gen :buckets *attr-buckets* :index idx})
+         idx)))))
 
 (def ^:dynamic *held*
   "rule-name → `{:rel :arity}` for the derived relations HELD on the db being queried: evaluated
@@ -1259,7 +1265,7 @@
         where*  (structure/expand-clauses substituted)
         [rule-lines body kept]
         (binding [*attr-buckets* (buckets-of db)]
-          (let [index (held-index (vocab-index))]
+          (let [index (vocab-index)]
             (conj (compile-body where* (vec rules) index (find-vars find)) (::kept index))))
         head    (str/join ", " (map cvar (find-vars find)))]
     {:find find :where where :substituted substituted :rules rules :kept kept
@@ -1325,6 +1331,41 @@
   (let [held (hold! db syms)]
     (try (binding [*held* held] (f))
          (finally (release! db (apply dissoc held (keys *held*)))))))
+
+(defn ^{:malli/schema [:=> [:cat [:sequential :string] :any] [:vector :symbol]]}
+  shared-relations
+  "The vocabulary relations that two or more of `programs` (compiled CozoScript, `compile-body`'s
+   lines) each define, and so each derive from nothing — as symbols `hold!` takes, in dependency
+   order: a relation after every shared one it reaches through `index`'s `:refs`. Only relations
+   a hold can store are named (`arity-of`), and only those a program cannot fold into its own
+   join — a union, a recursion, a filtered generator, never a view.
+
+   The materialization plan for a SET of programs run over one unchanging db: holding these first
+   derives each once, where the programs alone derive each once apiece. Read off the programs
+   themselves, so the plan is whatever they compile to — nobody keeps a list."
+  [programs index]
+  (let [holdable (into {} (for [[sym rules] (group-by ffirst (structure/vocab-rules))
+                                :let  [heads (map #(rest (first %)) rules)]
+                                ;; `arity-of`, for every rule at once: it reads the whole vocabulary
+                                ;; per name, which over a test run's registry was seconds a check
+                                :when (and (apply = (map count heads)) (every? #(every? dvar? %) heads)
+                                           (seq (first heads)))]
+                            [(rname sym) sym]))
+        defined  (fn [p] (into #{} (comp (map second) (filter holdable))
+                               (re-seq #"(?m)^([A-Za-z_][A-Za-z0-9_]*)\[" p)))
+        ;; a VIEW (`inline-index`) is not planned: each program folds it into its own join, where
+        ;; the compiler orients it against what that program binds and every probe is an index
+        ;; seek. Held, it is a stored relation keyed on all its columns, probed from whichever end
+        ;; a law binds — measured on nido, one law went from seconds to past its 120 s budget.
+        views    (::inline index)
+        shared   (into #{} (keep (fn [[n c]] (when (and (>= c 2) (not (contains? views n))) n)))
+                       (frequencies (mapcat defined programs)))
+        visit    (fn visit [[seen out] n]
+                   (if (seen n)
+                     [seen out]
+                     (let [[seen out] (reduce visit [(conj seen n) out] (sort (:refs (index n))))]
+                       [seen (cond-> out (shared n) (conj n))])))]
+    (mapv holdable (second (reduce visit [#{} []] (sort shared))))))
 
 ;; ── entity: eid → attribute map (the d/entity replacement) ─────────────────────
 (def ^:dynamic ^:private *reader*

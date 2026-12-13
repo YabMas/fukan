@@ -57,6 +57,9 @@
      :delegates [hold! release!]})
   ;; `violation-names` (worklist reader) moved to `cozo-law` beside `check`/`violations-of` — it reads
   ;; check results, so it belongs with evaluation, not the compiler.
+  (Operation shared-relations "The vocabulary relations two or more compiled programs each derive — never a view, which each program folds into its own join — in dependency order: the materialization plan for a set of programs over one unchanging db, read off the programs themselves."
+    {:signature [:=> [:catn [:programs [:sequential :string]] [:index :any]] [:vector :symbol]]
+     :performs  [:throws :state]})                 ; reads the vocabulary registry
   (Operation entity "Resolve an eid to its typed attribute map — the d/entity replacement. The eid reads in the atom's KEY position, so the read is a seek; a non-Int one is refused rather than silently matching every row."
     {:signature [:=> [:catn [:cdb db/CozoDb] [:eid :any]] :any]
      :performs  [:throws]                          ; refuses an eid that is not an Int handle

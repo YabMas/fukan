@@ -11,7 +11,8 @@
             [fukan.cozo.db :as db]
             [fukan.cozo.mirror :as mirror]
             [fukan.canvas.core.structure :refer [defstructure]]
-            [fukan.cozo.law :as law]))
+            [fukan.cozo.law :as law]
+            [fukan.cozo.query :as query]))
 
 (deftest compiles-a-not-join-cardinality-law
   (testing "compile-law emits the expected CozoScript for a none (not-join) law"
@@ -198,3 +199,23 @@
             "and undecidable under a budget of 1ms — the memo does not answer for it")
         (is (empty? (law/check cdb)) "and the real budget still decides afterwards")
         (finally (db/close cdb))))))
+
+;; ── what the laws share is derived once ──────────────────────────────────────
+
+(deftest the-relations-laws-share-are-held-once-and-change-no-verdict
+  ;; 2026-12-13: every law is a program of its own and Cozo keeps nothing between programs, so a
+  ;; relation five laws reach was derived five times — nido's module-dependency graph, 1.6 s each
+  (let [cdb (pipeline/build-model "src")]
+    (try
+      (let [buckets   (#'query/buckets-of cdb)
+            plan      (#'law/shared-plan buckets)
+            views     (binding [query/*attr-buckets* buckets]
+                        (::query/inline (query/vocab-index)))
+            rname     #'query/rname
+            strip     (fn [rs] (set (map #(dissoc % :ms) rs)))]
+        (is (seq plan) "fukan's own laws share relations")
+        (is (not-any? #(contains? views (rname %)) plan) "and no view is among them")
+        (is (= (strip (binding [query/*held* nil] (#'law/evaluate-laws cdb buckets)))
+               (strip (#'law/run-laws cdb buckets)))
+            "every law decides the same, held or not"))
+      (finally (db/close cdb)))))
