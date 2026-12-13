@@ -16,6 +16,7 @@
   (:require [clojure.string :as str]
             [malli.core :as m]
             [malli.util :as mu]
+            [fukan.cozo.db :as cozo-db]
             [fukan.cozo.query :as cq]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.typing :as typing]))
@@ -848,11 +849,20 @@
         ;; upward.
         [:fukan/unrenderable kind]))))
 
-(def ^:private validator
-  "Compiled validator per type form (memoized — forms are authored literals, few). Against
-   malli's default registry plus `malli.util`'s (`:merge`/`:union`/`:select-keys`), so a
-   refined slot can be written in anything the dialect reads and stores."
-  (memoize (fn [form] (m/validator form {:registry (merge (m/default-schemas) (mu/schemas))}))))
+(def ^:private validator-cache
+  (cozo-db/cache! ::validator
+             {:scope :vocabulary
+              :key   "the type form, an authored literal"
+              :bound 1024
+              :doc   "a compiled malli validator per type form"}))
+
+(defn- validator
+  "Compiled validator for a type form, kept per form (`validator-cache`). Against malli's default
+   registry plus `malli.util`'s (`:merge`/`:union`/`:select-keys`), so a refined slot can be
+   written in anything the dialect reads and stores."
+  [form]
+  (cozo-db/cached validator-cache form
+             #(m/validator form {:registry (merge (m/default-schemas) (mu/schemas))})))
 
 (defn valid?
   "Does `value` satisfy the malli `type-form`? The refined-slot bridge: a slot

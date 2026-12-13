@@ -43,14 +43,14 @@
 
 ;; ── structure registry (vocabulary as data: slots + laws, no family/payload) ──
 
-(defonce ^:private structures (atom {}))
+(defonce ^{:private true :fukan/state "the structure registry — the vocabulary itself, the input every vocabulary-scope cache keys on"} structures (atom {}))
 
 ;; ── the vocabulary generation ────────────────────────────────────────────────
 ;; `vocab-rules` is a pure function of the two registries below, and an engine that compiles it
 ;; needs a cheap way to ask whether its compiled form is still current. Comparing the rule set
 ;; itself would cost as much as re-deriving it, so registration stamps a counter instead.
 
-(defonce ^:private generation (atom 0))
+(defonce ^{:private true :fukan/state "the vocabulary generation — what the vocabulary scope keys on"} generation (atom 0))
 
 (defn ^{:malli/schema [:=> [:cat] :int]}
   vocabulary-generation
@@ -1055,7 +1055,7 @@
 ;; emission (`entry-rules`/`correspond-terms`/`value-reflexivity-terms`) rides with `closure-rules`
 ;; below; this section is the registry + the authoring macro.
 
-(defonce ^:private corresponds-registry (atom {}))
+(defonce ^{:private true :fukan/state "the correspondence registry — part of the vocabulary"} corresponds-registry (atom {}))
 
 (defn ^:export register-correspond!
   "Register a correspond config keyed by its sort pair. The completeness guard runs FIRST — every

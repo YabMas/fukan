@@ -20,12 +20,27 @@
     ;; optional parameter rather than two, and `[:? …]` says exactly that: the regex matches 2 or
     ;; 3 arguments. Declaring only the shorter arity, as this did until 2026-08-29, hid one.
     {:signature [:=> [:catn [:db CozoDb] [:script :string] [:params [:? :map]]] [:vector :any]]})
-  (Operation write-generation "A counter that moves whenever an already-open db is written to — what a memo over a db's contents keys on beside the handle, which keeps its identity across writes."
-    {:signature [:=> [:cat] :int]
-     :performs  [:state]})                   ; reads the write counter
-  (Operation wrote! "Announce a write to an already-open db; the substrate's one write path calls it."
-    {:signature [:=> [:cat] :nil]
-     :performs  [:state]})                   ; bumps it
+  (Operation snapshot-id "The id of what a db holds now — which db, and which state of it: a write gives it a new id and leaves every other db's alone. What the snapshot scope keys on."
+    {:signature [:=> [:catn [:db CozoDb]] [:tuple :int :int]]
+     :performs  [:state]})                   ; reads (and on first ask makes) the handle's entry
+  (Operation wrote! "Announce a write to an already-open db: it now holds a new snapshot. Refuses a write while derived relations are held on it."
+    {:signature [:=> [:catn [:db CozoDb]] :nil]
+     :performs  [:throws :state]})
+  (Operation holding! "Count derived relations held on a db, or released from it — what a write is refused under."
+    {:signature [:=> [:catn [:db CozoDb] [:n :int]] :nil]
+     :performs  [:state]})
+  (Operation cache! "Declare a cache — its scope (one of four), key, bound and purpose — and answer its name: the one way to keep a derived value beyond the call that derived it."
+    {:signature [:=> [:catn [:name :keyword] [:manifest :map]] :keyword]
+     :performs  [:throws :state]})
+  (Operation cached "The value a declared cache holds for a key, or the fn's — kept, the least recently used dropped past the bound, each ask counted in the run's stats."
+    {:signature [:=> [:catn [:name :keyword] [:key :any] [:f [:=> [:cat] :any]]] :any]
+     :performs  [:throws :state]})
+  (Operation clear-cache! "Drop everything a declared cache holds."
+    {:signature [:=> [:catn [:name :keyword]] :nil]
+     :performs  [:state]})
+  (Operation caches "Every declared cache's manifest, with the entries it holds now."
+    {:signature [:=> [:cat] [:vector :map]]
+     :performs  [:state]})
   (Operation with-db "Open a db, call (f db), and close it even on throw; returns f's value."
     {:signature [:=> [:catn [:f [:=> [:catn [:db CozoDb]] :any]]] :any]})
   (Operation with-stats "Call a fn collecting what its queries, phases and the layers above cost, and answer {:value :stats} — the run's cost as data, rows beside milliseconds."

@@ -83,3 +83,44 @@
     (is (= 2 value))
     (is (number? (get-in stats [:queries :compile-ms]))))
   (is (= 3 (cozo/clocked [:x] (constantly 3))) "outside with-stats it only answers"))
+
+;; ── snapshots ─────────────────────────────────────────────────────────────────
+
+(deftest a-write-names-a-new-snapshot-of-that-db-alone
+  (cozo/with-db
+    (fn [a]
+      (cozo/with-db
+        (fn [b]
+          (let [a0 (cozo/snapshot-id a) b0 (cozo/snapshot-id b)]
+            (is (= a0 (cozo/snapshot-id a)) "asking again names the same snapshot")
+            (is (not= a0 b0) "two dbs are two snapshots")
+            (cozo/wrote! a)
+            (is (not= a0 (cozo/snapshot-id a)) "a write ends the snapshot")
+            (is (= b0 (cozo/snapshot-id b)) "and leaves every other db's alone")))))))
+
+(deftest a-write-is-refused-while-relations-are-held
+  (cozo/with-db
+    (fn [db]
+      (cozo/holding! db 1)
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"held" (cozo/wrote! db))
+          "derived rows answer for the snapshot a write would end")
+      (cozo/holding! db -1)
+      (is (nil? (cozo/wrote! db)) "released, the write goes through"))))
+
+;; ── the cache registry ─────────────────────────────────────────────────────────
+
+(deftest a-cache-keeps-its-bound-and-counts-what-it-served
+  (let [nm (cozo/cache! ::probe {:scope :operation :key "a number" :bound 2 :doc "test"})
+        n  (atom 0)
+        get! #(cozo/cached nm % (fn [] (swap! n inc) (* 10 %)))
+        {:keys [stats]} (cozo/with-stats #(do (get! 1) (get! 1) (get! 2) (get! 3) (get! 1)))]
+    (is (= 4 @n) "1 once, 2, 3, then 1 again: past the bound of 2 it was dropped")
+    (is (= {:hits 1 :misses 4} (get-in stats [:caches ::probe])))
+    (is (= 2 (:size (some #(when (= ::probe (:name %)) %) (cozo/caches)))))
+    (is (= nil (cozo/cached nm :nil-valued (constantly nil))))
+    (is (= nil (cozo/cached nm :nil-valued #(throw (ex-info "derived twice" {}))))
+        "a nil value is kept like any other")))
+
+(deftest a-cache-must-say-its-scope-and-bound
+  (is (thrown? clojure.lang.ExceptionInfo (cozo/cache! ::bad {:scope :forever :bound 1})))
+  (is (thrown? clojure.lang.ExceptionInfo (cozo/cache! ::bad {:scope :snapshot}))))

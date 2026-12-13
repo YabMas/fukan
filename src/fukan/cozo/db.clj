@@ -128,6 +128,7 @@
                entry rule as text and a digest of the whole script, so the same query is
                recognised across runs
      :phases   `{phase ms}` from `timed` — where the run's time went, stage by stage
+     :caches   `{cache {:hits :misses}}` — every ask of a declared cache (`cached`)
      …         and whatever the layers above `record!` — per-law costs, held relations, the
                model's size
 
@@ -185,30 +186,149 @@
            (finally (record! [:phases phase] (fnil + 0) (Math/round (/ (- (System/nanoTime) t0) 1e6))))))
     (f)))
 
-(def ^:private writes
-  "Bumped by every write to an already-open db — see `write-generation`."
+;; ── snapshots: a db handle's contents, named ───────────────────────────────────
+
+(def ^{:private true :fukan/state "per-handle snapshot bookkeeping — what the snapshot scope keys on"} handles
+  "handle → `{:serial :writes :held}` for every handle a snapshot was asked of: which db it is
+   (`:serial`, handed out once), how many times it has been written since (`:writes`), and how
+   many derived relations are held on it now (`:held`). Weak, so naming a snapshot never keeps a
+   closed db alive; a handle's equality is identity."
+  (java.util.Collections/synchronizedMap (java.util.WeakHashMap.)))
+
+(def ^{:private true :fukan/state "the serial counter snapshot ids are made of"} serials
+  "The last serial `handles` handed out."
   (atom 0))
 
-(defn ^{:malli/schema [:=> [:cat] :int]}
-  write-generation
-  "A counter that moves whenever an ALREADY-OPEN db is written to. A db handle is mutable and
-   keeps its identity across writes, so anything memoized per handle over the db's CONTENTS
-   (`query/buckets-of`) keys on the handle AND this — the handle alone says which db, not which
-   state of it.
+(defn- handle-state
+  "`cdb`'s entry in `handles`, made on first ask."
+  [cdb]
+  (locking handles
+    (or (.get ^java.util.Map handles cdb)
+        (let [st {:serial (swap! serials inc) :writes 0 :held 0}]
+          (.put ^java.util.Map handles cdb st)
+          st))))
 
-   One counter for every handle rather than one per handle: the only consumer holds a single
-   entry, so a write to some other db costs it at most one recompute, and a per-handle table
-   would have to hold the handles it is meant to let go of."
-  []
-  @writes)
+(defn- update-handle!
+  "Apply `f` to `cdb`'s entry in `handles`, and answer the new entry."
+  [cdb f]
+  (locking handles
+    (let [st (f (handle-state cdb))]
+      (.put ^java.util.Map handles cdb st)
+      st)))
 
-(defn ^{:malli/schema [:=> [:cat] :nil]}
+(defn ^{:malli/schema [:=> [:cat :CozoDb] [:tuple :int :int]]}
+  snapshot-id
+  "The id of what `cdb` holds NOW: `[serial writes]`. A db handle is mutable and keeps its
+   identity across writes, so the handle alone says which db, not which state of it — this says
+   both. Two snapshots with one id hold the same rows; a write to `cdb` gives it a new id, and a
+   write to any other handle leaves it alone. Everything memoized over a db's contents keys on it
+   (the snapshot scope — `cache!`)."
+  [cdb]
+  (let [{:keys [serial writes]} (handle-state cdb)]
+    [serial writes]))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb] :nil]}
   wrote!
-  "Announce a write to an already-open db (`write-generation`). The substrate's one write path
-   (`mirror/insert-datoms`) calls it; a fresh load needs none, because it makes a fresh handle."
-  []
-  (swap! writes inc)
+  "Announce a write to `cdb`, already open: it now holds a new snapshot (`snapshot-id`). The
+   substrate's one write path (`mirror/insert-datoms`) calls it; a fresh load needs none, because
+   it makes a fresh handle.
+
+   Refuses — before anything can read the result — a write while derived relations are held on
+   `cdb` (`holding!`): their rows were derived from the snapshot the write ends, and every program
+   reading them would answer for a db that no longer exists."
+  [cdb]
+  (let [{:keys [held]} (handle-state cdb)]
+    (when (pos? held)
+      (throw (ex-info (str "a write to a db with " held " derived relation(s) held on it — release them first:"
+                           " their rows answer for the snapshot this write ends")
+                      {:held held}))))
+  (update-handle! cdb #(update % :writes inc))
   nil)
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb :int] :nil]}
+  holding!
+  "Count `n` more (or, negative, fewer) derived relations held on `cdb` — what `wrote!` refuses a
+   write under. The engine's `hold!` and `release!` call it."
+  [cdb n]
+  (update-handle! cdb #(update % :held + n))
+  nil)
+
+;; ── reuse: every cache answers to one registry ───────────────────────────────────
+
+(def scopes
+  "The four lifetimes a reused value may have, and nothing else:
+
+     :operation   one reading, one render, one law run — a batch loader; dies with the call
+     :snapshot    one db's contents (`snapshot-id` is in the key); dies with a write
+     :vocabulary  the registered rules and ports (`compiled-generation` is in the key)
+     :persistent  content-addressed disk state, keyed by everything it was derived from"
+  #{:operation :snapshot :vocabulary :persistent})
+
+(def ^{:private true :fukan/state "the cache registry itself"} registry
+  "name → `{:manifest :entries}` for every cache `cache!` declared. `:entries` is an access-ordered
+   `LinkedHashMap` that drops its eldest entry past the bound — a hit costs a hash lookup, which a
+   cache asked twenty thousand times in one build (the malli validators) needs."
+  (atom {}))
+
+(defn- lru
+  "An access-ordered map of at most `bound` entries, the least recently used dropped first."
+  [bound]
+  (proxy [java.util.LinkedHashMap] [16 0.75 true]
+    (removeEldestEntry [_] (> (.size ^java.util.Map this) bound))))
+
+(defn ^{:malli/schema [:=> [:cat :keyword :map] :keyword]}
+  cache!
+  "Declare a cache — its manifest, a map of `:scope` (one of `scopes`), `:key` (what the key is
+   made of, in words), `:bound` (entries kept; the least recently used is dropped past it) and
+   `:doc` — and answer its name, for `cached`. Declaring it again keeps the manifest new and
+   drops what it held.
+
+   The one way to keep a derived value beyond the call that derived it: a reused value whose
+   lifetime, key and bound nobody wrote down is how two caches come to disagree about one fact."
+  [nm {:keys [scope bound] :as manifest}]
+  (when-not (contains? scopes scope)
+    (throw (ex-info (str "cache " nm ": scope " scope " is not one of " scopes) {:cache nm :manifest manifest})))
+  (when-not (pos-int? bound)
+    (throw (ex-info (str "cache " nm ": a cache is bounded — give :bound a positive count") {:cache nm :manifest manifest})))
+  (swap! registry assoc nm {:manifest (assoc manifest :name nm) :entries (lru bound)})
+  nm)
+
+(defn ^{:malli/schema [:=> [:cat :keyword :any [:=> [:cat] :any]] :any]}
+  cached
+  "The value the cache `nm` (`cache!`) holds for key `k`, or `(f)` — kept under `k`, the least
+   recently used entry dropped past the cache's bound. Under `with-stats` each ask is counted in
+   `:caches`, `{nm {:hits :misses}}`.
+
+   `k` must be EVERYTHING the value was derived from, compared by value: a key that leaves an
+   input out serves a stale value, which is the one failure a cache must not have."
+  [nm k f]
+  (let [^java.util.Map entries (:entries (or (get @registry nm)
+                                              (throw (ex-info (str "no cache " nm " — declare it with cache!") {:cache nm}))))
+        [hit? v] (locking entries
+                   (if (.containsKey entries k) [true (.get entries k)] [false nil]))]
+    (if hit?
+      (do (record! [:caches nm :hits] (fnil inc 0)) v)
+      ;; derived outside the lock: two threads missing at once both derive, and agree
+      (let [v (f)]
+        (locking entries (.put entries k v))
+        (record! [:caches nm :misses] (fnil inc 0))
+        v))))
+
+(defn ^{:malli/schema [:=> [:cat :keyword] :nil]}
+  clear-cache!
+  "Drop everything the cache `nm` holds. For a caller that changed an input the key cannot see —
+   a test standing in its own vocabulary under `with-redefs`."
+  [nm]
+  (when-let [^java.util.Map entries (:entries (get @registry nm))]
+    (locking entries (.clear entries)))
+  nil)
+
+(defn ^{:malli/schema [:=> [:cat] [:vector :map]]}
+  caches
+  "Every declared cache's manifest, with `:size`, the entries it holds now."
+  []
+  (vec (for [[_ {:keys [manifest entries]}] (sort-by key @registry)]
+         (assoc manifest :size (locking entries (.size ^java.util.Map entries))))))
 
 (defn ^{:malli/schema [:=> [:cat [:=> [:catn [:db :CozoDb]] :any]] :any]}
   with-db

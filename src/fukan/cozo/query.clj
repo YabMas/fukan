@@ -143,12 +143,12 @@
 ;; CozoScript filter when one arg is otherwise unbound — Cozo requires every helper-rule
 ;; head var range-restricted. So such a predicate is ported as a GENERATING rule (both
 ;; sides produced, then filtered), merged into the vocab index and pulled by the closure.
-(def ^:private synthetic-rules
+(def ^{:private true :fukan/state "the predicate ports' rules: part of the vocabulary, registered not derived"} synthetic-rules
   "rule-name → {:lines :refs} CozoScript defs that registered predicate-ports reference (seeded into
    the index). Vocab-contributed via `register-predicate-port!` — the kernel seeds none."
   (atom {}))
 
-(def ^:private port-generation
+(def ^{:private true :fukan/state "the port generation: half of what the vocabulary scope keys on"} port-generation
   "Bumped by every predicate-port registration — the engine's half of the key `vocab-index` caches
    under (the kernel's half is `structure/vocabulary-generation`)."
   (atom 0))
@@ -162,7 +162,7 @@
   []
   [(structure/vocabulary-generation) @port-generation])
 
-(def ^:private predicate-registry
+(def ^{:private true :fukan/state "the predicate-port registry: part of the vocabulary"} predicate-registry
   "Clojure fn-predicate symbol → a builder `(arg-terms) → [cozo-fragment refs]`. Seeded with GENERIC
    ports only; vocab registers domain predicates via `register-predicate-port!`.
    `not=`/comparisons/`contains?` are handled separately (built-ins)."
@@ -692,11 +692,11 @@
 (declare held-index)
 
 (def ^:private vocab-index-cache
-  "The last compiled index, with what it was compiled FROM: the vocabulary generation, and the
-   attr→bucket map in force (compared by `identical?` — `buckets-of` already hands out one map per
-   db). Both belong in the key: the rules come from the vocabulary, and the stored relation each
-   clause reads comes from the db."
-  (atom nil))
+  (db/cache! ::vocab-index
+             {:scope :vocabulary
+              :key   "the vocabulary generation and the attr→bucket map in force: the rules come from the vocabulary, the stored relation each clause reads from the db's buckets"
+              :bound 4
+              :doc   "the compiled rule index — 86% of a trivial query's cost, when it was compiled per query"}))
 
 (defn ^{:malli/schema [:=> [:cat] :any]}
   vocab-index
@@ -707,19 +707,12 @@
    Under `with-held` the index is the one programs over those held relations compile against
    (`held-index`): every rule that had folded a held relation in reads its stored rows instead.
 
-   MEMOIZED against the vocabulary generation and the bucket index, because neither moves between
-   queries on a held model while this compiles the whole rule set on every call — 86% of a trivial
-   query's cost went here. Registering a structure, a correspondence or a predicate port bumps the
-   generation, and a rebuilt db hands out a new bucket map, so a stale index cannot be served."
+   Kept in the vocabulary scope (`vocab-index-cache`), keyed on the vocabulary generation and the
+   bucket map: registering a structure, a correspondence or a predicate port bumps the generation,
+   and a db whose buckets differ compiles its own, so a stale index cannot be served — and a
+   process holding a few models keeps an index for each rather than trading one for another."
   []
-  (let [gen (compiled-generation)
-        c   @vocab-index-cache]
-    (held-index
-     (if (and c (= gen (:gen c)) (identical? *attr-buckets* (:buckets c)))
-       (:index c)
-       (let [idx (compile-vocab-index)]
-         (reset! vocab-index-cache {:gen gen :buckets *attr-buckets* :index idx})
-         idx)))))
+  (held-index (db/cached vocab-index-cache [(compiled-generation) *attr-buckets*] compile-vocab-index)))
 
 (def ^:dynamic *held*
   "rule-name → `{:rel :arity}` for the derived relations HELD on the db being queried: evaluated
@@ -747,8 +740,11 @@
       seen)))
 
 (def ^:private held-index-cache
-  "The last index `held-index` derived, with the index and held names it was derived from."
-  (atom nil))
+  (db/cache! ::held-index
+             {:scope :vocabulary
+              :key   "the base index (by value) and the names held"
+              :bound 8
+              :doc   "the index programs compile against while relations are held: each rule that folded a held relation in, compiled again to read its rows"}))
 
 (defn- held-index
   "`index` as programs over the relations `*held*` names must compile it: every vocabulary rule
@@ -756,15 +752,14 @@
    reaches the stored rows (`held-line`) instead of the derivation folded in at index time. The
    index itself is compiled with nothing held; without this, a held relation with one definition
    was read by no program — each derived it again. Rules that inlined no held name are shared
-   unchanged. Memoized on the base index (by identity) and the held names."
+   unchanged. Kept in the vocabulary scope on the base index and the held names."
   [index]
   (let [hs  (set (keys *held*))
         inl (::inline index)]
     (if (not-any? #(contains? inl %) hs)
       index
-      (let [c @held-index-cache]
-        (if (and c (identical? index (:base c)) (= hs (:held c)))
-          (:index c)
+      (db/cached held-index-cache [index hs]
+        (fn []
           (let [inl'     (reduce dissoc inl hs)
                 touched  (into #{} (comp (filter #(some hs (inlined-names % inl)))
                                          (map #(rname (ffirst %))))
@@ -778,7 +773,6 @@
                                          (update-in [nm :refs] (fnil into #{}) refs))))
                                  (assoc (reduce dissoc index touched) ::inline inl')
                                  defs)]
-            (reset! held-index-cache {:base index :held hs :index idx})
             idx))))))
 
 (defn- held-line
@@ -872,27 +866,23 @@
     [(distinct (concat vocab-lines rule-lines extra)) body]))
 
 (def ^:private attr-bucket-cache
-  "Caches `attr-buckets` per db handle (compared by `identical?`) AND write generation — the index
-   is read once per state of the db, not once per query.
-
-   The generation is not optional. A handle keeps its identity across `mirror/insert-datoms`, and
-   an index that predates a write is not merely slow. An attribute it has never seen falls back to
-   the three-way union, which is correct; an attribute it files under ONE bucket, then written at
-   another type, compiles to a read of the old bucket alone — the new datoms are silently absent
-   from every answer."
-  (atom nil))
+  (db/cache! ::attr-buckets
+             {:scope :snapshot
+              :key   "the db's snapshot id"
+              :bound 4
+              :doc   "which stored relation holds each attribute — read once per snapshot, not once per query"}))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb] :any]}
   buckets-of
-  "`attr-buckets` for `cdb`, memoized on the db handle and `db/write-generation`."
+  "`attr-buckets` for `cdb`, kept per snapshot (`db/snapshot-id`).
+
+   The snapshot, not the handle: a handle keeps its identity across `mirror/insert-datoms`, and an
+   index that predates a write is not merely slow. An attribute it has never seen falls back to
+   the three-way union, which is correct; an attribute it files under ONE bucket, then written at
+   another type, compiles to a read of the old bucket alone — the new datoms are silently absent
+   from every answer."
   [cdb]
-  (let [c   @attr-bucket-cache
-        gen (db/write-generation)]
-    (if (and c (identical? (:db c) cdb) (= gen (:gen c)))
-      (:idx c)
-      (let [idx (attr-buckets cdb)]
-        (reset! attr-bucket-cache {:db cdb :gen gen :idx idx})
-        idx))))
+  (db/cached attr-bucket-cache (db/snapshot-id cdb) #(attr-buckets cdb)))
 
 ;; ── the general query runner ──────────────────────────────────────────────────
 (defn- split-query
@@ -1273,13 +1263,29 @@
 
 ;; ── held relations: a derived relation evaluated once, read by every later query ──────────────
 
+(def ^:private arities-cache
+  (db/cache! ::arities
+             {:scope :vocabulary
+              :key   "the vocabulary generation"
+              :bound 2
+              :doc   "each vocabulary relation a hold can store, with its head arity — read off the whole vocabulary, once"}))
+
+(defn- arities
+  "rule symbol → the head arity every vocabulary definition of it shares, for every relation a
+   hold can store: none with an aggregate head, which is no set of rows to hold."
+  []
+  (db/cached arities-cache (compiled-generation)
+             (fn [] (into {} (for [[sym rules] (group-by ffirst (structure/vocab-rules))
+                             :let  [heads (map (comp rest first) rules)]
+                             :when (and (seq (first heads)) (apply = (map count heads))
+                                        (every? #(every? dvar? %) heads))]
+                         [sym (count (first heads))])))))
+
 (defn- arity-of
   "The head arity every vocabulary definition of the rule `sym` shares — nil when it has none, or
    an aggregate head, which is no set of rows to hold."
   [sym]
-  (let [heads (for [[head] (structure/vocab-rules) :when (= sym (first head))] (rest head))]
-    (when (and (seq heads) (apply = (map count heads)) (every? #(every? dvar? %) heads))
-      (count (first heads)))))
+  (get (arities) sym))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :symbol]] :map]}
   hold!
@@ -1293,7 +1299,8 @@
    relation, paid only when collecting.
 
    Holding changes what a query costs, never what it answers: a held relation's rows are exactly
-   what its rules derive over `db` as it is. So `db` must not be written while they are held."
+   what its rules derive over `db` as it is. So `db` is not written while they are held — the
+   write path refuses (`db/wrote!`)."
   [db syms]
   (reduce (fn [held sym]
             (let [n   (or (arity-of sym)
@@ -1312,6 +1319,7 @@
                         rows (ffirst (db/q db (str "?[count(h0)] := *" rel "[" (str/join ", " (map cvar vs)) "]")))]
                     (db/record! [:held] (fnil conj []) {:relation (str sym) :ms ms :rows rows})))
                 (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}")))
+              (db/holding! db 1)
               (assoc held nm {:rel rel :arity n})))
           (or *held* {}) syms))
 
@@ -1320,7 +1328,8 @@
   "Drop the stored relations `held` (`hold!`) put on `db`."
   [db held]
   (doseq [{:keys [rel]} (vals held)]
-    (db/q db (str "::remove " rel)))
+    (db/q db (str "::remove " rel))
+    (db/holding! db -1))
   nil)
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :symbol] :any] :any]}
@@ -1344,13 +1353,7 @@
    derives each once, where the programs alone derive each once apiece. Read off the programs
    themselves, so the plan is whatever they compile to — nobody keeps a list."
   [programs index]
-  (let [holdable (into {} (for [[sym rules] (group-by ffirst (structure/vocab-rules))
-                                :let  [heads (map #(rest (first %)) rules)]
-                                ;; `arity-of`, for every rule at once: it reads the whole vocabulary
-                                ;; per name, which over a test run's registry was seconds a check
-                                :when (and (apply = (map count heads)) (every? #(every? dvar? %) heads)
-                                           (seq (first heads)))]
-                            [(rname sym) sym]))
+  (let [holdable (into {} (map (fn [sym] [(rname sym) sym])) (keys (arities)))
         defined  (fn [p] (into #{} (comp (map second) (filter holdable))
                                (re-seq #"(?m)^([A-Za-z_][A-Za-z0-9_]*)\[" p)))
         ;; a VIEW (`inline-index`) is not planned: each program folds it into its own join, where

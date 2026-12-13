@@ -23,11 +23,11 @@
             [fukan.infra.model :as infra-model]
             [fukan.web.explorer :as explorer]))
 
-(defonce ^:private cockpit (atom nil))
+(defonce ^{:private true :fukan/state "the cockpit's held model — a handle, not a cache: nothing derives it"} cockpit (atom nil))
 
 ;; Apart from `cockpit` because `go` REPLACES that atom's value: a server started before a
 ;; rebuild is still listening after it, and its handle has to still be here to stop it.
-(defonce ^:private explorer-server (atom nil))
+(defonce ^{:private true :fukan/state "the running explorer's handle, to stop it"} explorer-server (atom nil))
 
 (def ^:private default-explorer-port 7410)
 

@@ -5,6 +5,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.build :as build]
+            [fukan.cozo.db :as cdb]
             [fukan.cozo.query :as cq]
             ;; side-effect: registers the malli dialect + Clojure extractor + check engine
             [fukan.infra.model]))
@@ -96,12 +97,11 @@
   ;; its caller binds the variable. Held to this test — registered for good it would be emitted, and
   ;; refused, in every query handed the vocabulary as `%`.
   (let [vocab s/vocab-rules
-        cache @#'cq/vocab-index-cache
         e (with-redefs [s/vocab-rules (fn [] (conj (vec (vocab)) '[(rp-unheld ?x) (not (rp-holds ?x _))]))]
-            (reset! cache nil)
+            (cdb/clear-cache! :fukan.cozo.query/vocab-index)
             (try (cq/q '[:find [?n ...] :in $ :where (RpThing ?n) (rp-unheld ?n) (not (RpThing ?z))] (db)) nil
                  (catch clojure.lang.ExceptionInfo e e)
-                 (finally (reset! cache nil))))
+                 (finally (cdb/clear-cache! :fukan.cozo.query/vocab-index))))
         m (some-> e ex-message)]
     (is (re-find #"eval::unsafe_negation" (str m)))
     (is (names? m '(not (RpThing ?z))))

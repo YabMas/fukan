@@ -157,11 +157,21 @@
       (try (is (identical? (law/check-structural cdb) (law/check-structural cdb)))
            (finally (db/close cdb))))))
 
+(deftest two-models-checked-in-turn-keep-their-verdicts
+  (testing "the verdicts live in the snapshot scope with room for a few models, so a process
+            checking two in turn decides each once — a single slot traded one for the other"
+    (let [a (memo-db) b (memo-db)]
+      (try
+        (let [ra (law/check-structural a) rb (law/check-structural b)]
+          (is (identical? ra (law/check-structural a)))
+          (is (identical? rb (law/check-structural b))))
+        (finally (db/close a) (db/close b))))))
+
 (deftest a-write-to-the-model-is-not-served-from-the-memo
   (testing "THE false-green test. `insert-datoms` writes in place and the db handle does not
             change, so a memo keyed on the handle alone would answer green about a model that has
-            since acquired an offender. `query/buckets-of` re-derives on `db/write-generation`,
-            which is what this key rides."
+            since acquired an offender. The write gives the db a new `db/snapshot-id`, which is
+            what this key rides."
     (let [cdb (memo-db)]
       (try
         (is (empty? (filter :offenders (law/check-structural cdb))) "green before the write")
