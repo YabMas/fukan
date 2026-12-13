@@ -1,0 +1,75 @@
+{"nido/check"
+ {:counters
+  {:exit 0,
+   :answer "6215d87fcc49224a",
+   :queries 504,
+   :rows 126795,
+   :held 22,
+   :held-rows 70352,
+   :laws {"held" 274}},
+  :accepted
+  [{:fukan "22d2adcf0683",
+    :reason "the corpus's first baseline: nido at c3f88930"}
+   {:fukan "22d2adcf0683",
+    :reason
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+ "nido/describe"
+ {:counters
+  {:exit 0,
+   :answer "514de0e19bbbfa82",
+   :queries 14091,
+   :rows 115484,
+   :held 0,
+   :held-rows 0,
+   :laws {}},
+  :accepted
+  [{:fukan "22d2adcf0683",
+    :reason "the corpus's first baseline: nido at c3f88930"}
+   {:fukan "22d2adcf0683",
+    :reason
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+ "nido/describe-bands"
+ {:counters
+  {:exit 0,
+   :answer "01d41ca30467aeac",
+   :queries 134,
+   :rows 66910,
+   :held 0,
+   :held-rows 0,
+   :laws {}},
+  :accepted
+  [{:fukan "22d2adcf0683",
+    :reason "the corpus's first baseline: nido at c3f88930"}
+   {:fukan "22d2adcf0683",
+    :reason
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+ "nido/elements"
+ {:counters
+  {:exit 0,
+   :answer "6f6b234770299105",
+   :queries 32,
+   :rows 203071,
+   :held 0,
+   :held-rows 0,
+   :laws {}},
+  :accepted
+  [{:fukan "22d2adcf0683",
+    :reason "the corpus's first baseline: nido at c3f88930"}
+   {:fukan "22d2adcf0683",
+    :reason
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]},
+ "nido/liveness"
+ {:counters
+  {:exit 1,
+   :answer "31c9d40f5af48718",
+   :queries 126,
+   :rows 138844,
+   :held 18,
+   :held-rows 32243,
+   :laws {}},
+  :accepted
+  [{:fukan "22d2adcf0683",
+    :reason "the corpus's first baseline: nido at c3f88930"}
+   {:fukan "22d2adcf0683",
+    :reason
+    "element-rows reads its elements in one batch: 26,927 → 32 queries, answer unchanged"}]}}

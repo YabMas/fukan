@@ -939,6 +939,24 @@ fukan, `(:require [fukan.common])` (or the specific `fukan.common.vocab.*` eleme
 your own code-root (the default composition in `fukan.infra.model` registers the Clojure extractor +
 malli dialect; write your own composition to vary either).
 
+## Performance — measure, then reuse only where the architecture allows
+
+The rules live where they are checked, not here; this is where to find them.
+
+- **Every verb takes `--stats <file>`** (`fukan.cozo.db/with-stats`): queries and the rows they
+  answered, per phase, compile time, held relations, per-law cost and outcome, extraction hit or
+  miss, and `:caches` hits and misses. Compare runs by counts and rows, not milliseconds.
+- **A kept value is a declared cache** (`db/cache!`: scope — `:operation`, `:snapshot`,
+  `:vocabulary` or `:persistent` — key, bound, doc), or state marked `:fukan/state` with why it
+  derives nothing. `fukan.reuse-test` refuses anything else. Snapshot-scope keys carry
+  `db/snapshot-id`; a write while relations are held is refused (`db/wrote!`).
+- **No query per row.** Read a batch (`cq/entities`, `cq/rels-from` under `cq/with-reader`); pin it
+  with a scaling test that compares 1 against 30 by query count.
+- **The consumer corpus** (`clojure -M:bench`, `bench/corpus.edn`): each verb over a consumer tree
+  at a pinned revision, its counters and answer digest compared with `bench/baseline.edn`. Run it
+  before landing anything that touches the engine, the fabric or a projection. A counter that moves
+  is explained, then accepted with `--accept "<why>"`, which is kept beside the baseline.
+
 ## Jujutsu workflow conventions
 
 This repo uses Jujutsu (jj). Always check `jj st` before starting work. If `@` has
