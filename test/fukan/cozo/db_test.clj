@@ -63,3 +63,23 @@
     (is (not (cozo/stats?)))
     (is (= 3 (cozo/timed :a (constantly 3))))
     (is (nil? (cozo/record! [:note] (constantly :lost))))))
+
+(deftest a-query-is-counted-under-the-innermost-phase-it-ran-in
+  (testing "where a run's queries went, phase by phase: an inner phase claims its own"
+    (cozo/with-db
+      (fn [db]
+        (let [{:keys [stats]}
+              (cozo/with-stats #(cozo/timed :outer
+                                  (fn []
+                                    (cozo/q db "?[a] <- [[1]]")
+                                    (cozo/timed :inner (fn [] (cozo/q db "?[a] <- [[1]]") (cozo/q db "?[a] <- [[2]]"))))))]
+          (is (= 1 (get-in stats [:by-phase :outer :count])))
+          (is (= 2 (get-in stats [:by-phase :inner :count])))
+          (is (= 3 (get-in stats [:queries :count]))))))))
+
+(deftest clocked-adds-a-wall-clock-at-a-path
+  (let [{:keys [value stats]} (cozo/with-stats #(do (cozo/clocked [:queries :compile-ms] (constantly 1))
+                                                    (cozo/clocked [:queries :compile-ms] (constantly 2))))]
+    (is (= 2 value))
+    (is (number? (get-in stats [:queries :compile-ms]))))
+  (is (= 3 (cozo/clocked [:x] (constantly 3))) "outside with-stats it only answers"))

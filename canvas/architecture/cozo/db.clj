@@ -36,5 +36,7 @@
   ;; changes nothing its callers compute, so that swap! is not an effect it answers for.
   (Operation record! "Under with-stats, update the stats at a path; nothing otherwise."
     {:signature [:=> [:catn [:path [:vector :any]] [:f :any] [:args [:* :any]]] :nil]})
+  (Operation clocked "Call a fn, adding its wall clock to the stats at a path when collecting."
+    {:signature [:=> [:catn [:path [:vector :any]] [:f [:=> [:cat] :any]]] :any]})
   (Operation timed "Call a fn, adding its wall clock to the stats' phase of that name when collecting."
     {:signature [:=> [:catn [:phase :keyword] [:f [:=> [:cat] :any]]] :any]}))

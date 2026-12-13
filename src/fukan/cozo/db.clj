@@ -28,8 +28,9 @@
 
 (def ^:private slow-ms
   "A query this many milliseconds or slower is kept in the stats by itself (`:slow`), not only
-   summed: a slow run then names the query that made it slow."
-  1000)
+   summed: a slow run then names the query that made it slow. At a second it named nothing on the
+   readings it was for, whose time is a few dozen derivations of 0.1–1 s each."
+  100)
 
 (def ^:private slow-kept
   "How many slow queries the stats keep — the slowest, since the slowest is the one to read."
@@ -49,6 +50,10 @@
         e (if i (subs script i) script)]
     (if (> (count e) 600) (str (subs e 0 600) "…") e)))
 
+(def ^:dynamic ^:private *phase*
+  "The innermost phase `timed` is running, which a query's cost is also added under."
+  nil)
+
 (defn- ^:observational note-query!
   "Add one query's cost — `ns` nanoseconds, the `rows` it answered, whether it `failed` — to
    `stats`, keeping it among the `:slow` when it was."
@@ -61,6 +66,8 @@
                          (update-in [:queries :ms] (fnil + 0) ms)
                          (update-in [:queries :rows] (fnil + 0) (or rows 0)))
                failed (update-in [:queries :failed] (fnil inc 0))
+               *phase* (-> (update-in [:by-phase *phase* :count] (fnil inc 0))
+                           (update-in [:by-phase *phase* :ms] (fnil + 0) ms))
                (>= ms slow-ms)
                (update :slow (fn [xs]
                                (->> (conj (vec xs) (cond-> {:ms (Math/round ^double ms) :rows rows
@@ -113,8 +120,10 @@
   "Call `(f)` collecting what it cost, and answer `{:value <f's answer> :stats <what it cost>}`.
    The stats are data, for whoever called to keep, compare or print:
 
-     :queries  {:count :ms :rows :failed} — every query `q` ran: how many, their summed wall
-               clock, the rows they answered, and how many threw
+     :queries  {:count :ms :rows :failed :compile-ms} — every query `q` ran: how many, their
+               summed wall clock, the rows they answered, how many threw, and the time spent
+               compiling them before they ran (`clocked`, by the query compiler)
+     :by-phase `{phase {:count :ms}}` — the same queries, under the innermost phase they ran in
      :slow     the slowest queries of `slow-ms` or more, each `{:ms :rows :digest :entry}` — its
                entry rule as text and a digest of the whole script, so the same query is
                recognised across runs
@@ -153,14 +162,26 @@
     (swap! stats #(apply update-in % path f args)))
   nil)
 
-(defn ^{:malli/schema [:=> [:cat :keyword [:=> [:cat] :any]] :any]}
-  timed
-  "Call `(f)`, adding its wall clock in milliseconds to the stats' `[:phases phase]` when
-   collecting, and answer what it answers. A phase timed twice sums."
-  [phase f]
+(defn ^{:malli/schema [:=> [:cat [:vector :any] [:=> [:cat] :any]] :any]}
+  clocked
+  "Call `(f)`, adding its wall clock in milliseconds to the stats at `path` when collecting, and
+   answer what it answers."
+  [path f]
   (if *stats*
     (let [t0 (System/nanoTime)]
       (try (f)
+           (finally (record! path (fnil + 0) (/ (- (System/nanoTime) t0) 1e6)))))
+    (f)))
+
+(defn ^{:malli/schema [:=> [:cat :keyword [:=> [:cat] :any]] :any]}
+  timed
+  "Call `(f)`, adding its wall clock in milliseconds to the stats' `[:phases phase]` when
+   collecting, and answer what it answers. A phase timed twice sums. The queries `f` runs are also
+   counted under it (`:by-phase`), unless a phase inside it claims them."
+  [phase f]
+  (if *stats*
+    (let [t0 (System/nanoTime)]
+      (try (binding [*phase* phase] (f))
            (finally (record! [:phases phase] (fnil + 0) (Math/round (/ (- (System/nanoTime) t0) 1e6))))))
     (f)))
 
