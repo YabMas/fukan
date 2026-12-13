@@ -596,3 +596,27 @@
     (let [{:keys [code error]} (domain "--src" "no/such/root")]
       (is (= 2 code))
       (is (re-find #"no source at no/such/root" error)))))
+
+;; ── batch: several questions, one build ──────────────────────────────────────
+
+(deftest a-batch-answers-each-request-as-its-verb-would-and-builds-once
+  (let [db      (build/vars->cozo [#'card-good #'card-bad])
+        builds  (atom 0)
+        reqs    [["check"] ["elements"] ["check" "--src" "elsewhere"] ["batch"]]
+        alone   (fn [args] (with-redefs [infra-model/load-model (fn [_] db)] (#'cli/run args)))
+        {:keys [code out]}
+        (with-redefs [infra-model/load-model (fn [_] (swap! builds inc) db)]
+          (binding [*in* (java.io.BufferedReader. (java.io.StringReader. (pr-str reqs)))]
+            (#'cli/run ["batch"])))
+        answers (edn/read-string out)]
+    (is (= 0 code) "a batch that asked everything answers 0, whatever each request answered")
+    (is (= (mapv :args answers) reqs))
+    (is (= [(alone ["check"]) (alone ["elements"])]
+           (mapv #(select-keys % [:code :out]) (take 2 answers)))
+        "each answer is exactly what its verb alone answers")
+    (is (= 2 @builds) "one build for the two requests over `src`, one for `elsewhere`")
+    (is (= 2 (:code (last answers))) "a batch is not asked inside a batch")))
+
+(deftest a-batch-refuses-what-is-not-a-request-list
+  (binding [*in* (java.io.BufferedReader. (java.io.StringReader. "{:not :a-list}"))]
+    (is (= 2 (:code (#'cli/run ["batch"]))))))
