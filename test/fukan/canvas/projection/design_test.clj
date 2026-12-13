@@ -124,3 +124,27 @@
           "no selection is offered, because there is nothing to select from")
       (is (not (re-find #"\[\(\s" t))
           "and certainly not a selection with an empty sort in it"))))
+
+;; ── what a render COSTS, counted ─────────────────────────────────────────────
+
+(defn- render-queries
+  "The queries a :prose render of the fixture plus `n` more DStratum instances asks."
+  [n]
+  (let [extra (vec (for [i (range n)
+                         :let [sym (symbol (str "room-" i))]]
+                     (do (binding [*ns* (the-ns 'fukan.canvas.projection.design-test)]
+                           (eval `(DStratum ~sym {:label ~(str "room " i)})))
+                         (ns-resolve 'fukan.canvas.projection.design-test sym))))
+        db    (build/with-grammar (build/vars->cozo (into fixture-vars extra)) nil)
+        {:keys [value stats]} ((requiring-resolve 'fukan.cozo.db/with-stats) #(design/design-text db :prose))]
+    {:rooms   (count (re-seq #"\*\*room-" value))
+     :queries (get-in stats [:queries :count])}))
+
+(deftest a-renders-queries-do-not-grow-with-the-design
+  ;; 2026-12-13: each element read its entity and its relations by queries of its own, and the
+  ;; document's sort read each name in its key fn — on every comparison. nido's whole design asked
+  ;; 482,643 queries to render; read through one reader (`cq/with-reader`) it asks 14,058
+  (let [few  (render-queries 1)
+        many (render-queries 30)]
+    (is (= [1 30] [(:rooms few) (:rooms many)]) "the documents differ by their instances")
+    (is (= (:queries few) (:queries many)) "and the render asks exactly as many queries of either")))

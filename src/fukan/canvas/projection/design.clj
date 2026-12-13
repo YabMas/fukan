@@ -80,6 +80,8 @@
                     (map first))]
          s)))
 
+(declare design-text*)
+
 (defn ^{:malli/schema [:=> [:cat :StructureDb :keyword [:? [:maybe :any]]] :Text]}
   design-text
   "The declared design as one document, in one of two registers, optionally narrowed.
@@ -99,6 +101,12 @@
    a small document and the vocabularies are derived from what was instantiated."
   ([db register] (design-text db register nil))
   ([db register select]
+   ;; one reader for the whole render: every element names entities and relations the others
+   ;; name too, and asked one at a time that is a few queries an element (`cq/with-reader`)
+   (cq/with-reader db #(design-text* db register select))))
+
+(defn- design-text*
+  [db register select]
    (let [focus  (when select (lens/focus-nodes db select))
          nodes  (cond->> (declared-nodes db)
                   focus (filterv (comp focus first)))
@@ -106,8 +114,11 @@
          ;; (tag, name), not name alone: sorted by name a Module lands between two of its own
          ;; Operations, and the document reads as an index rather than as a design. The forms
          ;; register has always grouped this way — this is prose catching up.
+         ;; the names read together, once: a key fn that queries is run on every COMPARISON, and
+         ;; on nido's 13,419 declared nodes that was 292,476 queries, 7.9 s of a 13.6 s render
+         names  (cq/entities db (map first nodes))
          eids   (->> nodes
-                     (sort-by (fn [[e t]] [(str t) (str (:entity/name (cq/entity db e)))]))
+                     (sort-by (fn [[e t]] [(str t) (str (:entity/name (names e)))]))
                      (mapv first))]
      (if (= :prose register)
        ;; No document TITLE: this renders into whatever the caller is composing — a briefing that
@@ -121,7 +132,7 @@
                          (map #(prose/instance-prose (inst/instance-form db %)) eids)))
        (str/join "\n\n"
                  (concat (map #(gram/vocabulary-primer db % {:full? true}) vocabs)
-                         (when (seq eids) [(inst/focus-text db eids)])))))))
+                         (when (seq eids) [(inst/focus-text db eids)]))))))
 
 (defn ^{:malli/schema [:=> [:cat :StructureDb] :Text]}
   design-index
