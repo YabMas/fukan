@@ -34,7 +34,7 @@
     {:signature [:=> [:catn [:db substrate/StructureDb] [:register :keyword]
                             [:select [:? [:maybe :any]]]] instance/Text]
      :performs  [:throws :state]
-     :delegates [declared-nodes vocabularies-of lens/focus-nodes query/q
+     :delegates [declared-nodes vocabularies-of lens/focus-nodes query/with-reader query/entities query/q
                  grammar/vocabulary-primer grammar/structure-form
                  instance/focus-text instance/instance-form
                  prose/structure-prose prose/instance-prose]})

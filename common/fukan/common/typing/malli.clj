@@ -726,15 +726,12 @@
 
 (defn- sorted-rel-rows
   "The reified `rel` relations of `from` as `[?r ?to]` rows sorted by :rel/order (relations with no
-   :rel/order sort as 0 — harmless for unordered slots) — the fetch behind `children`. Targets
-   and orders are read in two queries and merged in Clojure — `cq/q` (Cozo) has no `get-else`
-   builtin to default order."
+   :rel/order sort as 0 — harmless for unordered slots) — the fetch behind `children`, read
+   through `cq/rels-from`."
   [db from rel]
-  (let [tos  (cq/q '[:find ?r ?to :in $ ?from ?k :where
-                     [?r :rel/from ?from] [?r :rel/kind ?k] [?r :rel/to ?to]] db from rel)
-        ords (into {} (cq/q '[:find ?r ?ord :in $ ?from ?k :where
-                              [?r :rel/from ?from] [?r :rel/kind ?k] [?r :rel/order ?ord]] db from rel))]
-    (sort-by #(order-of ords (first %)) tos)))
+  (let [rows (filter #(= rel (keyword (:kind %))) (cq/rels-from db from))
+        ords (into {} (keep (fn [{:keys [r order]}] (when (some? order) [r order]))) rows)]
+    (sort-by #(order-of ords (first %)) (map (juxt :r :to) rows))))
 
 (defn- children
   "Target eids of `from`'s reified `rel` relations, in :rel/order order."

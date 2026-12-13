@@ -1327,6 +1327,49 @@
          (finally (release! db (apply dissoc held (keys *held*)))))))
 
 ;; ── entity: eid → attribute map (the d/entity replacement) ─────────────────────
+(def ^:dynamic ^:private *reader*
+  "The reader one operation over an unchanging db reads through (`with-reader`), or nil."
+  nil)
+
+(defn- reader-of
+  "The reader bound for `db`, or nil — a reader serves the db it was opened on and no other."
+  [db]
+  (when (and *reader* (identical? db (:db *reader*))) *reader*))
+
+(defn- ^:observational remember!
+  "Keep `m` (`{eid attribute-map-or-nil}`) in reader `r`. ^:observational: what a reader keeps
+   is exactly what reading again would answer, so keeping it changes nothing a caller computes."
+  [r m]
+  (vswap! (:entities r) into m)
+  nil)
+
+(defn- read-entity
+  "`entity`'s read of one Int eid, every bucket at the key."
+  [db eid]
+  (let [rows (mapcat (fn [bucket]
+                       (db/q db (str "?[a, v] := *" bucket "[" eid ", a, v]")))
+                     ["t_int" "t_str" "t_bool"])
+        m    (reduce (fn [acc [a v]] (assoc acc (keyword a) v)) {} rows)]
+    (when (seq m) (assoc m :db/id eid))))
+
+(declare all-rels read-entities)
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb [:=> [:cat] :any]] :any]}
+  with-reader
+  "Call `(f)` with `db` read through one READER: every entity it reads (`entity`, `entities`) is
+   read once, and every node's relations (`rels-from`) are read for the whole model in one go, the
+   first time any are asked for. A renderer walking a model element by element asks a few queries
+   per element otherwise — nido's whole design, rendered, was 482,643 queries.
+
+   The scope is the operation, and nothing outlives it: `db` must not be written inside it, and
+   whatever `f` answers must be realized inside it. A reader is for the db it was opened on — a
+   query against any other reads it directly — and a nested call reads through the one open."
+  [db f]
+  (if (reader-of db)
+    (f)
+    (binding [*reader* {:db db :entities (volatile! {}) :rels (delay (all-rels db))}]
+      (f))))
+
 (defn ^{:malli/schema [:=> [:cat :CozoDb :any] :any]}
   entity
   "Resolve `eid` to its attribute map (the `d/entity` replacement): reads the typed buckets,
@@ -1349,11 +1392,14 @@
     (when-not (int? eid)
       (throw (ex-info (str "entity needs an Int eid (or a lookup-ref), got " (pr-str eid))
                       {:eid eid})))
-    (let [rows (mapcat (fn [bucket]
-                         (db/q db (str "?[a, v] := *" bucket "[" eid ", a, v]")))
-                       ["t_int" "t_str" "t_bool"])
-          m    (reduce (fn [acc [a v]] (assoc acc (keyword a) v)) {} rows)]
-      (when (seq m) (assoc m :db/id eid)))))
+    (if-let [r (reader-of db)]
+      (let [known @(:entities r)]
+        (if (contains? known eid)
+          (get known eid)
+          (let [m (read-entity db eid)]
+            (remember! r {eid m})
+            m)))
+      (read-entity db eid))))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb [:sequential :int]] [:map-of :int :map]]}
   entities
@@ -1364,6 +1410,46 @@
    A reader naming each node of a model it renders wants this: one `entity` a node is a query count
    that grows with the model, which is how a liveness reading of nido's own design came to ask
    thirty-one thousand."
+  [db eids]
+  (if-let [r (reader-of db)]
+    (let [ids     (distinct eids)
+          missing (remove #(contains? @(:entities r) %) ids)]
+      (when (seq missing)
+        (let [got (binding [*reader* nil] (entities db missing))]
+          (remember! r (into {} (map (fn [e] [e (get got e)])) missing))))
+      (let [known @(:entities r)]
+        (into {} (keep (fn [e] (when-let [m (get known e)] [e m]))) ids)))
+    (read-entities db eids)))
+
+(defn- all-rels
+  "Every reified relation of `db`, `{from-eid [{:r :kind :to :label :order :to-id}]}` — four
+   queries over the whole model, for a reader (`with-reader`)."
+  [db]
+  (let [base   (q '[:find ?r ?f ?k ?to :where [?r :rel/from ?f] [?r :rel/kind ?k] [?r :rel/to ?to]] db)
+        labels (into {} (q '[:find ?r ?l :where [?r :rel/from _] [?r :rel/label ?l]] db))
+        orders (into {} (q '[:find ?r ?o :where [?r :rel/from _] [?r :rel/order ?o]] db))
+        tids   (into {} (q '[:find ?to ?tid :where [?r :rel/to ?to] [?to :entity/id ?tid]] db))]
+    (group-by :from (for [[r f k to] base]
+                      {:r r :from f :kind k :to to :label (labels r) :order (orders r) :to-id (tids to)}))))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb :int] [:sequential :map]]}
+  rels-from
+  "The reified relations from `eid`, each `{:r :kind :to :label :order :to-id}` — `:kind` as the
+   store holds it (a string), `:label`, `:order` and the target's `:entity/id` nil where absent.
+   Under a reader (`with-reader`) the whole model's are read once and this is a lookup; otherwise
+   four queries for the one node."
+  [db eid]
+  (if-let [r (reader-of db)]
+    (get @(:rels r) eid [])
+    (let [base   (q '[:find ?r ?k ?to :in $ ?e :where [?r :rel/from ?e] [?r :rel/kind ?k] [?r :rel/to ?to]] db eid)
+          labels (into {} (q '[:find ?r ?l :in $ ?e :where [?r :rel/from ?e] [?r :rel/label ?l]] db eid))
+          orders (into {} (q '[:find ?r ?o :in $ ?e :where [?r :rel/from ?e] [?r :rel/order ?o]] db eid))
+          tids   (into {} (q '[:find ?to ?tid :in $ ?e :where [?r :rel/from ?e] [?r :rel/to ?to] [?to :entity/id ?tid]] db eid))]
+      (vec (for [[r k to] base]
+             {:r r :from eid :kind k :to to :label (labels r) :order (orders r) :to-id (tids to)})))))
+
+(defn- read-entities
+  "`entities` read directly: three queries for all of `eids`."
   [db eids]
   (let [ids (vec (distinct eids))]
     (if (empty? ids)

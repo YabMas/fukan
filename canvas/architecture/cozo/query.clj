@@ -63,7 +63,15 @@
      :delegates [db/q]})
   (Operation entities "Resolve many eids at once to {eid attribute-map} — entity's answer for each, in one query per typed bucket rather than three per eid; the eids go in as an input relation, so each is still a seek."
     {:signature [:=> [:catn [:cdb db/CozoDb] [:eids [:sequential :int]]] [:map-of :int :map]]
-     :delegates [db/q]}))
+     :delegates [db/q]})
+  (Operation with-reader "Call a fn with the db read through one reader for the operation: every entity read once, every node's relations read for the whole model in one go. The scope is the operation; nothing outlives it, and the db must not be written inside it."
+    {:signature [:=> [:catn [:cdb db/CozoDb] [:f [:=> [:cat] :any]]] :any]
+     :performs  [:throws :state]                   ; the whole model's relations, read through q
+     :delegates [q]})
+  (Operation rels-from "The reified relations from one node, each {:r :kind :to :label :order :to-id} — a lookup under a reader, four queries for the node otherwise."
+    {:signature [:=> [:catn [:cdb db/CozoDb] [:eid :int]] [:sequential :map]]
+     :performs  [:throws :state]
+     :delegates [q]}))
 
 ;; the compiler's plug-point — a pattern-tier node drawn OVER the module (it names its :owner; the
 ;; module stays closed): vocab plugs domain fn-predicates in, the generic compiler names none.

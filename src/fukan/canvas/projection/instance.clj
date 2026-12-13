@@ -35,22 +35,15 @@
 
 (defn- rels-by-kind
   "The node's reified relations grouped by kind: {kind [{:to :label} …]} in
-   :rel/order order (orderless relations sort stably by target id). The optional :rel/label /
-   :rel/order / target :entity/id are read separately and merged (the Cozo compiler has no get-else)."
+   :rel/order order (orderless relations sort stably by target id), read through `cq/rels-from`."
   [db eid]
-  (let [base   (cq/q '[:find ?r ?k ?to :in $ ?e
-                       :where [?r :rel/from ?e] [?r :rel/kind ?k] [?r :rel/to ?to]] db eid)
-        labels (into {} (cq/q '[:find ?r ?l :in $ ?e :where [?r :rel/from ?e] [?r :rel/label ?l]] db eid))
-        orders (into {} (cq/q '[:find ?r ?o :in $ ?e :where [?r :rel/from ?e] [?r :rel/order ?o]] db eid))
-        tids   (into {} (cq/q '[:find ?to ?tid :in $ ?e
-                                :where [?r :rel/from ?e] [?r :rel/to ?to] [?to :entity/id ?tid]] db eid))]
-    (->> base
-         (sort-by (fn [[r _ to]] [(ord (orders r)) (str (get tids to ""))]))
-         ;; :rel/kind is a keyword — the Cozo mirror stringifies it (no colon), so re-keywordize so the
-         ;; slot keys match the structure's declared rels (else every relation falls to extra-rels)
-         (reduce (fn [m [r k to]]
-                   (update m (keyword k) (fnil conj []) {:to to :label (labels r)}))
-                 {}))))
+  (->> (cq/rels-from db eid)
+       (sort-by (fn [{:keys [order to-id]}] [(ord order) (str (or to-id ""))]))
+       ;; :rel/kind is a keyword — the Cozo mirror stringifies it (no colon), so re-keywordize so the
+       ;; slot keys match the structure's declared rels (else every relation falls to extra-rels)
+       (reduce (fn [m {:keys [kind to label]}]
+                 (update m (keyword kind) (fnil conj []) {:to to :label label}))
+               {})))
 
 (declare instance-form)
 
