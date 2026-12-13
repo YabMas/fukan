@@ -1218,6 +1218,14 @@
 
 (declare compiled)
 
+(defn- note-held-reads!
+  "Count, in the stats' `:held-reads`, each held relation `program` reads — the measure of whether
+   holding pays: a held relation no program reads was derived for nothing."
+  [program]
+  (doseq [[nm {:keys [rel]}] *held*
+          :when (str/includes? program (str "*" rel "["))]
+    (db/record! [:held-reads nm] (fnil inc 0))))
+
 (defn ^{:malli/schema [:=> [:cat :any :CozoDb [:* :any]] :any]}
   q
   "Run datalog `query` over the Cozo db `db`: the compiled datalog subset fukan uses —
@@ -1230,7 +1238,8 @@
    A query the engine refuses throws a plain-text sentence naming the engine's error code, and
    the offending clause as it was written where the refusal is about one (`refusal`)."
   [query db & inputs]
-  (let [{:keys [find program] :as c} (compiled query db inputs)
+  (let [{:keys [find program] :as c} (db/clocked [:queries :compile-ms] #(compiled query db inputs))
+        _    (when (and *held* (db/stats?)) (note-held-reads! program))
         rows (run db program (:where c) (:substituted c) (:rules c) (find-vars find) (:kept c))]
     (if (collection-find? find)
       (vec (distinct (map first rows)))
@@ -1288,7 +1297,8 @@
                   rel (str "held_" (subs nm 2))
                   vs  (mapv #(symbol (str "?h" %)) (range n))
                   {:keys [program]} (binding [*held* held]
-                                      (compiled (vec (concat [:find] vs [:where (apply list sym vs)])) db nil))]
+                                      (db/clocked [:queries :compile-ms]
+                                                  #(compiled (vec (concat [:find] vs [:where (apply list sym vs)])) db nil)))]
               (if (db/stats?)
                 (let [t0 (System/nanoTime)]
                   (db/q db (str program "\n:replace " rel " {" (str/join ", " (map cvar vs)) "}"))

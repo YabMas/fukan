@@ -128,9 +128,11 @@
     (or (when (and f (.isFile f))
           (try (let [facts (edn/read-string {:readers readers} (slurp f))]
                  (.setLastModified f (System/currentTimeMillis))
+                 (cozo-db/record! [:extraction] (constantly {:remembered true :key (subs k 0 12)}))
                  facts)
                (catch Exception _ nil)))
-        (let [facts (extract paths)]
+        (let [facts (extract paths)
+              _     (cozo-db/record! [:extraction] (constantly {:remembered false :key (some-> k (subs 0 12))}))]
           (when f
             (try
               (let [dir (remembered-dir)
