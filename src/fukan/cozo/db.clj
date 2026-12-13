@@ -113,6 +113,30 @@
      (measured stats script #(:rows (cozo/query db script params)))
      (:rows (cozo/query db script params)))))
 
+(defn ^{:malli/schema [:=> [:cat :CozoDb :string] [:vector :any]]}
+  explain
+  "Cozo's plan for `script` over `db` — the rows of `::explain`, one per operation of each rule:
+   `[stratum rule-index rule-name position op relation joins-on filters bindings]`. Plans; runs
+   nothing, and counts as no query in the stats."
+  [db script]
+  (:rows (cozo/query db (str "::explain {\n" script "\n}") nil)))
+
+(defn ^{:malli/schema [:=> [:cat [:vector :any]] [:vector :string]]}
+  scans
+  "The stored relations a plan (`explain`) joins with no key prefix bound — each read whole and
+   materialized to be joined, where a bound prefix would have been a seek. One entry per such join,
+   sorted, so a program's scans compare across runs.
+
+   A count that does not move with the machine: a law whose program gains one reads a whole
+   relation where it read a range, which a wall clock shows only once the relation is large."
+  [plan]
+  (let [at (into {} (map (fn [[s r _ pos op rel]] [[s r pos] [op rel]])) plan)]
+    (vec (sort (for [[s r _ pos op] plan
+                     :when (= "stored_mat_join" op)
+                     :let  [[lop rel] (at [s r (inc pos)])]
+                     :when (= "load_stored" lop)]
+                 (str/replace (str rel) #"^:" ""))))))
+
 ;; ── what a run cost ──────────────────────────────────────────────────────────
 
 (defn ^{:malli/schema [:=> [:cat [:=> [:cat] :any]] :map]}

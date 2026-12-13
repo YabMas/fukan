@@ -10,7 +10,8 @@
    Each entry runs one fukan verb, in a JVM of its own, over a consumer's tree exported at a
    pinned revision, so between two runs only fukan has changed. What is compared is what does
    not move with the machine: how many queries the verb ran and the rows they answered, the
-   relations it held and their rows, each law's outcome, the exit, and a digest of the answer
+   relations it held and their rows, each law's outcome, the stored relations the laws' plans read
+   whole (`db/scans`), the exit, and a digest of the answer
    itself — a faster fukan that answers differently is a regression this catches first.
    Wall clock is printed beside them and never compared: one machine at one load is no baseline.
 
@@ -91,7 +92,8 @@
    :rows      (:rows queries 0)
    :held      (count held)
    :held-rows (reduce + 0 (keep :rows held))
-   :laws      (into (sorted-map) (frequencies (map (comp name :outcome) laws)))})
+   :laws      (into (sorted-map) (frequencies (map (comp name :outcome) laws)))
+   :scans     (into (sorted-map) (frequencies (mapcat :scans laws)))})
 
 (defn- run-entry [{:keys [name args] :as entry}]
   (let [dir   (tree entry)

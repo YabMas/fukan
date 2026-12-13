@@ -164,7 +164,8 @@
 
 (defn- record-laws!
   "Put each law's cost on the run's stats (`db/with-stats`): `:laws`, one `{:structure :law :ms
-   :rows :outcome}` per law, slowest first, and `:laws-cached?`. A memo hit records the cost the
+   :rows :outcome}` per law, slowest first, with `:scans` — the stored relations its program joins
+   with no key bound (`db/scans`) — when it has any, and `:laws-cached?`. A memo hit records the cost the
    laws had when they were evaluated — the cold cost — and says it was a hit, so a cached run
    never reads as a fast one."
   [results cached?]
@@ -172,8 +173,9 @@
     (db/record! [:laws-cached?] (constantly cached?))
     (db/record! [:laws] (constantly
                          (->> results
-                              (map (fn [r] {:structure (:structure r) :law (:law r) :ms (:ms r)
-                                            :rows (count (:offenders r)) :outcome (law-outcome r)}))
+                              (map (fn [r] (cond-> {:structure (:structure r) :law (:law r) :ms (:ms r)
+                                                    :rows (count (:offenders r)) :outcome (law-outcome r)}
+                                             (:scans r) (assoc :scans (:scans r)))))
                               (sort-by :ms >)
                               vec)))))
 
@@ -250,12 +252,15 @@
                                            (catch clojure.lang.ExceptionInfo e (unsupported :compile e)))]
                       (if (map? program)
                         program
-                        (let [rows (try (bounded #(db/q cdb program))
+                        (let [scans (when (db/stats?) (try (db/scans (db/explain cdb program))
+                                                           (catch clojure.lang.ExceptionInfo _ nil)))
+                              rows  (try (bounded #(db/q cdb program))
                                         (catch clojure.lang.ExceptionInfo e (unsupported :evaluate e)))]
-                          (cond
-                            (map? rows)            rows
-                            (= rows ::over-budget) {:structure tag :law (:desc law) :over-budget true}
-                            :else                  (fired tag law rows)))))))]
+                          (cond-> (cond
+                                    (map? rows)            rows
+                                    (= rows ::over-budget) {:structure tag :law (:desc law) :over-budget true}
+                                    :else                  (fired tag law rows))
+                            (seq scans) (assoc :scans scans)))))))]
     (vec (for [[tag law] (all-laws)
                :let [t0     (System/nanoTime)
                      result (decide tag law)]]

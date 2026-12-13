@@ -124,3 +124,17 @@
 (deftest a-cache-must-say-its-scope-and-bound
   (is (thrown? clojure.lang.ExceptionInfo (cozo/cache! ::bad {:scope :forever :bound 1})))
   (is (thrown? clojure.lang.ExceptionInfo (cozo/cache! ::bad {:scope :snapshot}))))
+
+;; ── plans ──────────────────────────────────────────────────────────────────────
+
+(deftest a-join-with-no-key-bound-is-a-scan-and-a-bound-prefix-is-not
+  (cozo/with-db
+    (fn [db]
+      (cozo/q db ":create t {a: Int, b: Int}")
+      (cozo/q db ":create u {c: Int}")
+      (is (= [] (cozo/scans (cozo/explain db "?[b] := *u[c], *t[c, b]")))
+          "the key's first column is bound: a seek")
+      (is (= ["t"] (cozo/scans (cozo/explain db "?[a] := *u[c], *t[a, c]")))
+          "only its second is: the whole relation is read and joined")
+      (let [{:keys [stats]} (cozo/with-stats #(cozo/explain db "?[a] := *t[a, 1]"))]
+        (is (nil? (:queries stats)) "planning is no query")))))
