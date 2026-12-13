@@ -16,7 +16,11 @@
         ;; permissive by binding `*alias-map*`/`*data-readers*` to FUNCTIONS, which this version
         ;; consults by invocation.
         org.clojure/tools.reader {:mvn/version "1.3.4"}
-        clj-kondo/clj-kondo {:mvn/version "2024.03.13"}
+        ;; 2024.03.13 memoized hook lookups process-wide on the whole merged config: from a JVM's
+        ;; SECOND run on, every lookup deep-compared two configs, and extracting nido's tree took
+        ;; 3-7x as long as the first time (5.4 s → 20 s) — every REPL refresh, every test. This
+        ;; version stays flat, and extracts byte-identical facts from nido's tree and fukan's own.
+        clj-kondo/clj-kondo {:mvn/version "2026.05.25"}
         ;; Cozo query engine. JNI native lib auto-downloads on first use to ~/.cozo_java_native_lib/.
         io.github.cozodb/cozo-clj {:mvn/version "0.7.5"}
         ;; 1.0.0+ gates its load-time auto-init behind `-Dclj-reload.auto-init=false`.

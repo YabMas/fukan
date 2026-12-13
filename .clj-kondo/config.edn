@@ -20,6 +20,11 @@
   ;; to prove the extractor surfaces a module's private surface
   sample
   {:linters {:unused-private-var {:level :off}}}
+  ;; `malli.experimental/defn` lets each arity carry its own return (`([x] :- R body)`), and this
+  ;; fixture writes one on purpose; clj-kondo's schema linter, which the `:lint-as` points it at,
+  ;; knows only plumatic's one-return shape
+  inline
+  {:linters {:schema-misplaced-return {:level :off}}}
   ;; fukan.canvas.core.reflect's generated constructors are never CALLED — the reflector emits
   ;; raw node/rel maps by mechanism (like the extractor); the structures exist to
   ;; register the meta-grammar.
@@ -115,10 +120,13 @@
   {:linters {:unused-public-var {:level :off}
              :unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}
+  ;; and `:inline-def`: the generated instance hook for a LOCAL `Kind` shadowing a library one
+  ;; expands to a def the linter places at the next top-level form — a hook artefact
   fukan.canvas.core.namespacing-test
   {:linters {:unused-public-var {:level :off}
              :unused-namespace {:level :off}
-             :unused-referred-var {:level :off}}}
+             :unused-referred-var {:level :off}
+             :inline-def {:level :off}}}
   fukan.canvas.core.structure-test
   {:linters {:unused-public-var {:level :off}
              :unused-private-var {:level :off}
