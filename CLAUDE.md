@@ -779,6 +779,19 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   its form is its generic's (`calculus.clj`), so a statement is judged for form once. A selection
   reads roles and qualities, never one to the exclusion of another: an element may be chosen by
   any number of generics.
+  ⚠ INSTANCES ARE PRODUCED, NEVER AUTHORED. Datalog mints no node, so the INSTANTIATION PASS
+  (`generic/instances`) makes them: a DESIGN PRODUCER (`fukan.model.extraction/register-design-producer!`,
+  run by `pipeline/produced-planes` — from `build-model` and from `liveness/build`) assembles the
+  design ALONE (declaration + facts; no code, no ledger, no instance), evaluates every `:select`
+  (as `lens/focus-nodes` does), and adds one `Claim` `<generic>@<element>` per choice on the
+  `"instances"` plane — the generic's text, kind and source, owned by the element and reading it
+  alone. A selection naming a `fabric-…` relation, the claim sorts or `instance-of` is refused, so
+  it reads a ROLE, never remaining work. The law `:fabric/instance-not-produced` refuses an
+  instance from anywhere else, so an instance's text is its generic's: rewording a generic moves
+  every instance's digest, and every verdict on one goes stale. A build declaring no generic skips
+  the pass (`:wants?`) and pays nothing. The liveness reading puts the generic in each instance's
+  footprint, names it (`:instance-of`), lists `:generics`, asks form of the generic not its
+  instances (`:unformed`), and says per claim whether its footprint holds code (`:realized`).
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /

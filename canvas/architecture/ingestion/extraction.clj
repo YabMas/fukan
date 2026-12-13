@@ -22,6 +22,14 @@
   (Operation register-fact-extractor! "Register the project's FACT extractor (a fn Path → Facts)."
     {:signature [:=> [:catn [:f :any]] Unit]
      :performs  [:state]})
+  (Operation register-design-producer!
+    "Register a DESIGN producer under a key: what it wants, what it derives from the design alone,
+     and how it verifies that against the full model."
+    {:signature [:=> [:catn [:k :keyword] [:producer :map]] Unit]
+     :performs  [:state]})
+  (Operation design-producers-registered "Every registered design producer, by key."
+    {:signature [:=> [:cat] [:map-of :keyword :map]]
+     :performs  [:state]})
   (Operation extract-facts
     "Run the registered fact extractor over a code-root → its {:roots :planes} facts (or empty
      facts when none is registered). The code-root is one root, or several paths as a vector. Routes to the registered project extractor, a `fukan.common.vocab`
