@@ -597,26 +597,44 @@
       (is (= 2 code))
       (is (re-find #"no source at no/such/root" error)))))
 
-;; ── batch: several questions, one build ──────────────────────────────────────
+;; ── several questions of one model, built once ──────────────────────────────
 
-(deftest a-batch-answers-each-request-as-its-verb-would-and-builds-once
+(deftest several-questions-answer-each-as-alone-and-build-the-model-once
   (let [db      (build/vars->cozo [#'card-good #'card-bad])
         builds  (atom 0)
-        reqs    [["check"] ["elements"] ["check" "--src" "elsewhere"] ["batch"]]
         alone   (fn [args] (with-redefs [infra-model/load-model (fn [_] db)] (#'cli/run args)))
         {:keys [code out]}
         (with-redefs [infra-model/load-model (fn [_] (swap! builds inc) db)]
-          (binding [*in* (java.io.BufferedReader. (java.io.StringReader. (pr-str reqs)))]
-            (#'cli/run ["batch"])))
+          (#'cli/run ["--src" "src" "check" "elements" "report" "--format" "count"]))
         answers (edn/read-string out)]
-    (is (= 0 code) "a batch that asked everything answers 0, whatever each request answered")
-    (is (= (mapv :args answers) reqs))
-    (is (= [(alone ["check"]) (alone ["elements"])]
-           (mapv #(select-keys % [:code :out]) (take 2 answers)))
-        "each answer is exactly what its verb alone answers")
-    (is (= 2 @builds) "one build for the two requests over `src`, one for `elsewhere`")
-    (is (= 2 (:code (last answers))) "a batch is not asked inside a batch")))
+    (is (= [["check"] ["elements"] ["report" "--format" "count"]] (mapv :asked answers)))
+    (is (= [(alone ["check" "--src" "src"]) (alone ["elements"]) (alone ["report" "--format" "count"])]
+           (mapv #(select-keys % [:code :out]) answers))
+        "each answer is exactly what its question asked alone answers")
+    (is (= 1 @builds) "three questions of one model, one build")
+    (is (= 1 code) "the worst of the answers: check found Bad, the listing and the counts are 0")))
 
-(deftest a-batch-refuses-what-is-not-a-request-list
-  (binding [*in* (java.io.BufferedReader. (java.io.StringReader. "{:not :a-list}"))]
-    (is (= 2 (:code (#'cli/run ["batch"]))))))
+(deftest the-model-flags-may-come-before-a-single-verb
+  (let [db (build/vars->cozo [#'card-bad])]
+    (is (= (run-on db ["check" "--src" "src" "--format" "text"])
+           (run-on db ["--src" "src" "check" "--format" "text"]))))
+  (testing "a model flag before the verb is offered to it; one it does not consume is not refused"
+    (is (= 0 (:code (#'cli/run ["--src" "src" "selection"])))))
+  (testing "written after the verb, it is refused as ever"
+    (is (= "`--src` is not a flag `selection` takes" (:error (#'cli/run ["selection" "--src" "src"]))))))
+
+(deftest an-invocation-is-one-model
+  (testing "a model flag after a verb, when several are asked, is refused before anything is asked"
+    (let [{:keys [code error]} (#'cli/run ["check" "--src" "a" "elements" "--src" "b"])]
+      (is (= 2 code))
+      (is (re-find #"`--src` is given after `check`" error))))
+  (testing "given before and after one verb, which was meant is not guessed"
+    (is (re-find #"given both before and after" (:error (#'cli/run ["--src" "a" "check" "--src" "b"])))))
+  (testing "a question's flag before the first verb shapes no question"
+    (is (re-find #"`--format` shapes a question" (:error (#'cli/run ["--format" "text" "check"])))))
+  (testing "view and explore are asked alone"
+    (is (re-find #"`view` is asked alone" (:error (#'cli/run ["check" "view" "--nest" "child"]))))))
+
+(deftest a-flags-value-is-never-read-as-a-verb
+  (is (= [["--src" "check"] [["view" "--root" "check"] ["describe"]]]
+         (#'cli/split-questions ["--src" "check" "view" "--root" "check" "describe"]))))

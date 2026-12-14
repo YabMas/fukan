@@ -95,7 +95,7 @@
    :laws      (into (sorted-map) (frequencies (map (comp name :outcome) laws)))
    :scans     (into (sorted-map) (frequencies (mapcat :scans laws)))})
 
-(defn- run-entry [{:keys [name args stdin] :as entry}]
+(defn- run-entry [{:keys [name args] :as entry}]
   (let [dir   (tree entry)
         stats (java.io.File/createTempFile "fukan-bench" ".edn")
         args  (resolved-args args)
@@ -104,9 +104,10 @@
                                       :jvm-opts    ["-Dclj-reload.auto-init=false"
                                                     (str "-Dfukan.cache.dir=" (io/file root ".cpcache" "fukan-bench"))]}}})
         t0    (System/nanoTime)
-        {:keys [exit out err]} (apply sh/sh (concat ["clojure" "-Sdeps" alias "-M:fk" "-m" "fukan.cli"]
-                                                    args ["--stats" (str stats) :dir (str dir)]
-                                                    (when stdin [:in (pr-str stdin)])))
+        {:keys [exit out err]} (apply sh/sh (concat ["clojure" "-Sdeps" alias "-M:fk" "-m" "fukan.cli"
+                                                     ;; before the first verb: the whole invocation's cost
+                                                     "--stats" (str stats)]
+                                                    args [:dir (str dir)]))
         secs  (/ (- (System/nanoTime) t0) 1e9)
         st    (try (edn/read-string (slurp stats)) (catch Exception _ {}))]
     (.delete stats)

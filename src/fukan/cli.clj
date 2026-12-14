@@ -15,10 +15,6 @@
      domain     what does the domain declare, and how much of it does the code speak? — the
                 Lexicon readings, as data
 
-   one for asking several of those at once:
-
-     batch      the requests on stdin, one answer each, every model they share built once
-
    and three for LOOKING at the declaration rather than judging against it:
 
      view       one view of it — the graph, an image, and the address that shows it in an explorer
@@ -41,6 +37,21 @@
                                             [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
      clojure -M:fukan -m fukan.cli domain --src src[,path…] [--spec-dirs canvas] [--format edn|text]
+
+   Several questions of one model are one invocation. `--src` and `--spec-dirs` name the MODEL, so
+   they come once, before the first verb; every other flag shapes the question whose verb it
+   follows; and the model is built once for all of them:
+
+     clojure -M:fukan -m fukan.cli --src src --spec-dirs canvas check elements --select '[(Band ?n)]'
+
+   Each question reads the part of the model it needs — `describe` the declaration alone, `check`
+   the declaration and the code — so a model flag a verb does not consume is not refused there, as
+   it is when written after that verb. Asked several, the answer is an EDN vector, one entry per
+   question, `{:asked :code :out}` (and `:error`), each exactly what that question asked alone
+   answers; the exit code is the worst of theirs, so a harness cannot read 0 off a run one of whose
+   questions was undecidable. A model flag after a verb is refused when several are asked — one
+   invocation is one model — and `view` and `explore` are asked alone. One question may still
+   carry its model flags after its verb, as it always could.
 
    Every verb also takes `--stats <file>`, and writes there, as EDN, what the run cost: its phases'
    wall clock, every law's (`:laws`, with its rows and outcome), each held relation's, the
@@ -206,9 +217,18 @@
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
    "liveness"  #{:src :spec-dirs :format :ledger :facts}
    ;; the Lexicon readings: the code under `--src` is what speaks the vocabulary, so it is read
-   "domain"    #{:src :spec-dirs :format}
-   ;; its requests come on stdin, each with its own flags
-   "batch"     #{}})
+   "domain"    #{:src :spec-dirs :format}})
+
+(def ^:private model-flags
+  "The flags that name the MODEL rather than shape a question about it — given once, before the
+   first verb, when several questions are asked of it."
+  #{:src :spec-dirs})
+
+(def ^:private alone
+  "Verbs asked only on their own: `explore`'s answer is a server that never returns, and `view`'s
+   is an address and an image whose `--out` and `--explorer` are a question's flags that would
+   otherwise have to be read as the model's."
+  #{"explore" "view"})
 
 (def ^:private format-flags
   "Flags the answer a `--format` names cannot consume, whatever its verb takes. The index
@@ -399,14 +419,14 @@
                       (format "  %4d/%-4d %s  [%s]" in total law (name structure))))))
 
 (def ^:dynamic ^:private *builds*
-  "Under `batch`: `[spec-dirs src]` → the model built for it, for the batch's requests to share.
-   Nil everywhere else — a single verb builds its own. The operation scope: it lives for one
+  "`[spec-dirs src]` → the model built for it, for an invocation's questions to share. Bound by
+   `run` for each invocation, and nil outside one. The operation scope: it lives for one
    invocation, whose inputs do not change while it runs, so nothing in it can go stale."
   nil)
 
 (defn- built
-  "The model for `src` under the spec dirs in force: `(build)`, or under `batch` the one an earlier
-   request of the batch built for the same spec dirs and source root."
+  "The model for `src` under the spec dirs in force: `(build)`, or the one an earlier question of
+   the invocation built for the same spec dirs and source root."
   [src build]
   (if-let [b *builds*]
     (let [k [canvas-source/*spec-dirs* src]]
@@ -777,30 +797,6 @@
                                       (str "\n  unspoken  " s "  " a))))))
          "\n")))
 
-(declare run)
-
-(defn- batch-verb
-  "Answer every request read from stdin — an EDN vector of argument vectors, each what one verb
-   would be given — in order, as `[{:args :code :out :error}]`, each exactly what that verb alone
-   answers. A model two requests build alike (the same spec dirs and source root) is built once:
-   a landing that asks `check` and `elements` of one worktree pays one JVM and one build, not two.
-
-   A request may not be `batch` (nothing to nest) or `explore` (its answer is a server that never
-   returns)."
-  []
-  (let [requests (edn/read (java.io.PushbackReader. *in*))]
-    (when-not (and (vector? requests) (every? #(and (vector? %) (every? string? %)) requests))
-      (throw (ex-info "`batch` reads an EDN vector of argument vectors on stdin, like [[\"check\" \"--src\" \"src\"]]"
-                      {:requests requests})))
-    (binding [*builds* (volatile! {})]
-      (mapv (fn [args]
-              (if (#{"batch" "explore"} (first args))
-                {:args args :code 2 :error (str "`" (first args) "` cannot be asked in a batch")}
-                (let [{:keys [code out error]} (run args)]
-                  (cond-> {:args args :code code :out out}
-                    error (assoc :error error)))))
-            requests))))
-
 (defn- render
   "The verb's answer as the exact text to put on stdout, and whether the model holds:
    `{:ok :out}`. `:out` carries its own trailing newline.
@@ -825,10 +821,6 @@
 
     (= "liveness" verb)
     (liveness-verb opts)
-
-    ;; each request answers for itself; the batch is `:ok` once all of them were asked
-    (= "batch" verb)
-    (let [v (batch-verb)] {:ok true :out (printed #(edn-lines v))})
 
     ;; a reading, not a verdict: `:ok` whatever it finds
     (= "domain" verb)
@@ -864,30 +856,56 @@
               ;; leaves stdout clean instead of a truncated one under an exit 2
               (printed #(with-out-str (pp/pprint (dissoc result :db :raw)))))})))
 
-(defn- run
-  "One invocation, decided but not yet printed: `{:code :out :error}`, and `:serving` when the
-   verb left a server running that `-main` must not exit out from under.
+(defn- split-questions
+  "`args` as `[before questions]`: the tokens before the first verb, and each question as its verb
+   followed by its tokens up to the next verb. A token is a verb only where it is not a flag's
+   value — after a flag, the next token that is not itself a flag is that flag's value, which is
+   how `parse-args` reads it — so `view --root check` names a root and asks no second question."
+  [args]
+  (loop [[t & more :as args] args, value? false, before [], questions []]
+    (cond
+      (empty? args)
+      [before questions]
+
+      (and (not value?) (contains? verb-flags t))
+      (recur more false before (conj questions [t]))
+
+      :else
+      (let [value? (contains? flag-tokens t)]
+        (if (empty? questions)
+          (recur more value? (conj before t) questions)
+          (recur more value? before (update questions (dec (count questions)) conj t)))))))
+
+(defn- refused
+  "An invocation refused before any question was asked: UNDECIDABLE, with its reason."
+  [error]
+  {:code 2 :error error :out (with-out-str (pp/pprint {:undecidable true :error error}))})
+
+(defn- ask
+  "One question, decided but not yet printed: `{:code :out :error}`, and `:serving` when the verb
+   left a server running that `-main` must not exit out from under. `model` is the flags given
+   before the verb; the verb reads those it consumes, and its own flags are refused as ever when
+   it cannot consume one. A flag given both before and after the verb is refused: which of the
+   two was meant is not this namespace's to guess.
 
    Everything fallible lives here — parsing, the build, the check, and the render — so that
    every way this can fail lands on the same answer, and `-main` is left with a string, a
    stream, and an exit code."
-  [args]
-  (let [[verb & flags] args
-        opts   (try (parse-args flags) (catch Throwable t {:failed t}))
+  [verb flags model]
+  (let [opts   (try (parse-args flags) (catch Throwable t {:failed t}))
+        twice  (when-not (:failed opts) (first (filter (set (keys model)) (keys opts))))
         result (cond
                  (:failed opts)
                  {:undecidable true :error (.getMessage ^Throwable (:failed opts))}
 
-                 (not (verb-flags verb))
-                 {:undecidable true
-                  :error (str "unknown verb " (pr-str verb) " — expected "
-                              (str/join " or " (map #(str "`" % "`") (sort (keys verb-flags)))))}
+                 twice
+                 {:undecidable true :error (str "`" (flag-spelling twice) "` is given both before and after `" verb "`")}
 
                  :else
                  (if-let [refusal (unconsumable verb opts)]
                    {:undecidable true :error refusal}
-                   (with-stats-to (:stats opts) verb
-                     #(try (render verb (with-defaults verb opts))
+                   (with-stats-to (or (:stats opts) (:stats model)) verb
+                     #(try (render verb (with-defaults verb (merge (select-keys model (verb-flags verb)) opts)))
                            (catch Throwable t
                              {:undecidable true
                               :error       (.getMessage t)
@@ -896,6 +914,60 @@
       {:code 2 :error (:error result) :out (with-out-str (pp/pprint result))}
       (cond-> {:code (if (:ok result) 0 1) :out (:out result)}
         (:serving result) (assoc :serving (:serving result))))))
+
+(defn- several
+  "Every question, in order, as `[{:asked :code :out :error}]` printed one to a line, and the worst
+   of their exit codes — after refusing an invocation that is not one model: a model flag, or
+   `--stats`, after a verb (they belong before the first), or a verb asked only alone."
+  [questions model]
+  (let [after (some (fn [[verb & flags]]
+                      (when-let [k (first (filter (conj model-flags :stats)
+                                                  (keys (try (parse-args flags) (catch Throwable _ {})))))]
+                        (str "`" (flag-spelling k) "` is given after `" verb "`: when several questions are "
+                             "asked it names the whole invocation, so it comes once, before the first verb")))
+                    questions)
+        lone  (some (comp alone first) questions)]
+    (cond
+      after (refused after)
+      lone  (refused (str "`" lone "` is asked alone, not beside other questions"))
+      :else
+      (let [{:keys [out worst]}
+            (with-stats-to (:stats model) (str/join " " (map first questions))
+              (fn []
+                (let [answers (mapv (fn [[verb & flags :as q]]
+                                      (let [{:keys [code out error]} (ask verb flags (dissoc model :stats))]
+                                        (cond-> {:asked (vec q) :code code :out out}
+                                          error (assoc :error error))))
+                                    questions)
+                      worst   (apply max (map :code answers))]
+                  {:ok (zero? worst) :undecidable (= 2 worst) :worst worst
+                   :out (printed #(edn-lines answers))})))]
+        {:code worst :out out}))))
+
+(defn- run
+  "One invocation: the model flags given before the first verb, then one question or several,
+   every model they build built once. `{:code :out :error}`, as `ask` answers."
+  [args]
+  (let [[before questions] (split-questions args)
+        model (try (parse-args before) (catch Throwable t {:failed t}))
+        stray (first (remove model-flags (keys (dissoc model :failed :stats))))]
+    (binding [*builds* (volatile! {})]
+      (cond
+        (or (empty? questions) (and (seq before) (not (contains? flag-tokens (first before)))))
+        (refused (str "unknown verb " (pr-str (if (seq before) (first before) (first args))) " — expected "
+                      (str/join " or " (map #(str "`" % "`") (sort (keys verb-flags))))))
+
+        (:failed model)
+        (refused (.getMessage ^Throwable (:failed model)))
+
+        stray
+        (refused (str "`" (flag-spelling stray) "` shapes a question, not the model: give it after the verb it is for"))
+
+        (= 1 (count questions))
+        (let [[verb & flags] (first questions)] (ask verb flags model))
+
+        :else
+        (several questions model)))))
 
 (defn ^{:malli/schema [:=> [:cat [:sequential :string]] :nil]}
   -main

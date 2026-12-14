@@ -10,7 +10,6 @@
 ;;           does not publish — a workstream's ledger and facts — kept on the machine that runs
 ;;           the bench and never in this repository. An entry whose inputs are missing is skipped,
 ;;           and says so.
-;;   :stdin  what the verb reads on stdin, as data (`batch`'s requests)
 ;;
 ;; brian is not here yet: its model runs on an older fukan (`.fukan/config.edn`).
 [{:name  "nido/check"
@@ -45,6 +44,4 @@
   :repo  "~/Code/nido"
   :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
   :paths ["src" "canvas" "deps.edn"]
-  :args  ["batch"]
-  :stdin [["check" "--src" "src" "--spec-dirs" "canvas"]
-          ["elements" "--src" "src" "--spec-dirs" "canvas"]]}]
+  :args  ["--src" "src" "--spec-dirs" "canvas" "check" "elements"]}]

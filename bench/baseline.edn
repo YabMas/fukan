@@ -1,15 +1,15 @@
 {"nido/check"
  {:counters
-  {:exit 0,
-   :answer "6215d87fcc49224a",
-   :queries 504,
-   :rows 126795,
+  {:exit 1,
+   :answer "22a7c806ff70ec6b",
+   :queries 3037,
+   :rows 132735,
    :held 22,
-   :held-rows 70352,
-   :laws {"held" 274},
+   :held-rows 70374,
+   :laws {"fired" 1, "held" 292},
    :scans
    {"held_corresponds" 2,
-    "held_fabric_resolves" 1,
+    "held_fabric_resolves" 2,
     "held_reg_within" 1}},
   :accepted
   [{:fukan "22d2adcf0683",
@@ -22,13 +22,16 @@
     "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}
    {:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]},
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "514de0e19bbbfa82",
    :queries 14091,
-   :rows 115484,
+   :rows 115556,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -44,13 +47,16 @@
     "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}
    {:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]},
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "01d41ca30467aeac",
    :queries 134,
-   :rows 66910,
+   :rows 66982,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -66,13 +72,16 @@
     "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}
    {:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]},
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "6f6b234770299105",
    :queries 32,
-   :rows 203071,
+   :rows 203162,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -88,32 +97,38 @@
     "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}
    {:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]},
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
  "nido/land"
  {:counters
-  {:exit 0,
-   :answer "b637f95f39837b07",
-   :queries 512,
-   :rows 224104,
+  {:exit 1,
+   :answer "2faff6eb623c7ec4",
+   :queries 3045,
+   :rows 230085,
    :held 22,
-   :held-rows 70352,
-   :laws {"held" 274},
+   :held-rows 70374,
+   :laws {"fired" 1, "held" 292},
    :scans
    {"held_corresponds" 2,
-    "held_fabric_resolves" 1,
+    "held_fabric_resolves" 2,
     "held_reg_within" 1}},
   :accepted
   [{:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]},
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "31c9d40f5af48718",
-   :queries 126,
-   :rows 138844,
+   :answer "34a8c84300191d4e",
+   :queries 132,
+   :rows 146157,
    :held 18,
-   :held-rows 32243,
+   :held-rows 32264,
    :laws {},
    :scans {}},
   :accepted
@@ -127,4 +142,7 @@
     "the laws' plan scans join the counters: nido check reads 4 held relations whole, no base relation"}
    {:fukan "a92e8a0cb4e1",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}]}}
+    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
+   {:fukan "5104a1615c4d",
+    :reason
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]}}
