@@ -974,8 +974,8 @@ The rules live where they are checked, not here; this is where to find them.
   `db/snapshot-id`; a write while relations are held is refused (`db/wrote!`).
 - **No query per row.** Read a batch (`cq/entities`, `cq/rels-from` under `cq/with-reader`); pin it
   with a scaling test that compares 1 against 30 by query count.
-- **Several questions of one tree are one `batch`** (`fukan.cli batch`, requests on stdin): one
-  JVM, and one build per spec dirs and source root the requests share.
+- **Several questions of one model are one invocation** (`fukan.cli --src src --spec-dirs canvas
+  check elements …`): the model flags once, before the verbs; one JVM, and one build.
 - **The consumer corpus** (`clojure -M:bench`, `bench/corpus.edn`): each verb over a consumer tree
   at a pinned revision, its counters and answer digest compared with `bench/baseline.edn`. Run it
   before landing anything that touches the engine, the fabric or a projection. A counter that moves
