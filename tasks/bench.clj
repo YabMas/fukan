@@ -156,7 +156,10 @@
                        (:held-rows counters) (:answer counters) secs)))
     (cond
       (:accept opts)
-      (let [now  (into (sorted-map) base)
+      (let [;; an entry the corpus no longer has leaves the baseline with it, unless only some
+            ;; entries ran
+            kept (if (seq (:only opts)) base (select-keys base (map :name corpus)))
+            now  (into (sorted-map) kept)
             now  (reduce (fn [m {:keys [name counters]}]
                            (-> m
                                (assoc-in [name :counters] counters)
