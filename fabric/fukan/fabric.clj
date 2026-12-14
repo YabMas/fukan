@@ -2,9 +2,13 @@
   "The fabric tier — one require that registers it: levels, claims, links and justifications, the
    ledger's fact sorts and its producer, and the liveness calculus over them (fabric model v0.7,
    phase 2). Loaded by require, never discovered. It depends on the kernel and on nothing of
-   `fukan.common` beyond the `contains` genus its rules read by name; the kernel names nothing of
-   it."
-  (:require [fukan.fabric.level]
+   `fukan.common` beyond two structural primitives: the `contains` genus its rules read by name,
+   and `Role`, which a generic's selection reads. A design held as facts — a project with no canvas
+   — is read with the fabric loaded and nothing else, and a facts file may name only a sort a loaded
+   vocabulary declares, so the fabric loads `Role` for it. The kernel names nothing of the fabric."
+  (:require [fukan.common.vocab.grouping]
+            [fukan.common.vocab.role]
+            [fukan.fabric.level]
             [fukan.fabric.produced]
             [fukan.fabric.generic]
             [fukan.fabric.claim]
