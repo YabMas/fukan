@@ -4,8 +4,18 @@
    a `Role` fact and makes the instances a generic selects through it."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.test :refer [deftest is testing]]
-            [fukan.fabric.liveness :as liveness]))
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [fukan.fabric.liveness :as liveness]
+            [fukan.model.extraction :as extraction]
+            [fukan.infra.model]))
+
+;; The code plane is read by the composition's extractor, installed for this run and put back after,
+;; as `fukan.fabric.facts-design-test` does.
+(use-fixtures :once
+  (fn [t]
+    (let [was @@#'extraction/fact-extractor]
+      (extraction/register-fact-extractor! @#'fukan.infra.model/extract-project-facts)
+      (try (t) (finally (extraction/register-fact-extractor! was))))))
 
 (defn- requires
   "The namespaces the `ns` form of `resource` requires."
@@ -46,3 +56,19 @@
       (is (= [{:generic "logs" :holder "holder" :instances 1}]
              (mapv #(select-keys % [:generic :holder :instances]) (:generics r))))
       (is (some #(= "logs@x" (:node %)) (:nodes r))))))
+
+(deftest a-held-design-realized-in-code-makes-its-instances
+  (testing "an element realized in code is read by the design-only build as a mention of what it
+            does not hold, so the pass runs and the full model links the realization"
+    (let [src    (doto (io/file (System/getProperty "java.io.tmpdir") (str "held-role-src-" (System/nanoTime) "/sim"))
+                   (.mkdirs))
+          _      (spit (io/file src "board.clj") "(ns sim.board \"The board.\")\n(defn render \"Every run.\" [runs] runs)\n")
+          nodes  (conj held {:sort :fukan.fabric.realizes/Realizes :id "x-in-code" :slots {:lower "sim.board" :upper "x"}})
+          ledger (doto (io/file (System/getProperty "java.io.tmpdir") (str "held-role-ledger-" (System/nanoTime) ".edn")) (spit ""))
+          db     (liveness/build {:spec-dirs ["no-such-spec-dir"] :src (str (.getParentFile src)) :ledger [(str ledger)]
+                                  :facts {"design" [(str (facts-file nodes))]}})
+          r      (liveness/report db {:code? true})
+          row    (first (filter #(= "logs@x" (:node %)) (:nodes r)))]
+      (is (some? row))
+      (is (true? (:realized row)) "its footprint holds the code realizing x"))))
+

@@ -57,7 +57,7 @@
    each facts file of `facts` (`{plane [file …]}`) on the plane it names — and what the design
    producers derive from the declaration and those facts (`pipeline/build-produced`): every
    generic's instances, on the plane the instantiation pass owns."
-  [{:keys [spec-dirs src ledger facts]}]
+  [{:keys [spec-dirs src ledger] files :facts}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
           ;; `src` a source root, or several paths (comma-separated): a reader that cares only for
@@ -72,16 +72,24 @@
                                  :when (and (sub/instance-value? iv) (not (:value? iv)))]
                              (sub/var-id v)))
                       (map first (concat (:roots code) (mapcat val (:planes code)))))
-          given (fabric-facts/planes facts known)
+          given (fabric-facts/planes files known)
           owned (into #{ledger/plane "code" generic/plane} (keys (:planes code)))
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
                                   {:plane p})))
           facts (update code :planes merge given
-                        {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})]
+                        {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})
+          ;; the facts as the DESIGN alone reads them: a node naming code — an element's
+          ;; realization — names something the design build does not hold, so there it is a mention
+          ;; that resolves to nothing rather than a relation to a missing node
+          declared (set (for [n nss, [_ v] (ns-interns n)
+                              :let [iv (deref v)]
+                              :when (and (sub/instance-value? iv) (not (:value? iv)))]
+                          (sub/var-id v)))
+          design (fabric-facts/planes files declared)]
       ;; with what the design producers derive from the design and the facts given — the
       ;; generics' instances — before any code or verdict is in the model
-      (pipeline/build-produced nss facts given))))
+      (pipeline/build-produced nss facts design))))
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
 
