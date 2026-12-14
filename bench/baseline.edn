@@ -1,12 +1,12 @@
 {"nido/check"
  {:counters
-  {:exit 1,
-   :answer "22a7c806ff70ec6b",
-   :queries 3037,
-   :rows 132735,
+  {:exit 0,
+   :answer "6215d87fcc49224a",
+   :queries 527,
+   :rows 117592,
    :held 22,
-   :held-rows 70374,
-   :laws {"fired" 1, "held" 292},
+   :held-rows 64083,
+   :laws {"held" 291},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -25,13 +25,16 @@
     "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
    {:fukan "5104a1615c4d",
     :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
+   {:fukan "f45dad7613d2",
+    :reason
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
  "nido/describe"
  {:counters
   {:exit 0,
-   :answer "514de0e19bbbfa82",
-   :queries 14091,
-   :rows 115556,
+   :answer "79b89f532334b318",
+   :queries 13201,
+   :rows 108467,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -50,13 +53,16 @@
     "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
    {:fukan "5104a1615c4d",
     :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
+   {:fukan "f45dad7613d2",
+    :reason
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "01d41ca30467aeac",
    :queries 134,
-   :rows 66982,
+   :rows 62714,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -75,13 +81,16 @@
     "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
    {:fukan "5104a1615c4d",
     :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
+   {:fukan "f45dad7613d2",
+    :reason
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
  "nido/elements"
  {:counters
   {:exit 0,
-   :answer "6f6b234770299105",
+   :answer "50bd3429ca849c2b",
    :queries 32,
-   :rows 203162,
+   :rows 188054,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -100,35 +109,18 @@
     "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
    {:fukan "5104a1615c4d",
     :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
- "nido/land"
- {:counters
-  {:exit 1,
-   :answer "2faff6eb623c7ec4",
-   :queries 3045,
-   :rows 230085,
-   :held 22,
-   :held-rows 70374,
-   :laws {"fired" 1, "held" 292},
-   :scans
-   {"held_corresponds" 2,
-    "held_fabric_resolves" 2,
-    "held_reg_within" 1}},
-  :accepted
-  [{:fukan "a92e8a0cb4e1",
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
+   {:fukan "f45dad7613d2",
     :reason
-    "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
-   {:fukan "5104a1615c4d",
-    :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "34a8c84300191d4e",
+   :answer "16282d2931d87d7b",
    :queries 132,
-   :rows 146157,
+   :rows 137548,
    :held 18,
-   :held-rows 32264,
+   :held-rows 30041,
    :laws {},
    :scans {}},
   :accepted
@@ -145,4 +137,21 @@
     "batch joins the corpus: nido's landing questions (check + elements) as one invocation, one build"}
    {:fukan "5104a1615c4d",
     :reason
-    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}]}}
+    "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
+   {:fukan "f45dad7613d2",
+    :reason
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+ "nido/liveness-base"
+ {:counters
+  {:exit 1,
+   :answer "3d115fac0b95b307",
+   :queries 132,
+   :rows 137160,
+   :held 18,
+   :held-rows 29955,
+   :laws {},
+   :scans {}},
+  :accepted
+  [{:fukan "f45dad7613d2",
+    :reason
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]}}

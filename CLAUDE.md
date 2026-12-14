@@ -977,9 +977,12 @@ The rules live where they are checked, not here; this is where to find them.
 - **Several questions of one model are one invocation** (`fukan.cli --src src --spec-dirs canvas
   check elements …`): the model flags once, before the verbs; one JVM, and one build.
 - **The consumer corpus** (`clojure -M:bench`, `bench/corpus.edn`): each verb over a consumer tree
-  at a pinned revision, its counters and answer digest compared with `bench/baseline.edn`. Run it
-  before landing anything that touches the engine, the fabric or a projection. A counter that moves
-  is explained, then accepted with `--accept "<why>"`, which is kept beside the baseline.
+  at a pinned revision, its counters and answer digest compared with `bench/baseline.edn`. It is
+  the `bench` check, required on main (`.github/workflows/bench.yml`): a PR whose counters move
+  does not merge until it carries the new baseline. A counter that moves is explained, then
+  accepted with `clojure -M:bench --accept "<why>"`, which is kept beside the baseline — commit
+  that in the same PR. CI skips entries with private inputs (`{{private}}`), so run the bench
+  locally too before landing anything that touches the engine, the fabric or a projection.
 
 ## Jujutsu workflow conventions
 

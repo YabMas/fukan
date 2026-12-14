@@ -9,39 +9,46 @@
 ;;           `{{private}}` is `$FUKAN_BENCH_PRIVATE` (default ~/.fukan-bench): inputs a consumer
 ;;           does not publish — a workstream's ledger and facts — kept on the machine that runs
 ;;           the bench and never in this repository. An entry whose inputs are missing is skipped,
-;;           and says so.
+;;           and says so — CI skips them, so run the bench locally too. `{{bench}}` is bench/.
 ;;
-;; brian is not here yet: its model runs on an older fukan (`.fukan/config.edn`).
+;; The nido entries are the readings nido runs: `check` and `liveness` are what a landing asks
+;; (`nido/liveness` a workstream's reading over its ledger and facts, `nido/liveness-base` the
+;; one over a change's base tree, which reads no ledger and no facts), `describe` what a session
+;; briefing asks. Move :rev to nido's main now and then, re-accepting: a stale tree fires laws the
+;; consumer has long since repaired, and the corpus then costs what no consumer pays.
+;;
+;; brian is not here yet: it declares no canvas, and its model runs on an older fukan
+;; (`.fukan/config.edn`).
 [{:name  "nido/check"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["check" "--src" "src" "--spec-dirs" "canvas"]}
  {:name  "nido/elements"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["elements" "--src" "src" "--spec-dirs" "canvas"]}
  {:name  "nido/describe-bands"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas" "--select" "[(Band ?n)]"]}
  {:name  "nido/describe"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas"]}
  {:name  "nido/liveness"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["liveness" "--spec-dirs" "canvas" "--src" "src"
           "--ledger" "{{private}}/nido/ledger.edn"
           "--facts" "intent={{private}}/nido/intent.facts.edn"
           "--facts" "workstream={{private}}/nido/workstream.facts.edn"]}
- {:name  "nido/land"
+ {:name  "nido/liveness-base"
   :repo  "~/Code/nido"
-  :rev   "c3f8893023e4db658855c0c64c193af82cb30f88"
+  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
   :paths ["src" "canvas" "deps.edn"]
-  :args  ["--src" "src" "--spec-dirs" "canvas" "check" "elements"]}]
+  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src" "--ledger" "{{bench}}/empty.ledger.edn"]}]

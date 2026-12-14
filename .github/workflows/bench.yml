@@ -1,0 +1,39 @@
+# The consumer corpus as a required check on main: a PR whose counters move (`clojure -M:bench`,
+# bench/baseline.edn) cannot merge until it carries the new baseline with its reason
+# (`clojure -M:bench --accept "<why>"`). Counters, not wall clock: they are the same on any
+# machine, so this runner's speed decides nothing. Entries whose private inputs are not here
+# (a workstream's ledger and facts) are skipped; run those locally.
+name: bench
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: YabMas/nido
+          path: .cpcache/consumers/nido
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@13.4
+        with:
+          cli: latest
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: deps-${{ hashFiles('deps.edn') }}-${{ hashFiles('.cpcache/consumers/nido/deps.edn') }}
+          restore-keys: deps-
+      - name: consumer corpus
+        env:
+          FUKAN_BENCH_REPO_NIDO: ${{ github.workspace }}/.cpcache/consumers/nido
+        run: clojure -M:bench
