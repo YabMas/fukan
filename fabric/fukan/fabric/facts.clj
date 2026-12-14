@@ -75,7 +75,9 @@
         [scalars clauses]
         (reduce (fn [[sc cl] [rel v]]
                   (let [{:keys [card type-form? target]} (slot rel)]
-                    (when (and (#{:one :optional} card) (sequential? v) (next v))
+                    ;; a scalar slot's value is one value whatever its shape — a selection is a
+                    ;; vector of clauses — so only an element slot is counted
+                    (when (and (not type-form?) (#{:one :optional} card) (sequential? v) (next v))
                       (refuse! file (str "the node " id " fills " rel ", which holds one, with " (count v))
                                {:node node :slot rel}))
                     (when (and (= :some card) (sequential? v) (empty? v))
@@ -122,6 +124,20 @@
    (let [nodes (read-nodes file)
          known (into known (map :id) nodes)]
      (mapv #(node-root file known %) nodes))))
+
+(defn ^{:malli/schema [:=> [:cat :string [:sequential :map] [:set :string]] [:vector :any]]}
+  nodes->roots
+  "`nodes`, in this namespace's FORMAT, as fact roots — checked as a facts file's nodes are, each
+   refusal naming `source` where a file's would name the file. For a producer that derives nodes
+   rather than reading them: what it makes is held to what a facts file may say. An element slot
+   naming an id in `known` (or a node of `nodes`) points at that node."
+  [source nodes known]
+  (when-not (m/validate FileSchema (vec nodes))
+    (refuse! source (str "not facts — " (pr-str (me/humanize (m/explain FileSchema (vec nodes))))) {}))
+  (doseq [[i ns] (group-by :id nodes) :when (next ns)]
+    (refuse! source (str "the id " i " names two nodes") {:id i}))
+  (let [known (into known (map :id) nodes)]
+    (mapv #(node-root source known %) nodes)))
 
 (defn ^{:malli/schema [:=> [:cat [:map-of :string [:sequential :any]] [:? [:set :string]]] [:map-of :string [:vector :any]]]}
   planes

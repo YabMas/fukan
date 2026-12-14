@@ -22,4 +22,18 @@
      those that exist are extracted together, and none existing builds the design alone."
     {:signature [:=> [:catn [:source [:or extraction/Path [:vector extraction/Path]]]] cozo-db/CozoDb]
      :performs  [:io :require :throws :state]
-     :delegates [canvas-source/require-canvas-namespaces! extraction/extract-facts cozo-build/model->cozo]}))
+     :delegates [canvas-source/require-canvas-namespaces! extraction/extract-facts build-produced]})
+  (Operation produced-planes
+    "The planes the registered design producers derive from the design alone — the canvas
+     namespaces and the given facts, built without code — when some producer wants them; empty,
+     building nothing, when none does. A producer deriving a plane the build was given is refused."
+    {:signature [:=> [:catn [:ns-syms [:vector :symbol]] [:planes :map]] :map]
+     :performs  [:throws :state]
+     :delegates [extraction/design-producers-registered cozo-build/model->cozo cozo-db/close]})
+  (Operation build-produced
+    "The full model with what the design producers derive from the design alone, each producer's
+     verification run against the design and the full model before it is returned; exactly
+     model->cozo when no producer wants the build."
+    {:signature [:=> [:catn [:ns-syms [:vector :symbol]] [:facts :map] [:design-planes :map]] cozo-db/CozoDb]
+     :performs  [:throws :state]
+     :delegates [extraction/design-producers-registered cozo-build/model->cozo cozo-db/close]}))

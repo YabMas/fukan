@@ -7,6 +7,7 @@
 
      {:nodes  [{:node :name :kind :level :status :root-cause :why} …]   ; every wanted or moot node
       :units  [{:unit :name :activated :exposed :reoriented} …]
+      :generics [{:generic :holder :doc :instances :formed :compound} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
                :unresolved}
       :counts {…}}
@@ -16,7 +17,11 @@
    premises), `:no-valid-evidence`, `:unaccepted` (an assumption nothing justifies and no one
    accepted), `:unanswered` (a computed claim no rule answers). `:root-cause` says whether its
    failure is its own (§8.5). A claim read from perspectives carries `:perspectives`, their ids, and
-   its `:footprint` is traced from them.
+   its `:footprint` is traced from them. An instance of a generic carries `:instance-of`, and its
+   footprint holds the generic. Read with code, every claim row says whether its footprint holds
+   any code (`:realized`): an instance of an element not built yet is due like any claim, and no
+   judge has anything to rule on until its code exists. An instance's form is its generic's, so
+   `:unformed` names the generic (`:generic true`), never each of its instances.
 
    A justification row's `:status` is `:rebutted` (an open rebuttal aims at it), `:holds` or
    `:unjudged`; it carries `:failed true` when its own latest valid truth evidence fails — refuted,
@@ -33,11 +38,12 @@
             [clojure.string :as str]
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
-            [fukan.cozo.build :as cozo-build]
             [fukan.cozo.db :as db]
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
+            [fukan.model.pipeline :as pipeline]
             [fukan.fabric]
+            [fukan.fabric.generic :as generic]
             [fukan.fabric.calculus :as calculus]
             [fukan.fabric.facts :as fabric-facts]
             [fukan.fabric.ledger :as ledger]))
@@ -48,7 +54,9 @@
   build
   "The model the verb reads: the instance specs under `spec-dirs`, the code under `src` (a root, or
    several paths comma-separated) through the registered extractor when any of it exists, the ledger `files` on the ledger plane, and
-   each facts file of `facts` (`{plane [file …]}`) on the plane it names."
+   each facts file of `facts` (`{plane [file …]}`) on the plane it names — and what the design
+   producers derive from the declaration and those facts (`pipeline/build-produced`): every
+   generic's instances, on the plane the instantiation pass owns."
   [{:keys [spec-dirs src ledger facts]}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
@@ -65,12 +73,15 @@
                              (sub/var-id v)))
                       (map first (concat (:roots code) (mapcat val (:planes code)))))
           given (fabric-facts/planes facts known)
-          owned (into #{ledger/plane "code"} (keys (:planes code)))
+          owned (into #{ledger/plane "code" generic/plane} (keys (:planes code)))
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
                                   {:plane p})))
-          facts (update code :planes merge given {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})]
-      (cozo-build/model->cozo nss facts))))
+          facts (update code :planes merge given
+                        {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})]
+      ;; with what the design producers derive from the design and the facts given — the
+      ;; generics' instances — before any code or verdict is in the model
+      (pipeline/build-produced nss facts given))))
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
 
@@ -124,7 +135,8 @@
    ones they contain, the code realizing any of them (a namespace standing for its public
    functions), and every private function those call, transitively. Public callees are not
    followed: each is the realization of an element of its own, traced by the claims that read it.
-   The claim itself is not included.
+   The claim itself is not included; an instance's generic is, since rewording the generic is
+   rewording every instance.
 
    What an element contains is read from the claim's perspectives (`persp`, `{claim-eid #{perspective}}`):
    a part is traced unless it stands alone from every perspective — declared a boundary from each
@@ -139,6 +151,8 @@
                                (let [ps (persp c)]
                                  (and (seq ps) (every? #(contains? (bound-from % #{}) k) ps)))))
         parts    (fn [c e] (remove #(alone? c %) (kids e)))
+        ;; an instance is judged against its generic's statement as much as its element's code
+        generic-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
         public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
         private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
@@ -152,7 +166,7 @@
     (into {} (for [c claims
                    :let [els  (into #{} (mapcat #(cons % (parts c %))) (reads c))
                          code (into #{} (mapcat expand) (mapcat realized els))]]
-               [c (into els (close code))]))))
+               [c (cond-> (into els (close code)) (generic-of c) (conj (generic-of c)))]))))
 
 (defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
   digests
@@ -196,6 +210,14 @@
         id-of    (if code? (into {} (q db '[:find ?n ?i :in $ % :where [?n :entity/id ?i]])) {})
         digest-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/self ?d]])) {})
         computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
+        instance-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
+        generics (q db '[:find ?g ?h :in $ % :where (fabric-generic-holder ?g ?h)])
+        generic-formed (set (map first (q db '[:find ?g :in $ % :where (is ?g :fukan.fabric.generic/Generic)
+                                                (identity ?g ?s) (fabric-latest ?s "form" ?e)])))
+        generic-compound (set (map first (q db '[:find ?g :in $ % :where (is ?g :fukan.fabric.generic/Generic)
+                                                  (identity ?g ?s) (fabric-latest ?s "form" ?e)
+                                                  [?e :val/verdict "fails"]])))
+        code-node? (if code? (set (map first (q db '[:find ?n :in $ % :where [?n :val/plane "code"]]))) #{})
         holds-of (one db 'holds)
         justs    (q db '[:find ?j ?t :in $ % :where (is ?j :fukan.fabric.justification/Justification) (target ?j ?t)])
         premises (grouped (q db '[:find ?j ?p :in $ % :where (fabric-premise ?j ?i ?p)]))
@@ -216,7 +238,8 @@
                                                    (mapcat rest serves) (mapcat val named-ob)
                                                    (mapcat #(apply concat (val %)) obs)
                                                    (mapcat val unit-of) (mapcat val flagged)
-                                                   compound unanswered)))
+                                                   compound unanswered
+                                                   (vals instance-of) (mapcat identity generics))))
         ent      (memoize (fn [e] (or (get known e) (cq/entity db e))))
         ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
         serving  (grouped (for [[g l c] serves]
@@ -251,6 +274,10 @@
                       (persp x)       (assoc :perspectives (vec (sort (map (comp :id ident) (persp x)))))
                       (serving x)     (assoc :serves (vec (sort (serving x))))
                       (seq (get prints x)) (assoc :footprint (vec (sort (keep id-of (get prints x)))))
+                      (instance-of x) (assoc :instance-of (:id (ident (instance-of x))))
+                      ;; whether a judgement of it would read code at all: an element not built yet
+                      ;; is simply due, and is no judge's to rule on until its code exists
+                      code?           (assoc :realized (boolean (some code-node? (get prints x))))
                       (= :due status) (assoc :root-cause (contains? root x) :why (why x))))
         nodes    (concat
                   (for [x live :when (claims x)] (claim-row x :live))
@@ -282,9 +309,15 @@
                      (dissoc row :id)))
         named    (fn [xs] (vec (sort (map (comp :id ident) xs))))
         formed   (one db 'formed)
-        unformed (for [c claims :when (not (formed c))
-                       :let [signs (form-signs (:entity/doc (ent c)))]]
-                   (cond-> {:claim (:id (ident c))} (seq signs) (assoc :signs signs)))
+        ;; an instance's form is its generic's, so it is asked once, of the generic
+        unformed (concat
+                  (for [c claims :when (and (not (formed c)) (not (instance-of c)))
+                        :let [signs (form-signs (:entity/doc (ent c)))]]
+                    (cond-> {:claim (:id (ident c))} (seq signs) (assoc :signs signs)))
+                  (for [[g _] generics :when (not (generic-formed g))
+                        :let [signs (form-signs (:entity/doc (ent g)))]]
+                    (cond-> {:claim (:id (ident g)) :generic true} (seq signs) (assoc :signs signs))))
+        per-generic (frequencies (vals instance-of))
         flags    {:unassigned          (named (:unassigned flagged))
                   :compound            (vec (for [c (sort-by (comp :id ident) compound)]
                                               {:claim (:id (ident c))
@@ -303,6 +336,13 @@
         nodes    (vec (sort-by (juxt (comp str :status) (comp str :node) :id) nodes))]
     {:nodes  (mapv #(-> % (assoc :node (or (:node %) (:id %))) (dissoc :id)) nodes)
      :units  (vec units)
+     ;; every generic: what holds it, how many instances its selection made, and its form
+     :generics (vec (sort-by :generic
+                             (for [[g h] generics]
+                               (cond-> {:generic (:id (ident g)) :holder (:id (ident h))
+                                        :doc (:entity/doc (ent g)) :instances (get per-generic g 0)}
+                                 (generic-formed g)   (assoc :formed true)
+                                 (generic-compound g) (assoc :compound true)))))
      :flags  flags
      :counts (merge (frequencies (map :status nodes))
                     {:units (count units)}

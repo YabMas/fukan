@@ -83,15 +83,16 @@
     (let [db (pipeline/build-model nil)]
       (is (contains? (names-of db :Module) "model-pipeline")
           "the canvas/pipeline/model spec is ingested")
-      ;; post-prune the pipeline subsystem is just build-model — the ingest/union
-      ;; machinery lives in canvas-source now, not duplicated here
-      (is (= ["build-model"]
-             (cq/q '[:find [?n ...]
+      ;; post-prune the pipeline subsystem is build-model, plus the two operations through
+      ;; which a design producer derives from the design (`produced-planes`, `build-produced`)
+      ;; — the ingest/union machinery lives in canvas-source now, not duplicated here
+      (is (= #{"build-model" "build-produced" "produced-planes"}
+             (set (cq/q '[:find [?n ...]
                      :where [?m :entity/name "model-pipeline"]
                             [?cr :rel/kind :child] [?cr :rel/from ?m] [?cr :rel/to ?c]
                             [?c :structure/of :fukan.common.vocab.code.operation/Operation] [?c :entity/name ?n]]
-                   db))
-          "model.pipeline exposes exactly one operation — no stale duplicate ingest")
+                   db)))
+          "model.pipeline exposes the build and the producers' build — no stale duplicate ingest")
       ;; the seams: build-model's cross-module :delegates resolve to canvas-source's namespace-load
       ;; and to the target extractor's facts (design + code unified natively in Cozo)
       (is (= ["require-canvas-namespaces!"]

@@ -34,3 +34,29 @@
   (if-let [f @fact-extractor]
     (f code-root)
     {:roots []}))
+
+;; ── design producers: facts derived from the design itself ───────────────────
+
+(defonce ^{:private true :fukan/state "the registered design producers — a plug-point"} design-producers (atom {}))
+
+(defn ^{:malli/schema [:=> [:cat :keyword :map] :Unit]}
+  register-design-producer!
+  "Register a DESIGN producer under `k`: `{:wants? (fn [ns-syms planes] bool) :produce (fn [db]
+   {plane roots}) :verify (fn [design-db full-db] nil)}`. Where it `:wants?` the namespaces and
+   facts a build is given, the build first assembles the DESIGN alone — those namespaces and facts,
+   no code — and hands it to `:produce`; the planes it answers join the facts of the full build,
+   and `:verify` (optional) is then given both, to refuse — by throwing — what it derived from the
+   design that the whole model would answer otherwise. A producer still adds facts and nothing else
+   (THE TEST); what is new is that it reads the design it adds to, so it must read only what no
+   producer adds, and `:verify` is where it proves so. A tier registers one when it loads; the
+   kernel names none."
+  [k producer]
+  (swap! design-producers assoc k producer)
+  nil)
+
+(defn ^{:malli/schema [:=> [:cat] [:map-of :keyword :map]]}
+  design-producers-registered
+  "Every registered design producer, by key."
+  []
+  @design-producers)
+

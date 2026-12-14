@@ -88,6 +88,11 @@
              [(differs ?c ?g) [?c :val/source ?a] [?g :val/source ?b] [(not= ?a ?b)]]]
      :where [(fabric-instance-of ?c ?g) (differs ?c ?g)]})
 
+  (law "an instance comes from its generic's selection — the instantiation pass — and from nowhere else"
+    {:key :fabric/instance-not-produced
+     :offenders [?c]
+     :where [(fabric-instance-of ?c ?g) (not [?c :val/plane "instances"])]})
+
   (law "one instance of a generic per element"
     {:scope :global
      :key :fabric/instance-twice
