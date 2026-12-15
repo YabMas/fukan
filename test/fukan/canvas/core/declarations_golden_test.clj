@@ -578,7 +578,9 @@
 ;; its own (`fukan.common.extraction.lexicon.domain`: Domain, Actor, Query, Requirement, Outcome,
 ;; Action, Consequence, Obligation, Invariant, Scenario, Unresolved). Terms 305→384 (+79), none
 ;; removed: each sort's kind rule, and each new reference slot's rule and closure.
-(def ^:private golden-terms {:count 384 :hash -220899697})
+;; 2026-12-15 (a command realized by a method): `Action` and `Consequence` gain `:realized-by`, the
+;; `defmethod`s carrying out the command they enact. Terms 384→387, the `realized-by` relation's slot rule and closure rules.
+(def ^:private golden-terms {:count 387 :hash 414917231})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -612,7 +614,9 @@
 ;; source — a word unresolved, an edge no action or consequence takes, a state with no way out, a
 ;; requirement nothing requires, an obligation its actor cannot discharge, an ill-formed
 ;; multiplicity — authored on `Unresolved`. Terms unchanged: their rules are local to each law.
-(def ^:private golden-laws  {:count 210 :hash -740865815})
+;; 2026-12-15 (a command realized by a method): laws 210→213 — `:realized-by`'s generated
+;; target-type checks on the two sorts, and `:domain/command-unrealized`, authored.
+(def ^:private golden-laws  {:count 213 :hash -1809796219})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

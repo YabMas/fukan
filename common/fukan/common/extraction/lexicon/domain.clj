@@ -38,7 +38,9 @@
   (:require [clojure.string :as str]
             [fukan.canvas.core.structure :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
-            [fukan.common.extraction.lexicon :as lx :refer [Attribute Edge Entity State View]]))
+            [fukan.common.extraction.clojure.method :refer [Method]]
+            [fukan.common.extraction.lexicon :as lx :refer [Attribute Edge Entity State View]]
+            [fukan.common.extraction.lexicon.decider :as decider]))
 
 ;; ── the FACT vocabulary ──────────────────────────────────────────────────────
 
@@ -82,7 +84,8 @@
    it names; `:moves` the lifecycle edges its moves and `:move` effects may take (a move to or
    from a variable may take any edge it matches); `:outcome` its named outcomes. `:enacts` is the
    command it is carried out by in the system (the `:command` of its `:enacts`), when it names
-   one."
+   one, and `:realized-by` the `defmethod`s carrying that command out
+   (`fukan.common.extraction.lexicon.decider`)."
   {:behaviour-of     [:? Entity]
    :by-actor         [:* Actor]
    :requires         [:* Requirement]
@@ -92,6 +95,7 @@
    :moves            [:* Edge]
    :outcome          [:* Outcome]
    :enacts           [:? :string]
+   :realized-by      [:* Method]
    :refusal          [:? :string]})
 
 (defstructure Consequence
@@ -104,7 +108,8 @@
    :calls-query      [:* Query]
    :writes-attribute [:* Attribute]
    :moves            [:* Edge]
-   :enacts           [:? :string]})
+   :enacts           [:? :string]
+   :realized-by      [:* Method]})
 
 (defstructure Obligation
   "What an actor owes while a condition holds (`:whenever`, what it reads), discharged by one of
@@ -194,7 +199,16 @@
                  [(domain-ill-formed ?a) [?a :val/kind "ref"] [?a :val/card-max "n"]]
                  [(domain-ill-formed ?a) [?a :val/card-max _] [?a :val/kind ?k] [(not= ?k "ref")] [(not= ?k "refs")]]
                  [(domain-ill-formed ?a) [?a :val/inverse-max _] [?a :val/kind ?k] [(not= ?k "ref")] [(not= ?k "refs")]]]
-     :where     [(is ?a Attribute) (domain-ill-formed ?a)]}))
+     :where     [(is ?a Attribute) (domain-ill-formed ?a)]})
+
+  (law "every command an action or a consequence enacts is carried out by a method of the system"
+    ;; the decider convention (`fukan.common.extraction.lexicon.decider`): a `defmethod` for the
+    ;; command of a multimethod dispatching on `:command`
+    {:scope     :global
+     :key       :domain/command-unrealized
+     :offenders [?a ?c]
+     :rules     [[(domain-realized ?a) (realized-by ?a ?m)]]
+     :where     [[?a :val/enacts ?c] (not (domain-realized ?a))]}))
 
 ;; ── reading the declarations ────────────────────────────────────────────────
 
@@ -338,8 +352,9 @@
                        (vec (remove nil? clauses)) false))
 
 (defn- domain-roots
-  "The roots of the domains `ds` over the vocabulary `decls` (`lx/read-declarations`)."
-  [{:keys [attributes facts entities views]} ds]
+  "The roots of the domains `ds` over the vocabulary `decls` (`lx/read-declarations`), each
+   command an action enacts realized by the method ids `realizers` answers for it."
+  [{:keys [attributes facts entities views]} ds realizers]
   (let [lifecycle  (into {} (for [fs (vals facts), {:keys [key lifecycle]} fs :when lifecycle] [key lifecycle]))
         clocked?   (some :clock ds)
         items      (fn [k] (for [d ds, b (:behaviour d), x (get b k) :when (map? x)]
@@ -384,6 +399,8 @@
                         (refs :moves :many (edges who (concat (moves-of moves) (:moves e))))]))
         beside     (fn [who x] (refs :behaviour-of :optional (entity-ref who (::entity x))))
         enacts     (fn [x] (let [c (get-in x [:enacts :command])] (when (keyword? c) (name c))))
+        realized   (fn [x] (let [c (get-in x [:enacts :command])]
+                             (refs :realized-by :many (when (keyword? c) (sort (realizers c))))))
         roots
         (concat
          (for [d ds]
@@ -404,7 +421,8 @@
                     {:val/enacts (enacts x) :val/refusal (some-> (:refusal x) word-name)}
                     (concat [(beside who x)
                              (refs :by-actor :many (resolved who "actor" actors actor-id (if (set? (:by x)) (:by x) [(:by x)])))
-                             (refs :outcome :many (map-indexed (fn [i _] (str "outcome:" (word-name (:name x)) "#" i)) (:cases x)))]
+                             (refs :outcome :many (map-indexed (fn [i _] (str "outcome:" (word-name (:name x)) "#" i)) (:cases x)))
+                             (realized x)]
                             (doing who x)))])
          (for [x (items :lexicon/actions), [i c] (map-indexed vector (:cases x))
                :let [who (str "outcome:" (word-name (:name x)) "#" i)]]
@@ -415,6 +433,7 @@
            [who (iv ::Consequence (word-name (:name x)) (:doc x) {:val/enacts (enacts x)}
                     (concat
                     [(beside who x)
+                     (realized x)
                      (refs :listens-to :many
                            (case k
                              :completed (resolved who "action" actions action-id [(second (:when x))])
@@ -459,11 +478,18 @@
 (defn extract-roots
   "The Lexicon facts under `paths` — the vocabulary's (`lx/read-declarations`) and every declared
    domain's — as `{:roots [[id InstanceValue]…]}`. A project declaring no domain gets the
-   vocabulary's alone. Two declarations of one name throw, naming it: a name has one owner."
-  [paths]
+   vocabulary's alone. Two declarations of one name throw, naming it: a name has one owner.
+
+   `code-roots` are the Clojure extractor's roots over the same `paths`: an action's command is
+   realized by the methods among them (`decider/realizers`). The multimethods are looked for only
+   when some declaration enacts a command."
+  ([paths] (extract-roots paths nil))
+  ([paths code-roots]
   (let [decls (lx/read-declarations paths)
         ds    (vec (domain-declarations (:file-of decls) (:files decls)))
-        roots (vec (domain-roots decls ds))]
+        enact (some #(get-in % [:enacts :command])
+                    (for [d ds, b (:behaviour d), k [:lexicon/actions :lexicon/consequences], x (get b k)] x))
+        roots (vec (domain-roots decls ds (if enact (decider/realizers paths code-roots) (constantly nil))))]
     (doseq [[id rs] (group-by first roots) :when (next rs)]
       (throw (ex-info (str "the domain declares " id " twice — a name has one owner") {:id id})))
-    {:roots (into (:roots decls) roots)}))
+    {:roots (into (:roots decls) roots)})))

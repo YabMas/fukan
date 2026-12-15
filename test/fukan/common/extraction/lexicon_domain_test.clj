@@ -8,6 +8,7 @@
             [clojure.test :refer [deftest is testing]]
             [fukan.common.extraction.core :as tc]
             [fukan.common.extraction.lexicon :as lx]
+            [fukan.common.extraction.lexicon.decider :as decider]
             [fukan.common.extraction.lexicon.domain :as domain]
             [fukan.cozo.build :as build]
             [fukan.cozo.db :as db]
@@ -16,7 +17,8 @@
 (def ^:private good "test/fixtures/lexicon_domain/good")
 (def ^:private broken "test/fixtures/lexicon_domain/broken")
 
-(def ^:private roots (memoize (fn [root] (:roots (domain/extract-roots [root])))))
+(def ^:private code (memoize (fn [root] (:roots (tc/extract-roots [root])))))
+(def ^:private roots (memoize (fn [root] (:roots (domain/extract-roots [root] (code root))))))
 
 (defn- node [root id] (some (fn [[i iv]] (when (= id i) iv)) (roots root)))
 
@@ -27,12 +29,13 @@
   "`f` of the fixture's Clojure facts and domain facts on one graph, as the composition root
    builds them."
   [root f]
-  (let [cdb (build/model->cozo [] {:planes {"code" (:roots (tc/extract-roots [root])) "domain" (roots root)}})]
+  (let [cdb (build/model->cozo [] {:planes {"code" (code root) "domain" (roots root)}})]
     (try (f cdb) (finally (db/close cdb)))))
 
 (def ^:private domain-laws
   [:domain/word-unresolved :domain/edge-unenacted :domain/state-without-exit
-   :domain/requirement-unused :domain/obligation-undischargeable :domain/multiplicity-ill-formed])
+   :domain/requirement-unused :domain/obligation-undischargeable :domain/multiplicity-ill-formed
+   :domain/command-unrealized])
 
 (defn- clause* [rs id rk]
   (mapv :id (:targets (some #(when (= rk (:rk %)) %) (:clauses (rs id))))))
@@ -97,6 +100,22 @@
     (is (= ["action:copy/lend" "action:copy/return"]
            (clause good "scenario:a copy is lent and comes back" :exercises)))))
 
+(deftest a-command-is-realized-by-the-method-carrying-it-out
+  (testing "a method, for the command, of a multimethod dispatching on `:command`"
+    (is (= ["lending.core/decide[:lend]@lending.core"] (clause good "action:copy/lend" :realized-by)))
+    (is (= ["lending.core/decide[:cancel-hold]@lending.core"] (clause good "action:hold/cancel" :realized-by))))
+  (testing "a dispatch on `:command` however it is written, and on nothing else"
+    (is (= :command (decider/dispatch-key :command)))
+    (is (= :command (decider/dispatch-key '(fn [_state command] (:command command)))))
+    (is (= :command (decider/dispatch-key '(fn* [p1 p2] (:command p2)))))
+    (is (nil? (decider/dispatch-key '(fn [state _] (:command state)))))
+    (is (= {:command #{"lending.core/decide"} :event #{"lending.core/evolve"}}
+           (decider/multimethods [good]))))
+  (testing "without the code's methods, nothing is realized"
+    (is (= [] (mapv :id (:targets (some #(when (= :realized-by (:rk %)) %)
+                                        (:clauses (some (fn [[i iv]] (when (= "action:copy/lend" i) iv))
+                                                        (:roots (domain/extract-roots [good])))))))))))
+
 (deftest a-sound-domain-breaks-no-law
   (with-model good
     (fn [cdb]
@@ -119,6 +138,7 @@
       (is (= #{["copy/owes-collecting"]} (law/violation-rows cdb :domain/obligation-undischargeable)))
       (is (= #{["copy/due"] ["hold/copies"] ["hold/patron"]}
              (law/violation-rows cdb :domain/multiplicity-ill-formed)))
+      (is (= #{["copy/renew" "renew"]} (law/violation-rows cdb :domain/command-unrealized)))
       (testing "and no other law"
         (is (= (set domain-laws) (set (map :key (law/check cdb)))))))))
 
