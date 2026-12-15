@@ -654,7 +654,11 @@
 ;; 2026-12-27 (the Lexicon producer reads a domain): laws 190→263, all generated: the
 ;; target-type and cardinality checks of the new sorts' slots and of `Attribute`'s new ones. The
 ;; producer authors none.
-(def ^:private golden-laws  {:count 263 :hash -2056630627})
+;; 2026-12-27 (the domain's laws): laws 263→269, verdict's six static laws over a domain read from
+;; source — a word unresolved, an edge no action or consequence takes, a state with no way out, a
+;; requirement nothing requires, an obligation its actor cannot discharge, an ill-formed
+;; multiplicity — authored on `Unresolved`. Terms unchanged: their rules are local to each law.
+(def ^:private golden-laws  {:count 269 :hash -6195844})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]
