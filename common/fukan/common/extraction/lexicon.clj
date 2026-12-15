@@ -282,6 +282,23 @@
                  f))
         (some #(io/resource (str rel %)) [".clj" ".cljc"]))))
 
+(defn- sibling-file
+  "The source of the namespace named `n` beside a FILE among `paths`, under the source root that
+   file sits in: a reading scoped to the files a change touched names those files, and a
+   vocabulary in one of them lists shapes declared in namespaces it did not touch. The root is
+   whichever ancestor directory holds `n` by its path, so nothing about the file's own namespace
+   is assumed."
+  [paths n]
+  (let [rel (-> n (str/replace "." "/") (str/replace "-" "_"))]
+    (first (for [p paths
+                 :let [f (io/file p)]
+                 :when (.isFile f)
+                 dir (take-while some? (iterate #(.getParentFile ^java.io.File %) (.getParentFile (.getAbsoluteFile f))))
+                 ext [".clj" ".cljc"]
+                 :let [g (io/file dir (str rel ext))]
+                 :when (.isFile g)]
+             g))))
+
 (defn- vocabulary-declarations
   "The vocabularies `file` declares, one per `vocabulary` call: `{:id :var :name :listed :uses
    :file :call}`. `:id` is the call's own identity — its file and its place among the file's
@@ -489,7 +506,10 @@
         file-of  (memoize (fn [n] (or (by-ns n)
                                       (when-let [f (ns-file paths n)]
                                         (cond-> (read f)
-                                          (not (instance? java.io.File f)) (some-> (assoc :classpath? true)))))))
+                                          (not (instance? java.io.File f)) (some-> (assoc :classpath? true))))
+                                      ;; beside a file `paths` names: its code is not extracted
+                                      ;; either, so it is marked as a classpath one is
+                                      (some-> (sibling-file paths n) read (assoc :classpath? true)))))
         ;; the declarations a var holds — one var may hold several calls, each its own vocabulary
         held     (fn [v] (when v (filter #(= v (:var %)) (some-> (file-of (first v)) vocabulary-declarations))))
         used     (fn [file call sym]
