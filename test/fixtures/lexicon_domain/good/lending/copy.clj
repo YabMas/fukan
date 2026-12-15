@@ -2,13 +2,13 @@
   "A copy of a book: on the shelf, lent, or lost — and what may be done with one.")
 
 (def Copy
-  [:map
+  [:map {:verdict/path [:copies :*]}
    [:copy/id :string]
    [:copy/status {:lexicon/lifecycle {:initial #{:shelved}
                                       :edges {:shelved #{:lent :lost} :lent #{:shelved :lost}}
                                       :terminal #{:lost}}}
     [:enum :shelved :lent :lost]]
-   [:copy/borrower {:lexicon/ref :patron :optional true} :string]
+   [:copy/borrower {:lexicon/ref :patron :optional true :verdict/path [:lent-to]} :string]
    [:copy/due {:optional true} :int]])
 
 (def behaviour

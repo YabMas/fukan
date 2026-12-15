@@ -334,6 +334,7 @@
                      :value?  (contains? props :lexicon/value)
                      :doc     (when (and (= 4 (count form)) (string? (nth form 2))) (nth form 2))
                      :entries entries
+                     :props   props
                      :file    file
                      :var     [(str (:ns file)) sym-name]}))))))
         (:forms file)))
@@ -372,6 +373,7 @@
         refs?   (and ref (vector? schema) (collections (first schema)))
         {card :lexicon/card inverse :lexicon/inverse} props]
     (cond-> {:key k
+             :props props
              :kind (cond refs? "refs" ref "ref" many "many" derived "derived" :else "stored")
              :embeds (->> (tree-seq inside inside schema)
                           (keep #(shape-of (qualify file %)))
@@ -668,6 +670,7 @@
      :files      (vec holders)
      :attributes attributes
      :facts      facts
+     :shape-props (into {} (map (juxt :shape :props)) decls)
      :entities   (set (map :shape (remove :value? decls)))
      :views      names
      :file-of    file-of}))

@@ -20,6 +20,8 @@
 (def ^:private code (memoize (fn [root] (:roots (tc/extract-roots [root])))))
 (def ^:private roots (memoize (fn [root] (:roots (domain/extract-roots [root] (code root))))))
 
+(def ^:private lexicon-decls (memoize (fn [root] (lx/read-declarations [root]))))
+
 (defn- node [root id] (some (fn [[i iv]] (when (= id i) iv)) (roots root)))
 
 (defn- clause [root id rk]
@@ -115,6 +117,64 @@
     (is (= [] (mapv :id (:targets (some #(when (= :realized-by (:rk %)) %)
                                         (:clauses (some (fn [[i iv]] (when (= "action:copy/lend" i) iv))
                                                         (:roots (domain/extract-roots [good])))))))))))
+
+(deftest a-decider-is-read-for-what-it-emits-and-what-it-writes
+  (testing "an event: the decide methods emitting it, the fold methods applying it"
+    (is (= ["lending.core/decide[:lend]@lending.core"] (clause good "event::event :lent" :emitted-by)))
+    (is (= ["lending.core/evolve[:lent]@lending.core"] (clause good "event::event :lent" :applied-by))))
+  (testing "what a fold writes, into the function an update applies too"
+    (is (= ["path:lending.core/evolve [:copies * :lent-to]" "path:lending.core/evolve [:copies * :status]"]
+           (clause good "fold:lending.core/evolve[:returned]@lending.core" :fold-writes)))
+    (is (= ["path:lending.core/evolve [:holds *]"]
+           (clause good "fold:lending.core/evolve[:hold-cancelled]@lending.core" :fold-writes))))
+  (testing "a placed attribute is held at its path, the entity's followed by its own"
+    (is (= [":copy/borrower"] (clause good "path:lending.core/evolve [:copies * :lent-to]" :holds-attribute)))
+    (is (= [":copy/status"] (clause good "path:lending.core/evolve [:copies * :status]" :holds-attribute)))
+    (is (= ["path:lending.core/evolve [:copies *]"]
+           (clause good "path:lending.core/evolve [:copies * :status]" :path-parent))))
+  (testing "an entity's id is the key its path's `:*` matches, placed at that segment"
+    (is (= [":copy/id"] (clause good "path:lending.core/evolve [:copies *]" :holds-attribute)))
+    (is (= [":hold/id"] (clause good "path:lending.core/evolve [:holds *]" :holds-attribute)))
+    (let [unit {:facts       {"unit" [{:key :unit/id :kind "stored" :props {:verdict/path [:id]}}]
+                              "session" [{:key :session/id :kind "stored"} {:key :session/cwd :kind "stored"}]
+                              "world" [{:key :world/id :kind "stored"}]}
+                :shape-props {"unit" {:verdict/path [:units :*]} "session" {:verdict/path [:units :* :session]}
+                              "world" {:verdict/path [:world]}}}]
+      (is (= {:unit/id '[:units *] :session/id '[:units *] :session/cwd '[:units * :session :cwd]}
+             (decider/placed unit))
+          "whatever the id declares, and an id under no `:*` is not placed")))
+  (testing "an attribute declaring `:verdict/path false` is derived by the adapter, not placed"
+    (is (= [:patron/name] (decider/adapter-derived (lexicon-decls good))))
+    (is (not (contains? (decider/placed (lexicon-decls good)) :patron/name)))
+    (is (= [":patron/name"] (clause good "adapter-derived::patron/name" :derived-attribute))))
+  (testing "the reading: every command realized, every event emitted and applied, and the
+            attributes no fold writes"
+    (with-model good
+      (fn [cdb]
+        (is (= {:commands   {:enacted 8 :realized 8 :unrealized []}
+                :events     {:total 8 :emitted 8 :applied 8 :unapplied [] :unemitted []}
+                :folds      {:total 8 :read-whole 8 :read-in-part []}
+                :attributes {:placed 11 :written 10 :enclosed []
+                             :unwritten [["copy/due" "[:copies * :due]"]]
+                             :derived ["patron/name"]}}
+               (decider/reading cdb)))))))
+
+(deftest a-fold-body-is-read-for-the-paths-it-writes
+  (let [writes (fn [body & [fns]] (#'decider/writes-of (or fns {}) 's [body]))]
+    (testing "the writers, threaded, under cond->, through a let naming a part of the state"
+      (is (= #{[:a] [:b :c]} (:writes (writes '(-> s (assoc :a 1) (assoc-in [:b :c] 2))))))
+      (is (= #{[:a]} (:writes (writes '(cond-> s ok? (dissoc :a))))))
+      (is (= #{[:a] [:b]} (:writes (writes '(let [t (assoc s :a 1)] (assoc t :b 2))))))
+      (is (= '#{[:holds *]} (:writes (writes '(update s :holds dissoc h)))))
+      (is (= '#{[:x * :n]} (:writes (writes '(update-in s [:x k] (fn [v] (update v :n inc)))))))
+      (is (= #{[:n]} (:writes (writes '(update s :n inc))))))
+    (testing "a map put at a path writes its keys"
+      (is (= '#{[:a * :id] [:a * :on]} (:writes (writes '(assoc-in s [:a k] {:id k :on o}))))))
+    (testing "a function of the file the state is handed to is read, any other one named"
+      (is (= {:writes #{[:heard]} :unread #{}}
+             (writes '(hear s e) {'hear '([st e] (update st :heard conj e))})))
+      (is (= {:writes #{} :unread #{"hear-later"}} (writes '(hear-later s e))))
+      (is (= {:writes #{} :unread #{}} (writes '(if (get s :a) s (count s))))))))
 
 (deftest a-sound-domain-breaks-no-law
   (with-model good

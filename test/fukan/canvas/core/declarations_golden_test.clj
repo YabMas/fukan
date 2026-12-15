@@ -604,7 +604,10 @@
 ;; from `Ns`).
 ;; 2026-12-27 (a command realized by a method): `Action` and `Consequence` gain `:realized-by`, the
 ;; `defmethod`s carrying out the command they enact. Terms 503→506, the slot's rule and closure pair.
-(def ^:private golden-terms {:count 506 :hash 1943910929})
+;; 2026-12-27 (what a decider emits and writes): `Event`, `StatePath`, `Fold` and
+;; `AdapterDerived` (`fukan.common.extraction.lexicon.decider`). Terms 506→531, none removed:
+;; each sort's kind rule, and each reference slot's rule and closure.
+(def ^:private golden-terms {:count 531 :hash 371625502})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -662,7 +665,10 @@
 ;; multiplicity — authored on `Unresolved`. Terms unchanged: their rules are local to each law.
 ;; 2026-12-27 (a command realized by a method): laws 269→272, `:realized-by`'s generated
 ;; target-type checks on the two sorts, and `:domain/command-unrealized`, authored.
-(def ^:private golden-laws  {:count 272 :hash 990301926})
+;; 2026-12-27 (what a decider emits and writes): laws 272→285, all generated: the type and
+;; cardinality checks of the four new sorts' slots. No law reads them: the paths a fold writes are
+;; read in part, so what they leave out is a reading (`decider/reading`), not a finding.
+(def ^:private golden-laws  {:count 285 :hash 995689983})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

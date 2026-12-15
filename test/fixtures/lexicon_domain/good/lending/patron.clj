@@ -2,9 +2,9 @@
   "A patron, who may be barred from borrowing and let back.")
 
 (def Patron
-  [:map
+  [:map {:verdict/path [:patrons :*]}
    [:patron/id :string]
-   [:patron/name :string]
+   [:patron/name {:verdict/path false :doc "read from the card catalogue, which the state does not hold"} :string]
    [:patron/barred? {:lexicon/lifecycle {:initial #{false} :edges {false #{true} true #{false}}}}
     [:enum false true]]
    [:patron/warned? {:optional true} :boolean]])
