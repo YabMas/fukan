@@ -231,7 +231,9 @@
 
 (def ^:private library "lexicon.core")
 
-(defn- source-files [root]
+(defn source-files
+  "Every Clojure source file under `root`."
+  [root]
   (->> (file-seq (io/file root))
        (filter #(and (.isFile ^java.io.File %)
                      (re-find #"\.cljc?$" (.getName ^java.io.File %))))))

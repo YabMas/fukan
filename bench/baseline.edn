@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 632,
+   :queries 635,
    :rows 117617,
    :held 22,
    :held-rows 64093,
-   :laws {"held" 370},
+   :laws {"held" 373},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -34,7 +34,10 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]},
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -68,7 +71,10 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]},
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -102,7 +108,10 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]},
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -136,7 +145,10 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]},
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -170,7 +182,10 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]},
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
@@ -190,4 +205,7 @@
     "the Lexicon producer reads lifecycles as State and Edge nodes and multiplicities as Attribute scalars, and registers the domain's sorts: 73 more generated type checks held, and the liveness answer's per-node digests carry the new nodes"}
    {:fukan "a31407321284",
     :reason
-    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}]}}
+    "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
+   {:fukan "0ad601ee150c",
+    :reason
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]}}
