@@ -26,7 +26,7 @@
             [fukan.cozo.db :as cozo-db]
             [fukan.cozo.query :as cq]
             [fukan.common.extraction.core :as target]
-            [fukan.common.extraction.lexicon :as lexicon]))
+            [fukan.common.extraction.lexicon.domain :as domain]))
 
 ;; Register the project FACT extractor: two producers over one source tree, each contributing
 ;; the facts of its own PLANE — the Clojure source as code, the project's Lexicon declarations as
@@ -176,7 +176,7 @@
   [root]
   (let [paths (if (sequential? root) (vec root) [root])]
     {:planes {"code"   (:roots (remembered-roots target/extract-roots paths)) ; target -> fukan.common.extraction.core
-              "domain" (:roots (lexicon/extract-roots paths))}}))
+              "domain" (:roots (domain/extract-roots paths))}}))
 
 (extraction/register-fact-extractor! extract-project-facts)
 

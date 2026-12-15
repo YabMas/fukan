@@ -43,16 +43,42 @@
   "One attribute of a domain vocabulary: a qualified keyword with one meaning wherever it appears.
    Its name is the keyword without the colon (`group/name`).
 
-   `:kind` is what the declaration says the attribute IS, in Lexicon's own four words: `stored`
-   state; a `ref` to one other entity; `many`, the inverse of a reference some other entity
-   holds; or `derived` from attributes of the same entity. `:refers-to` is the entity on the
-   other end of a `ref` or a `many`, and is absent for the other two. `:embeds` are the value
-   shapes a stored attribute's schema nests: a shape with no identity passes under the name of
-   the attribute holding it."
-  {:kind      [:enum "stored" "ref" "many" "derived"]
-   :refers-to [:? Entity]             ; a same-ns forward reference
-   :embeds    [:* Value]}             ; the value shapes its schema nests
+   `:kind` is what the declaration says the attribute IS, in Lexicon's own words: `stored`
+   state; a `ref` to one other entity, or `refs` to many (`:lexicon/ref` on a collection of ids);
+   `many`, the inverse of a reference some other entity holds; or `derived` from attributes of
+   the same entity or by a query of the domain (`:derived-by`). `:refers-to` is the entity on the
+   other end of a `ref`, `refs` or `many`, and is absent for the other two. `:embeds` are the
+   value shapes a stored attribute's schema nests: a shape with no identity passes under the
+   name of the attribute holding it.
+
+   A reference may carry its MULTIPLICITY (`:card-min`/`:card-max`, `:inverse-min`/`:inverse-max`),
+   as the declaration wrote it; whether it is well formed is a domain law's to say
+   (`fukan.common.extraction.lexicon.domain`), not this reading's. An enumerated attribute may
+   carry a LIFECYCLE: its `:state`s, the values the lifecycle names, and its `:edge`s."
+  {:kind        [:enum "stored" "ref" "refs" "many" "derived"]
+   :refers-to   [:? Entity]           ; a same-ns forward reference
+   :embeds      [:* Value]            ; the value shapes its schema nests
+   :card-min    [:? :string]          ; its multiplicity, when it declares one: how many values one
+   :card-max    [:? :string]          ;   entity holds (`:lexicon/card`) …
+   :inverse-min [:? :string]          ; … and how many entities hold one target (`:lexicon/inverse`),
+   :inverse-max [:? :string]          ;   each bound a natural number, or `n` for none
+   :derived-by  [:? :string]          ; the domain's query it is derived by, by name
+   :state       [:* State]            ; its lifecycle's states …
+   :edge        [:* Edge]}            ; … and the moves between them
   (sub NamedType))                    ; a signature may name it: `:order/id` where one value passes
+
+(defstructure State
+  "One state of an attribute's lifecycle: one value of its enumeration the lifecycle names. Its
+   name is the attribute's and the value's (`hold/status :waiting`). `:initial` whether a thing
+   may start in it, `:terminal` whether its life may end there."
+  {:initial  :boolean
+   :terminal :boolean})
+
+(defstructure Edge
+  "One move an attribute's lifecycle declares, from one of its states to another (or to itself).
+   Its name is the attribute's and the two values' (`hold/status :waiting → :ready`)."
+  {:edge-from State
+   :edge-to   State})
 
 (defstructure Entity
   "One entity of a domain vocabulary — what MAY be known about a thing the domain names. It owns
@@ -230,7 +256,7 @@
             {:alias {} :refer {}}
             specs)))
 
-(defn- read-file
+(defn read-file
   "The source file `f` as `{:path :forms :ns :requires}`, or nil when it will not read or
    declares no namespace."
   [f]
@@ -238,7 +264,7 @@
     (when-let [nsf (ns-form forms)]
       {:path (str f) :forms forms :ns (second nsf) :requires (require-map nsf)})))
 
-(defn- qualify
+(defn qualify
   "What symbol `sym` names in `file`, as `[namespace name]` strings: through an alias, a referred
    name, or the file's own namespace."
   [{:keys [requires ns]} sym]
@@ -247,7 +273,7 @@
       [(str (get (:alias requires) (symbol a) a)) (name sym)]
       [(str (get (:refer requires) sym ns)) (name sym)])))
 
-(defn- inside
+(defn inside
   "What a walk of read source descends into — the wrappers a permissive read leaves in place of a
    reader conditional or a tagged literal are not collections, and carry what they wrap on `:form`."
   [form]
@@ -256,21 +282,24 @@
     (tagged-literal? form)     [(:form form)]
     (coll? form)               (seq form)))
 
-(defn- calls-of
+(defn calls-of
   "Every call in `file` of the library's function named `target`. The function passed as a
    value declares nothing anybody can read here, and is not a call."
   [target file]
   (->> (tree-seq inside inside (:forms file))
        (filter #(and (seq? %) (= [library target] (qualify file (first %)))))))
 
-(defn- unreadable [file call what]
+(defn unreadable
+  "Throw: the Lexicon producer cannot read `call` in `file` as `what` — what it recognises but
+   cannot read as a literal is refused, never left out."
+  [file call what]
   (throw (ex-info (str "the Lexicon producer reads " what " — " (:path file) ":" (:line (meta call))
                        " gives " (pr-str call))
                   {:file (:path file) :form call})))
 
 ;; ── reading the vocabulary ───────────────────────────────────────────────────
 
-(defn- ns-file
+(defn ns-file
   "The source of the namespace named `n`, by the path a namespace has: a file under `paths`,
    or failing that a resource on the classpath — which is where a LIBRARY's vocabulary is, when
    a project uses one. It is read as forms like any other and never loaded."
@@ -351,27 +380,73 @@
                      :var     [(str (:ns file)) sym-name]}))))))
         (:forms file)))
 
+(def ^:private collections
+  "The Malli collections a stored reference to many is spelled with (`:lexicon/ref` on one)."
+  #{:set :vector :sequential})
+
+(defn- bound [b] (if (= :n b) "n" (str b)))
+
+(defn- lifecycle-fact
+  "A lifecycle `{:initial #{..} :edges {from #{to ..}} :terminal #{..}}` as `{:states [value ..]
+   :initial #{..} :terminal #{..} :edges [[from to] ..]}`. Its states are the values it names:
+   initial, terminal, and every end of an edge. Nil for anything not a literal map."
+  [lc]
+  (when (map? lc)
+    (let [{:keys [initial edges terminal]} lc
+          edges (when (map? edges) (for [[f ts] edges, t (if (coll? ts) ts [ts])] [f t]))]
+      {:initial  (set (when (coll? initial) initial))
+       :terminal (set (when (coll? terminal) terminal))
+       :edges    (vec (distinct edges))
+       :states   (vec (distinct (concat (when (coll? initial) initial) (map first edges) (map second edges)
+                                        (when (coll? terminal) terminal))))})))
+
 (defn- attribute-fact
-  "One map entry `[k props? schema]` as `{:key :kind :target :parent? :embeds}`. `:target` is the
-   entity a `ref` names, or the one a `many` reaches — the namespace of the reference it inverts.
-   `:embeds` are the value shapes its schema nests: the shapes of `shape-of` (var → shape name)
-   the schema names."
+  "One map entry `[k props? schema]` as `{:key :kind :target :parent? :embeds :multiplicity
+   :lifecycle :derived-by}`. `:target` is the entity a `ref` or `refs` names, or the one a `many`
+   reaches — the namespace of the reference it inverts. `:embeds` are the value shapes its schema
+   nests: the shapes of `shape-of` (var → shape name) the schema names."
   [shape-of file [k & more]]
-  (let [props (when (map? (first more)) (first more))
-        ref   (:lexicon/ref props)
-        many  (:lexicon/many props)]
+  (let [props   (when (map? (first more)) (first more))
+        schema  (last more)
+        ref     (:lexicon/ref props)
+        many    (:lexicon/many props)
+        derived (:lexicon/derived props)
+        refs?   (and ref (vector? schema) (collections (first schema)))
+        {card :lexicon/card inverse :lexicon/inverse} props]
     (cond-> {:key k
-             :kind (cond ref "ref" many "many" (:lexicon/derived props) "derived" :else "stored")
-             :embeds (->> (tree-seq inside inside (last more))
+             :kind (cond refs? "refs" ref "ref" many "many" derived "derived" :else "stored")
+             :embeds (->> (tree-seq inside inside schema)
                           (keep #(shape-of (qualify file %)))
                           distinct sort vec)}
       ref                       (assoc :target (name ref))
       (qualified-keyword? many) (assoc :target (namespace many))
-      (and ref (:lexicon/parent props)) (assoc :parent? true))))
+      (and ref (:lexicon/parent props)) (assoc :parent? true)
+      (symbol? derived)         (assoc :derived-by (str derived))
+      (and (vector? card) (= 2 (count card)))
+      (assoc-in [:multiplicity :val/card-min] (bound (first card)))
+      (and (vector? card) (= 2 (count card)))
+      (assoc-in [:multiplicity :val/card-max] (bound (second card)))
+      (and (vector? inverse) (= 2 (count inverse)))
+      (assoc-in [:multiplicity :val/inverse-min] (bound (first inverse)))
+      (and (vector? inverse) (= 2 (count inverse)))
+      (assoc-in [:multiplicity :val/inverse-max] (bound (second inverse)))
+      (:lexicon/lifecycle props) (assoc :lifecycle (lifecycle-fact (:lexicon/lifecycle props))))))
 
-(defn- attribute-id [k] (str k))
-(defn- shape-id [n] (str ":" n))
-(defn- view-id [k] (str "view" k))
+(defn attribute-id
+  "The id of the Attribute node for the attribute keyword `k`."
+  [k] (str k))
+(defn shape-id
+  "The id of the Entity or Value node of the shape named `n` (`\"order\"`)."
+  [n] (str ":" n))
+(defn state-id
+  "The id of the State node for value `v` of the lifecycle of attribute `k`."
+  [k v] (str "state:" (subs (str k) 1) "=" (pr-str v)))
+(defn edge-id
+  "The id of the Edge node from value `f` to value `t` of the lifecycle of attribute `k`."
+  [k f t] (str "edge:" (subs (str k) 1) ":" (pr-str f) "->" (pr-str t)))
+(defn view-id
+  "The id of the View node declared under the keyword `k`."
+  [k] (str "view" k))
 (defn- vocabulary-id [n] (str "vocabulary:" n))
 
 (defn- vocabulary-roots
@@ -406,17 +481,39 @@
             (conj {:rk :part :card :many
                    :targets (mapv (comp sub/->Ref shape-id) (sort (distinct (parts shape))))}))
           false)])
-      (for [fs (vals facts), {:keys [key kind target embeds]} fs]
+      (for [fs (vals facts), {:keys [key kind target embeds multiplicity derived-by lifecycle]} fs]
         [(attribute-id key)
          (sub/->InstanceValue
-          ::Attribute (subs (str key) 1) nil {:val/kind kind}
+          ::Attribute (subs (str key) 1) nil
+          (cond-> (merge {:val/kind kind} multiplicity)
+            derived-by (assoc :val/derived-by derived-by))
           (cond-> []
             (entity? target)
             (conj {:rk :refers-to :card :optional :targets [(sub/->Ref (shape-id target))]})
             (seq (filter value? embeds))
             (conj {:rk :embeds :card :many
-                   :targets (mapv (comp sub/->Ref shape-id) (filter value? embeds))}))
-          false)]))}))
+                   :targets (mapv (comp sub/->Ref shape-id) (filter value? embeds))})
+            (seq (:states lifecycle))
+            (conj {:rk :state :card :many
+                   :targets (mapv #(sub/->Ref (state-id key %)) (:states lifecycle))})
+            (seq (:edges lifecycle))
+            (conj {:rk :edge :card :many
+                   :targets (mapv (fn [[f t]] (sub/->Ref (edge-id key f t))) (:edges lifecycle))}))
+          false)])
+      (for [fs (vals facts), {:keys [key lifecycle]} fs, v (:states lifecycle)]
+        [(state-id key v)
+         (sub/->InstanceValue
+          ::State (str (subs (str key) 1) " " (pr-str v)) nil
+          {:val/initial (contains? (:initial lifecycle) v) :val/terminal (contains? (:terminal lifecycle) v)}
+          [] false)])
+      (for [fs (vals facts), {:keys [key lifecycle]} fs, [f t] (:edges lifecycle)]
+        [(edge-id key f t)
+         (sub/->InstanceValue
+          ::Edge (str (subs (str key) 1) " " (pr-str f) " → " (pr-str t)) nil nil
+          [{:rk :edge-from :card :one :targets [(sub/->Ref (state-id key f))]}
+           {:rk :edge-to :card :one :targets [(sub/->Ref (state-id key t))]}]
+          false)]))
+     :facts facts}))
 
 ;; ── reading the views ────────────────────────────────────────────────────────
 
@@ -475,10 +572,23 @@
 
 ;; ── the producer ─────────────────────────────────────────────────────────────
 
+(declare read-declarations)
+
 (defn extract-roots
   "The Lexicon FACTS under `paths`, as `{:roots [[id InstanceValue]…]}` — none for a project that
-   does not use the library. Its views point at namespaces by name, so these roots are merged
-   with the Clojure extractor's over the same paths (`fukan.infra.model` does that).
+   does not use the library. `read-declarations` is the same reading with what it read kept beside
+   the roots, for a reader building on it (the domain's behaviour, `lexicon.domain`)."
+  [paths]
+  (select-keys (read-declarations paths) [:roots]))
+
+(defn read-declarations
+  "The Lexicon facts under `paths` and what they were read from: `{:roots [[id InstanceValue]…]
+   :files [file …] :attributes #{keyword} :entities #{shape-name} :facts {shape-name [attribute
+   fact …]} :views #{keyword} :file-of (fn [ns-name] file)}` — `:files` every file holding
+   vocabulary declarations (the project's, and a used library's), `:file-of` the file of a
+   namespace, under `paths` or on the classpath. Its views point at namespaces by name, so these
+   roots are merged with the Clojure extractor's over the same paths (`fukan.infra.model` does
+   that).
 
    Only files that could hold a declaration are read: one whose text names the library, then
    the namespaces a vocabulary lists its shapes from, then the namespace of each vocabulary one
@@ -562,7 +672,7 @@
                                         " — a name has one owner")
                                    {:shape shape :declarations (mapv #(select-keys % [:by :var]) ds)})))
         decls    (mapcat val declared)
-        {:keys [attributes roots]} (vocabulary-roots decls)
+        {:keys [attributes roots facts]} (vocabulary-roots decls)
         owned    (for [v (vals vocabs)]
                    [(vocabulary-id (:name v))
                     (sub/->InstanceValue
@@ -596,7 +706,13 @@
                          :let  [file (read f)]
                          :when file]
                      file))]
-    {:roots (vec (concat roots owned views (mapcat #(use-roots names %) users)))}))
+    {:roots      (vec (concat roots owned views (mapcat #(use-roots names %) users)))
+     :files      (vec holders)
+     :attributes attributes
+     :facts      facts
+     :entities   (set (map :shape (remove :value? decls)))
+     :views      names
+     :file-of    file-of}))
 
 ;; ── readings ─────────────────────────────────────────────────────────────────
 

@@ -48,7 +48,9 @@
             ;; …and the Lexicon producer, whose three sorts joined the shipped tier 2026-11-17. Its
             ;; first golden (213/108) was taken in a full run and was the same trap again: nothing
             ;; here required it, so the snapshot held only when another test had loaded the index.
-            [fukan.common.extraction.lexicon]))
+            [fukan.common.extraction.lexicon]
+            ;; …and the domain read beside it (2026-12-15), required here for the same reason
+            [fukan.common.extraction.lexicon.domain]))
 
 (defn self-model-structures
   "The registered structures defined in the self-model vocabulary — stable regardless of which test
@@ -571,7 +573,12 @@
 ;; 2026-12-13 (a part elements play): `Role` joins the structural primitives beside `Grouping`.
 ;; Terms 301→305: its kind rule, the `plays` slot rule and the two rules of its closure. Laws
 ;; unchanged — `:plays` targets `Any`, which generates no type check.
-(def ^:private golden-terms {:count 305 :hash -2028861897})
+;; 2026-12-15 (the Lexicon producer reads a domain): the vocabulary's lifecycles become `State`
+;; and `Edge` sorts on `Attribute` (`:state`, `:edge`), and the domain's behaviour eleven sorts of
+;; its own (`fukan.common.extraction.lexicon.domain`: Domain, Actor, Query, Requirement, Outcome,
+;; Action, Consequence, Obligation, Invariant, Scenario, Unresolved). Terms 305→384 (+79), none
+;; removed: each sort's kind rule, and each new reference slot's rule and closure.
+(def ^:private golden-terms {:count 384 :hash -220899697})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -598,7 +605,10 @@
 ;; 2026-12-12 (monitoring is observational): `Fn` gained `:observational` — a monitoring function
 ;; whose own recording effects are not counted. Laws 130→131, the slot's generated type check;
 ;; terms unchanged (a scalar slot emits no rule).
-(def ^:private golden-laws  {:count 131 :hash 281311907})
+;; 2026-12-15 (the Lexicon producer reads a domain): laws 131→204 (+73), all generated — the
+;; target-type and cardinality checks of the new sorts' slots and of `Attribute`'s new ones. The
+;; producer authors none.
+(def ^:private golden-laws  {:count 204 :hash -1455474882})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

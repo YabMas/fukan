@@ -18,11 +18,24 @@
    fukan.common.extraction.clojure.module/Ns hooks.fukan.structure/instance
    fukan.common.extraction.clojure.operation/Fn hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Attribute hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon/Edge hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Entity hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon/State hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Value hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/View hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/ViewUse hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Vocabulary hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Action hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Actor hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Consequence hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Domain hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Invariant hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Obligation hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Outcome hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Query hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Requirement hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Scenario hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.domain/Unresolved hooks.fukan.structure/instance
    fukan.common.typing.malli/ArrowShape hooks.fukan.structure/instance
    fukan.common.typing.malli/NamedType hooks.fukan.structure/instance
    fukan.common.typing.malli/Schema hooks.fukan.structure/instance
