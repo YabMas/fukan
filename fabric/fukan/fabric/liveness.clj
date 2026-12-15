@@ -44,6 +44,7 @@
             [fukan.model.pipeline :as pipeline]
             [fukan.fabric]
             [fukan.fabric.generic :as generic]
+            [fukan.fabric.role :as role]
             [fukan.fabric.calculus :as calculus]
             [fukan.fabric.facts :as fabric-facts]
             [fukan.fabric.ledger :as ledger]))
@@ -73,7 +74,7 @@
                              (sub/var-id v)))
                       (map first (concat (:roots code) (mapcat val (:planes code)))))
           given (fabric-facts/planes files known)
-          owned (into #{ledger/plane "code" generic/plane} (keys (:planes code)))
+          owned (into #{ledger/plane "code" generic/plane role/plane} (keys (:planes code)))
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
                                   {:plane p})))
@@ -87,9 +88,10 @@
                               :when (and (sub/instance-value? iv) (not (:value? iv)))]
                           (sub/var-id v)))
           design (fabric-facts/planes files declared)]
-      ;; with what the design producers derive from the design and the facts given — the
-      ;; generics' instances — before any code or verdict is in the model
-      (pipeline/build-produced nss facts design))))
+      ;; with what the design producers derive — the players roles' descriptions find, read over
+      ;; the design and the code; then the generics' instances, read over the design and those —
+      ;; before any verdict is in the model
+      (pipeline/build-produced nss facts design code))))
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
 
@@ -326,6 +328,19 @@
                         :let [signs (form-signs (:entity/doc (ent g)))]]
                     (cond-> {:claim (:id (ident g)) :generic true} (seq signs) (assoc :signs signs))))
         per-generic (frequencies (vals instance-of))
+        ;; an instance that LEFT its role while holding: its records are orphans now, and the newest
+        ;; truth verdict on it held — the description stopped choosing an element because it was
+        ;; fixed, which a stable description never does
+        gids     (set (for [[g _] generics] (:id (ident g))))
+        unbound  (vec (sort-by :instance
+                               (for [[s es] (group-by :val/subject
+                                                      (filter #(and (= "truth" (:val/aspect %)) (:val/subject %))
+                                                              (vals (cq/entities db (vec (:orphans flagged))))))
+                                     :let [newest (last (sort-by (juxt :val/at :entity/id) es))
+                                           gid    (first (str/split (str s) #"@" 2))]
+                                     :when (and (= "holds" (:val/verdict newest)) (str/includes? (str s) "@")
+                                                (gids gid))]
+                                 {:instance s :generic gid :held-at (:val/at newest)})))
         flags    {:unassigned          (named (:unassigned flagged))
                   :compound            (vec (for [c (sort-by (comp :id ident) compound)]
                                               {:claim (:id (ident c))
@@ -337,6 +352,9 @@
                   ;; a public function the design names no operation for, in a namespace it itemizes
                   :unaccounted         (named (:unaccounted flagged))
                   :unread              (named (filter claims unread))
+                  ;; an instance no longer produced whose newest truth verdict held: it left its role
+                  ;; because it was fixed — an unstable description (`fukan.fabric.role`)
+                  :unbound             unbound
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
                   :unresolved          (vec (sort (distinct (map first (q db '[:find ?i :in $ % :where
@@ -351,6 +369,15 @@
                                         :doc (:entity/doc (ent g)) :instances (get per-generic g 0)}
                                  (generic-formed g)   (assoc :formed true)
                                  (generic-compound g) (assoc :compound true)))))
+     ;; every role with a description: how many players it has, and how many of them its
+     ;; description found (`fukan.fabric.role`)
+     :roles  (vec (for [[r rid] (sort-by second (q db '[:find ?r ?rid :in $ % :where
+                                                        [?r :structure/of :fukan.common.vocab.role/Role]
+                                                        [?r :val/derive ?d] [?r :entity/id ?rid]]))]
+                    {:role    rid
+                     :players (count (q db '[:find ?x :in $ % ?r :where (plays ?r ?x)] r))
+                     :found   (count (q db '[:find ?p :in $ % ?r :where
+                                             (is ?p :fukan.fabric.role/Plays) (of-role ?p ?r)] r))}))
      :flags  flags
      :counts (merge (frequencies (map :status nodes))
                     {:units (count units)}

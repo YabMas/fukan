@@ -598,7 +598,10 @@
 ;; 2026-12-12 (monitoring is observational): `Fn` gained `:observational` — a monitoring function
 ;; whose own recording effects are not counted. Laws 130→131, the slot's generated type check;
 ;; terms unchanged (a scalar slot emits no rule).
-(def ^:private golden-laws  {:count 131 :hash 281311907})
+;; 2026-12-15 (a role may describe its players): `Role` gained `:derive`, a selection describing
+;; players over the design and the code. Laws 131→132, the slot's generated type check; terms
+;; unchanged (a scalar slot emits no rule — `plays`, declared bare to open its head, emits the same).
+(def ^:private golden-laws  {:count 132 :hash 82776192})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

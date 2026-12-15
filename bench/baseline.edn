@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 527,
-   :rows 117592,
+   :queries 534,
+   :rows 117597,
    :held 22,
-   :held-rows 64083,
-   :laws {"held" 291},
+   :held-rows 64085,
+   :laws {"held" 296},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -28,13 +28,16 @@
     "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
    {:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "79b89f532334b318",
    :queries 13201,
-   :rows 108467,
+   :rows 108469,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -56,13 +59,16 @@
     "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
    {:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "01d41ca30467aeac",
    :queries 134,
-   :rows 62714,
+   :rows 62716,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -84,13 +90,16 @@
     "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
    {:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "50bd3429ca849c2b",
    :queries 32,
-   :rows 188054,
+   :rows 188058,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -112,15 +121,18 @@
     "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
    {:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "16282d2931d87d7b",
-   :queries 132,
-   :rows 137548,
+   :answer "fb44535db8f0c0d2",
+   :queries 133,
+   :rows 137554,
    :held 18,
-   :held-rows 30041,
+   :held-rows 30043,
    :laws {},
    :scans {}},
   :accepted
@@ -140,18 +152,24 @@
     "#75's lowest-owner law fires on the pinned nido tree c3f88930, which predates nido's owner lowering (nido main holds), and naming its 418 offenders costs the extra check queries; #77-#80 generics add rows throughout; nido/land is now the model-first form '--src src --spec-dirs canvas check elements' instead of batch, so its answer is keyed :asked and exits with the worst answer"}
    {:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]},
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "3d115fac0b95b307",
-   :queries 132,
-   :rows 137160,
+   :answer "ef6e8299853d7ac9",
+   :queries 133,
+   :rows 137166,
    :held 18,
-   :held-rows 29955,
+   :held-rows 29957,
    :laws {},
    :scans {}},
   :accepted
   [{:fukan "f45dad7613d2",
     :reason
-    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}]}}
+    "the corpus moves to nido main d52302a4: the lowest-owner law no longer fires (nido lowered its owners), so check is back to 527 queries; nido/land is gone (no landing asks check+elements); nido/liveness-base is the reading a landing runs over a change's base tree"}
+   {:fukan "c476bf154e2a",
+    :reason
+    "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}]}}

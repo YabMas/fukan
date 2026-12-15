@@ -24,16 +24,21 @@
      :performs  [:io :require :throws :state]
      :delegates [canvas-source/require-canvas-namespaces! extraction/extract-facts build-produced]})
   (Operation produced-planes
-    "The planes the registered design producers derive from the design alone — the canvas
-     namespaces and the given facts, built without code — when some producer wants them; empty,
-     building nothing, when none does. A producer deriving a plane the build was given is refused."
-    {:signature [:=> [:catn [:ns-syms [:vector :symbol]] [:planes :map]] :map]
+    "The planes the registered design producers derive, in two strata: the code stratum over the
+     canvas namespaces, the given facts and the code (none by default); the design stratum over the
+     namespaces, the facts and what the code stratum made, without code — when some producer wants
+     them; empty, building nothing, when none does. A producer deriving a plane the build was given
+     is refused."
+    {:signature [:function [:=> [:catn [:ns-syms [:vector :symbol]] [:planes :map]] :map]
+                 [:=> [:catn [:ns-syms [:vector :symbol]] [:planes :map] [:code :map]] :map]]
      :performs  [:throws :state]
      :delegates [extraction/design-producers-registered cozo-build/model->cozo cozo-db/close]})
   (Operation build-produced
-    "The full model with what the design producers derive from the design alone, each producer's
-     verification run against the design and the full model before it is returned; exactly
+    "The full model with what the design producers derive — the code stratum over the design and
+     the code, the design stratum over the design and what the code stratum made — each producer's
+     verification run against the build it read and the full model before it is returned; exactly
      model->cozo when no producer wants the build."
-    {:signature [:=> [:catn [:ns-syms [:vector :symbol]] [:facts :map] [:design-planes :map]] cozo-db/CozoDb]
+    {:signature [:function [:=> [:catn [:ns-syms [:vector :symbol]] [:facts :map] [:design-planes :map]] cozo-db/CozoDb]
+                 [:=> [:catn [:ns-syms [:vector :symbol]] [:facts :map] [:design-planes :map] [:code :map]] cozo-db/CozoDb]]
      :performs  [:throws :state]
      :delegates [extraction/design-producers-registered cozo-build/model->cozo cozo-db/close]}))

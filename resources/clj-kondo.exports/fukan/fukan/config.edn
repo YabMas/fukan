@@ -51,4 +51,5 @@
    fukan.fabric.level/Level hooks.fukan.structure/instance
    fukan.fabric.produced/Produced hooks.fukan.structure/instance
    fukan.fabric.realizes/Obligation hooks.fukan.structure/instance
-   fukan.fabric.realizes/Realizes hooks.fukan.structure/instance}}}
+   fukan.fabric.realizes/Realizes hooks.fukan.structure/instance
+   fukan.fabric.role/Plays hooks.fukan.structure/instance}}}

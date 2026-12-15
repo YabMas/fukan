@@ -792,6 +792,22 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   the pass (`:wants?`) and pays nothing. The liveness reading puts the generic in each instance's
   footprint, names it (`:instance-of`), lists `:generics`, asks form of the generic not its
   instances (`:unformed`), and says per claim whether its footprint holds code (`:realized`).
+- `role.clj` — the ROLE PASS: a `Role`'s players may be DESCRIBED (`:derive`, a selection binding
+  `?n` over the design AND the code — every namespace under a prefix, every one whose code reaches
+  another), not only named (`:plays`); its players are both. A producer of the CODE STRATUM
+  (`:stratum :code`, run before the instantiation pass over the design, the facts given and the
+  code, and nothing any producer makes) records each pairing found as a `Plays` node on the
+  `"roles"` plane, the player named by identity (a `Produced` mention), feeding the open head
+  `plays` (`fabric-plays-found`). ⚠ A PAIRING IS A NODE OF ITS OWN: on the role it would move the
+  role's digest at every new match, on the player it would stale every verdict traced at it — as
+  a node it moves neither, so a joining player is a new due instance and a survivor keeps its
+  evidence. A description naming a fabric relation, a claim, generic, ledger record or found
+  pairing is refused by name; one the whole model answers otherwise (another role's FOUND players)
+  by `verify-derivations`. A generic still reads the code only THROUGH a role: its selection is
+  evaluated over the design, the facts and the found pairings, never the code. Stability is the
+  description's author's ("reaches the store by any path" keeps a player once fixed); the reading
+  flags an instance that left its role while holding (`:unbound`) and lists each described role's
+  players and how many were found (`:roles`).
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /

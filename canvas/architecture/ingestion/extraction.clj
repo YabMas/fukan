@@ -23,8 +23,9 @@
     {:signature [:=> [:catn [:f :any]] Unit]
      :performs  [:state]})
   (Operation register-design-producer!
-    "Register a DESIGN producer under a key: what it wants, what it derives from the design alone,
-     and how it verifies that against the full model."
+    "Register a DESIGN producer under a key: what it wants, its stratum (the code stratum reads the
+     design and the code; the design stratum, the default, the design and what the code stratum
+     made), what it derives, and how it verifies that against the full model."
     {:signature [:=> [:catn [:k :keyword] [:producer :map]] Unit]
      :performs  [:state]})
   (Operation design-producers-registered "Every registered design producer, by key."

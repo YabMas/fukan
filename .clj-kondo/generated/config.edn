@@ -184,5 +184,6 @@
    fukan.fabric.produced/Produced hooks.fukan.structure/instance
    fukan.fabric.realizes/Obligation hooks.fukan.structure/instance
    fukan.fabric.realizes/Realizes hooks.fukan.structure/instance
+   fukan.fabric.role/Plays hooks.fukan.structure/instance
    fukan.model.pipeline-test/ECard hooks.fukan.structure/instance
    fukan.web.explorer-test/XShelf hooks.fukan.structure/instance}}}
