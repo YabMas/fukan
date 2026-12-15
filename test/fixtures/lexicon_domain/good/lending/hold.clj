@@ -2,7 +2,7 @@
   "A hold: a patron waiting for copies.")
 
 (def Hold
-  [:map
+  [:map {:verdict/path [:holds :*]}
    [:hold/id :string]
    [:hold/patron {:lexicon/ref :patron} :string]
    [:hold/status {:lexicon/lifecycle {:initial #{:waiting}
