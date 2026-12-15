@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 635,
+   :queries 650,
    :rows 117617,
    :held 22,
    :held-rows 64093,
-   :laws {"held" 373},
+   :laws {"held" 386},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -37,7 +37,10 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -74,7 +77,10 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -111,7 +117,10 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -148,7 +157,10 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -185,7 +197,10 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]},
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
@@ -208,4 +223,7 @@
     "six domain laws (verdict's static laws over a domain read from source): six more queries, each held, nothing else moves"}
    {:fukan "0ad601ee150c",
     :reason
-    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}]}}
+    "realized-by on Action and Consequence (two generated type checks) and command-unrealized: three more queries, each held"}
+   {:fukan "32570c0b8698",
+    :reason
+    "Event, StatePath, Fold and AdapterDerived: thirteen more generated type checks, held (650 queries); no reading of the corpus builds the decider's facts, since nido at d52302a4 declares no domain"}]}}

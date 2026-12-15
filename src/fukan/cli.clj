@@ -178,6 +178,7 @@
             [fukan.canvas.projection.instance :as inst]
             [fukan.cozo.db :as db]
             [fukan.common.extraction.lexicon :as lexicon]
+            [fukan.common.extraction.lexicon.decider :as decider]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.infra.model :as infra-model]
@@ -778,7 +779,8 @@
                                          {:ns n :fn f :vocabularies vs})))
           :unread-claims (lexicon/unread-claims db)
           :coverage      coverage
-          :unspoken      (lexicon/unspoken db coverage)})))))
+          :unspoken      (lexicon/unspoken db coverage)
+          :decider       (decider/reading db)})))))
 
 (defn- domain-text
   "The domain answer as a few lines for a person: each vocabulary, how much of it is spoken (and

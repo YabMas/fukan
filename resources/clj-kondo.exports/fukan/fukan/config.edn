@@ -25,6 +25,10 @@
    fukan.common.extraction.lexicon/View hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/ViewUse hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Vocabulary hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.decider/AdapterDerived hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.decider/Event hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.decider/Fold hooks.fukan.structure/instance
+   fukan.common.extraction.lexicon.decider/StatePath hooks.fukan.structure/instance
    fukan.common.extraction.lexicon.domain/Action hooks.fukan.structure/instance
    fukan.common.extraction.lexicon.domain/Actor hooks.fukan.structure/instance
    fukan.common.extraction.lexicon.domain/Consequence hooks.fukan.structure/instance

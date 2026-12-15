@@ -564,7 +564,7 @@
           answer (edn/read-string out)]
       (is (= 0 code))
       (is (= #{:vocabularies :domain-map :context-map :footprint :languages :translators
-               :unread-claims :coverage :unspoken}
+               :unread-claims :coverage :unspoken :decider}
              (set (keys answer))))
       (is (= ["web"] (get-in answer [:vocabularies "shop" :draws-on])))
       (is (= {"shop" [14 2 21] "web" [4 0 6]}
@@ -588,7 +588,11 @@
       (is (= 0 code))
       (is (= {:vocabularies {} :domain-map {:entities [] :parts [] :references []} :context-map []
               :footprint [] :languages [] :translators [] :unread-claims [] :coverage {}
-              :unspoken []}
+              :unspoken []
+              :decider {:commands   {:enacted 0 :realized 0 :unrealized []}
+                        :events     {:total 0 :emitted 0 :applied 0 :unapplied [] :unemitted []}
+                        :folds      {:total 0 :read-whole 0 :read-in-part []}
+                        :attributes {:placed 0 :written 0 :enclosed [] :unwritten [] :derived []}}}
              (edn/read-string out))))))
 
 (deftest domain-refuses-a-source-that-is-not-there

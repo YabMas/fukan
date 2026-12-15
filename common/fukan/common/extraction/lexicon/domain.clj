@@ -489,7 +489,8 @@
         ds    (vec (domain-declarations (:file-of decls) (:files decls)))
         enact (some #(get-in % [:enacts :command])
                     (for [d ds, b (:behaviour d), k [:lexicon/actions :lexicon/consequences], x (get b k)] x))
-        roots (vec (domain-roots decls ds (if enact (decider/realizers paths code-roots) (constantly nil))))]
+        roots (vec (concat (domain-roots decls ds (if enact (decider/realizers paths code-roots) (constantly nil)))
+                           (when enact (decider/fold-roots paths code-roots decls))))]
     (doseq [[id rs] (group-by first roots) :when (next rs)]
       (throw (ex-info (str "the domain declares " id " twice — a name has one owner") {:id id})))
     {:roots (into (:roots decls) roots)})))
