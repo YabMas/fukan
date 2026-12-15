@@ -1,0 +1,113 @@
+(ns fukan.common.extraction.lexicon-domain-test
+  "A Lexicon DOMAIN read from source (`fukan.common.extraction.lexicon.domain`) over two fixture
+   project: `test/fixtures/lexicon_domain/good`, a library lending copies and holding them."
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [fukan.common.extraction.lexicon :as lx]
+            [fukan.common.extraction.lexicon.domain :as domain]))
+
+(def ^:private good "test/fixtures/lexicon_domain/good")
+
+(def ^:private roots (memoize (fn [root] (:roots (domain/extract-roots [root])))))
+
+(defn- node [root id] (some (fn [[i iv]] (when (= id i) iv)) (roots root)))
+
+(defn- clause [root id rk]
+  (mapv :id (:targets (some #(when (= rk (:rk %)) %) (:clauses (node root id))))))
+
+(defn- clause* [rs id rk]
+  (mapv :id (:targets (some #(when (= rk (:rk %)) %) (:clauses (rs id))))))
+
+(deftest a-project-declaring-no-domain-gets-the-vocabulary-alone
+  (is (= (:roots (lx/extract-roots ["test/fixtures/lexicon"]))
+         (:roots (domain/extract-roots ["test/fixtures/lexicon"])))))
+
+(deftest the-vocabulary-carries-lifecycles-and-multiplicities
+  (testing "a lifecycle's states are the values it names, each initial or terminal or neither"
+    (is (= ["state:copy/status=:lent" "state:copy/status=:lost" "state:copy/status=:shelved"]
+           (sort (clause good ":copy/status" :state))))
+    (is (= {:val/initial true :val/terminal false} (:scalars (node good "state:copy/status=:shelved"))))
+    (is (= {:val/initial false :val/terminal true} (:scalars (node good "state:copy/status=:lost")))))
+  (testing "and its edges, from a state to a state"
+    (is (= 4 (count (clause good ":copy/status" :edge))))
+    (is (= ["state:copy/status=:shelved"] (clause good "edge:copy/status::shelved->:lent" :edge-from)))
+    (is (= ["state:copy/status=:lent"] (clause good "edge:copy/status::shelved->:lent" :edge-to))))
+  (testing "a reference to many is `refs`, and carries its multiplicity as written"
+    (is (= {:val/kind "refs" :val/card-min "1" :val/card-max "n" :val/inverse-min "0" :val/inverse-max "1"}
+           (:scalars (node good ":hold/copies"))))
+    (is (= [":copy"] (clause good ":hold/copies" :refers-to)))))
+
+(deftest a-domain-is-read-from-its-declarations
+  (testing "one Domain, its clock an attribute of the vocabulary"
+    (is (= [":library/now"] (clause good "domain:lending.domain/domain" :domain-clock))))
+  (testing "an action: who takes it, what it requires, writes and moves, the command it enacts"
+    (let [lend (node good "action:copy/lend")]
+      (is (= {:val/enacts "lend"} (:scalars lend)))
+      (is (= ["actor:librarian"] (clause good "action:copy/lend" :by-actor)))
+      (is (= ["requirement:copy/lendable"] (clause good "action:copy/lend" :requires)))
+      (is (= [":copy/borrower" ":copy/status"] (clause good "action:copy/lend" :writes-attribute)))
+      (is (= ["edge:copy/status::shelved->:lent"] (clause good "action:copy/lend" :moves)))
+      (is (= [":copy"] (clause good "action:copy/lend" :behaviour-of)))))
+  (testing "a set of actors, and a move from a set of states"
+    (is (= ["actor:librarian" "actor:patron"] (clause good "action:copy/return" :by-actor)))
+    (is (= ["edge:hold/status::ready->:cancelled" "edge:hold/status::waiting->:cancelled"]
+           (clause good "action:hold/cancel" :moves))))
+  (testing "named outcomes, each moving along its own edge and calling its own query"
+    (is (= ["outcome:copy/report-lost#0" "outcome:copy/report-lost#1"] (clause good "action:copy/report-lost" :outcome)))
+    (is (= ["edge:copy/status::lent->:lost"] (clause good "outcome:copy/report-lost#1" :moves)))
+    (is (= ["query:copy/lent-to"] (clause good "outcome:copy/report-lost#1" :calls-query))))
+  (testing "a requirement group stands for its members"
+    (is (= ["requirement:copy/on-the-shelf"] (clause good "requirement:copy/lendable" :groups))))
+  (testing "a consequence listens to the state it waits for, and moves as an action does"
+    (is (= ["state:copy/status=:shelved"] (clause good "consequence:hold/a-returned-copy-readies-a-hold" :listens-to)))
+    (is (= ["edge:hold/status::waiting->:ready"] (clause good "consequence:hold/a-returned-copy-readies-a-hold" :moves))))
+  (testing "a state is a lifecycle's value, false as much as any other"
+    (is (= ["state:patron/barred?=false"] (clause good "consequence:patron/a-lifted-bar-warns" :listens-to)))
+    (is (= [":patron/warned?"] (clause good "consequence:patron/a-lifted-bar-warns" :writes-attribute))))
+  (testing "an obligation: its actor and the actions that discharge it"
+    (is (= ["actor:patron"] (clause good "obligation:copy/owes-returning" :owed-by)))
+    (is (= ["action:copy/return"] (clause good "obligation:copy/owes-returning" :owes))))
+  (testing "an invariant: what it is about, what it reads, the system's name for its breach"
+    (is (= [":copy"] (clause good "invariant:copy/lent-iff-borrowed" :about-entity)))
+    (is (= [":copy/borrower" ":copy/status"] (clause good "invariant:copy/lent-iff-borrowed" :reads-attribute)))
+    (is (= {:val/system "borrower-without-loan"} (:scalars (node good "invariant:copy/lent-iff-borrowed")))))
+  (testing "an actor: the views it sees, the actions it promises something of"
+    (is (= ["view:reader/hold"] (clause good "actor:patron" :sees)))
+    (is (= ["action:copy/return"] (clause good "actor:patron" :assumes))))
+  (testing "a scenario: the actions its steps take, time passing being the clock's"
+    (is (= ["action:copy/lend" "action:copy/return"]
+           (clause good "scenario:a copy is lent and comes back" :exercises)))))
+
+(deftest a-word-named-and-not-declared-is-unresolved-and-what-named-it-says-so
+  (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fukan-domain-" (System/nanoTime))) .mkdirs)]
+    (spit (io/file dir "d.clj")
+          (str "(ns d (:require [lexicon.core :as lexicon]))\n"
+               "(def Thing [:map [:thing/id :int]\n"
+               "  [:thing/status {:lexicon/lifecycle {:initial #{:a} :edges {:a #{:b}} :terminal #{:b}}} [:enum :a :b]]])\n"
+               "(def vocabulary (lexicon/vocabulary [Thing]))\n"
+               "(def behaviour '{:lexicon/behaviour :thing\n"
+               "  :lexicon/actions [{:name :thing/finish :by :nobody :requires [(thing/ready ?t)]\n"
+               "                     :moves {?t {:thing/status [:a :c]}} :effects [[:set ?t :thing/colour :red]]}\n"
+               "                    {:name :thing/keep :by :nobody :moves {?t {:thing/status #{[:a :b] [:b :b]}}}}]})\n"
+               "(def domain (lexicon/domain vocabulary {:behaviour [behaviour]}))\n"))
+    (let [rs (into {} (:roots (domain/extract-roots [(str dir)])))]
+      (is (= #{"unresolved:actor nobody" "unresolved:requirement thing/ready"
+               "unresolved:edge thing/status :a → :c" "unresolved:attribute thing/colour"}
+             (set (filter #(str/starts-with? % "unresolved:") (keys rs)))))
+      (is (= ["action:thing/finish"]
+             (mapv :id (:targets (first (:clauses (rs "unresolved:edge thing/status :a → :c")))))))
+      (testing "a move that stays where it is takes no edge, and is no unresolved one"
+        (is (= ["edge:thing/status::a->:b"] (clause* rs "action:thing/keep" :moves))))
+      (testing "and no reference is left pointing at nothing"
+        (is (= [] (clause* rs "action:thing/finish" :by-actor)))))))
+
+(deftest a-domain-that-is-no-literal-is-refused
+  (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fukan-domain-" (System/nanoTime))) .mkdirs)]
+    (spit (io/file dir "d.clj")
+          (str "(ns d (:require [lexicon.core :as lexicon]))\n"
+               "(def Thing [:map [:thing/id :int]])\n"
+               "(def vocabulary (lexicon/vocabulary [Thing]))\n"
+               "(def domain (lexicon/domain vocabulary (assemble)))\n"))
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"a domain's declarations from a literal map"
+                          (domain/extract-roots [(str dir)])))))
