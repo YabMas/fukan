@@ -77,10 +77,10 @@
        (sort-by str)))
 
 (defn- kondo-config-dirs
-  "The clj-kondo configuration directories that apply in this process: every `.clj-kondo` from the
-   working directory upward, and the user's own."
-  []
-  (concat (->> (iterate #(.getParentFile ^java.io.File %) (.getAbsoluteFile (io/file (System/getProperty "user.dir"))))
+  "The clj-kondo configuration directories that apply to a process working in `dir`: every
+   `.clj-kondo` from `dir` upward, and the user's own."
+  [dir]
+  (concat (->> (iterate #(.getParentFile ^java.io.File %) (.getAbsoluteFile (io/file dir)))
                (take-while some?)
                (map #(io/file % ".clj-kondo"))
                (filter #(.isDirectory ^java.io.File %)))
@@ -100,20 +100,40 @@
 
 (defn- remembered-key
   "The key naming everything the Clojure facts for `paths` are a function of, or nil when it could
-   not be taken."
-  [paths]
+   not be taken.
+
+   Not where the tree sits: `paths` are named as given, so a relative path names the same files in
+   any checkout of the same tree, and the facts extracted from it are the same bytes there — a
+   tree checked out afresh for one reading (a change's base) reads back what another checkout of
+   it kept. A clj-kondo configuration is named by its files' place inside its `.clj-kondo`
+   directory and their bytes, in the order the directories apply."
+  ([paths] (remembered-key (System/getProperty "user.dir") paths))
+  ([dir paths]
   (try
     (let [md   (java.security.MessageDigest/getInstance "SHA-256")
           add! (fn [^String s] (.update md (.getBytes s "UTF-8")) (.update md (byte-array 1)))
-          file! (fn [^java.io.File f] (add! (str f)) (.update md (java.nio.file.Files/readAllBytes (.toPath f))) (.update md (byte-array 1)))]
-      (add! "fukan-extraction/1")
-      (add! (System/getProperty "user.dir"))
+          file! (fn [^String nm ^java.io.File f] (add! nm) (.update md (java.nio.file.Files/readAllBytes (.toPath f))) (.update md (byte-array 1)))]
+      (add! "fukan-extraction/2")
       (add! (pr-str (vec paths)))
-      (doseq [p paths f (files-under (io/file p))] (file! f))
-      (doseq [d (kondo-config-dirs) f (files-under d)] (file! f))
-      (doseq [x (extractor-sources)] (if (string? x) (add! x) (file! x)))
+      ;; a relative path read against `dir`, as the extractor reads it against the process's
+      ;; directory, and each file named under the path as given
+      (doseq [p paths
+              :let [root (let [f (io/file p)] (if (.isAbsolute f) f (io/file dir p)))
+                    rp   (.toPath (.getAbsoluteFile ^java.io.File root))]
+              ^java.io.File f (files-under root)]
+        (file! (str (io/file p (str (.relativize rp (.toPath (.getAbsoluteFile f)))))) f))
+      ;; one holding no configuration (a `.cache` alone) configures nothing, so it names nothing:
+      ;; whether a tree sits under such a directory does not change what is extracted from it
+      (doseq [^java.io.File d (kondo-config-dirs dir)
+              :let [fs (files-under d)]
+              :when (seq fs)]
+        (add! "clj-kondo")
+        (let [base (.toPath (.getAbsoluteFile d))]
+          (doseq [^java.io.File f fs]
+            (file! (str (.relativize base (.toPath (.getAbsoluteFile f)))) f))))
+      (doseq [x (extractor-sources)] (if (string? x) (add! x) (file! (str x) x)))
       (.formatHex (java.util.HexFormat/of) (.digest md)))
-    (catch Exception _ nil)))
+    (catch Exception _ nil))))
 
 (def ^:private readers
   {'fukan.canvas.core.substrate.InstanceValue sub/map->InstanceValue

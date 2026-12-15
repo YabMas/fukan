@@ -28,3 +28,23 @@
             (is (= 3 @runs))
             (is (not= first changed))
             (is (= (extract [src]) changed))))))))
+
+(deftest a-tree-is-remembered-wherever-it-is-checked-out
+  (testing "the same files under the same relative path, in two directories, are one key: the
+            second checkout reads back what the first kept, as a change's base checked out
+            afresh for one reading does"
+    (let [key (var-get #'fukan.infra.model/remembered-key)
+          a   (temp-dir "fukan-tree-a")
+          b   (temp-dir "fukan-tree-b")]
+      (doseq [d [a b]]
+        (.mkdirs (java.io.File. d "src"))
+        (spit (str d "/src/one.clj") "(ns one)\n\n(defn f [xs] (map inc xs))\n"))
+      (is (some? (key a ["src"])))
+      (is (= (key a ["src"]) (key b ["src"])))
+      (testing "a clj-kondo directory holding only its cache configures nothing, so it names nothing"
+        (.mkdirs (java.io.File. b ".clj-kondo/.cache/v1"))
+        (spit (str b "/.clj-kondo/.cache/v1/x") "cached")
+        (is (= (key a ["src"]) (key b ["src"]))))
+      (testing "and a changed file is still a new key"
+        (spit (str b "/src/one.clj") "(ns one)\n\n(defn f [xs] (map dec xs))\n")
+        (is (not= (key a ["src"]) (key b ["src"])))))))
