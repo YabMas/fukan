@@ -11,6 +11,7 @@
             [fukan.fabric.level]
             [fukan.fabric.produced]
             [fukan.fabric.generic]
+            [fukan.fabric.role]
             [fukan.fabric.claim]
             [fukan.fabric.realizes]
             [fukan.fabric.justification]

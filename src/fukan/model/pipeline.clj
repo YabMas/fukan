@@ -21,48 +21,80 @@
   [ns-syms planes]
   (filter (fn [[_ {:keys [wants?]}]] (wants? ns-syms planes)) (extraction/design-producers-registered)))
 
+(defn- run-stage
+  "Build `facts` over `ns-syms`, hand it to each producer of `stage`, and answer `[db made]` — the
+   build, left open for the producers' `:verify`, and the planes they derive. A producer deriving a
+   plane the build was given is refused: what it derives must be new."
+  [ns-syms facts stage]
+  (let [db   (cozo-build/model->cozo ns-syms facts)
+        made (try (apply merge (for [[_ {p :produce}] stage] (p db)))
+                  (catch Throwable t (db/close db) (throw t)))]
+    (when-let [p (some (set (keys (:planes facts))) (keys made))]
+      (db/close db)
+      (throw (ex-info (str "a design producer derived the " (pr-str p) " plane, which the build was given")
+                      {:plane p})))
+    [db made]))
+
 (defn- produce
-  "`(f design-db made)` over the design of `ns-syms` and the facts `planes`, built alone, with
-   `made` — what the `wanted` producers derive from it; the design db is closed after."
-  [ns-syms planes wanted f]
-  (let [design (cozo-build/model->cozo ns-syms {:planes planes})]
+  "`(f stages made)` — what the `wanted` producers derive, in two strata, and `stages`, each
+   `[producers db]` with its build still open; every build is closed after.
+
+   The CODE stratum (`:stratum :code`, the role pass) reads the design, the facts `planes` and the
+   `code` (`{:roots :planes}`, or none): a description of who plays a role reads the code. The
+   DESIGN stratum (the instantiation pass) reads the design, the facts `planes` and what the code
+   stratum made — and no code, so a selection that reads the code otherwise than through what the
+   code stratum made is refused by its `:verify`."
+  [ns-syms planes code wanted f]
+  (let [[by-code by-design] ((juxt filter remove) #(= :code (:stratum (val %))) wanted)
+        open (atom [])]
     (try
-      (let [made (apply merge (for [[_ {p :produce}] wanted] (p design)))]
-        (when-let [p (some (set (keys planes)) (keys made))]
-          (throw (ex-info (str "a design producer derived the " (pr-str p) " plane, which the build was given")
-                          {:plane p})))
-        (f design made))
-      (finally (db/close design)))))
+      (let [made-a (when (seq by-code)
+                     (let [[db made] (run-stage ns-syms {:roots (vec (:roots code))
+                                                         :planes (merge (:planes code) planes)}
+                                                by-code)]
+                       (swap! open conj [by-code db])
+                       made))
+            made-b (when (seq by-design)
+                     (let [[db made] (run-stage ns-syms {:planes (merge planes made-a)} by-design)]
+                       (swap! open conj [by-design db])
+                       made))]
+        (f @open (merge made-a made-b)))
+      (finally (doseq [[_ db] @open] (db/close db))))))
 
-(defn ^{:malli/schema [:=> [:cat [:vector :symbol] :map] :map]}
+(defn ^{:malli/schema [:function [:=> [:cat [:vector :symbol] :map] :map]
+                       [:=> [:cat [:vector :symbol] :map :map] :map]]}
   produced-planes
-  "The planes the registered design producers derive from the design: the instance-vars of
-   `ns-syms` and the facts `planes` (`{label roots}`), built ALONE — no code — when some producer
-   wants them, and handed to each producer that does. `{}` when none does, without building
-   anything. A producer whose plane is one of `planes` is refused: what it derives must be new."
-  [ns-syms planes]
-  (let [wanted (wanted-producers ns-syms planes)]
-    (if (empty? wanted) {} (produce ns-syms planes wanted (fn [_ made] made)))))
+  "The planes the registered design producers derive: the instance-vars of `ns-syms`, the facts
+   `planes` (`{label roots}`) and — for the producers of the code stratum — the `code`
+   (`{:roots :planes}`, none by default), built only when some producer wants them, and handed to
+   each producer that does. `{}` when none does, without building anything. A producer whose
+   plane is one of the build's is refused: what it derives must be new."
+  ([ns-syms planes] (produced-planes ns-syms planes nil))
+  ([ns-syms planes code]
+   (let [wanted (wanted-producers ns-syms planes)]
+     (if (empty? wanted) {} (produce ns-syms planes code wanted (fn [_ made] made))))))
 
-(defn ^{:malli/schema [:=> [:cat [:vector :symbol] :map :map] :CozoDb]}
+(defn ^{:malli/schema [:function [:=> [:cat [:vector :symbol] :map :map] :CozoDb]
+                       [:=> [:cat [:vector :symbol] :map :map :map] :CozoDb]]}
   build-produced
   "The full model of `ns-syms` and `facts` (`{:roots :planes}`), with what the design producers
-   derive from the design — `ns-syms` and the facts `design-planes` (`{}` for a canvas alone), no
-   code — and each producer's
-   `:verify` run against the design and the full model before it is returned, so a derivation that
-   read what only the full model holds is refused, not built on. With no producer wanting the
-   build, exactly `model->cozo`."
-  [ns-syms facts design-planes]
-  (let [wanted (wanted-producers ns-syms design-planes)]
-    (if (empty? wanted)
-      (cozo-build/model->cozo ns-syms facts)
-      (produce ns-syms design-planes wanted
-               (fn [design made]
-                 (let [full (cozo-build/model->cozo ns-syms (update facts :planes merge made))]
-                   (try
-                     (doseq [[_ {v :verify}] wanted :when v] (v design full))
-                     full
-                     (catch Throwable t (db/close full) (throw t)))))))))
+   derive (`produce`: the code stratum over `ns-syms`, the facts `design-planes` and the `code` —
+   `facts` itself by default; the design stratum over the design and what the code stratum made)
+   and each producer's `:verify` run against the build it read and the full model before it is
+   returned, so a derivation that read what only the full model holds is refused, not built on.
+   With no producer wanting the build, exactly `model->cozo`."
+  ([ns-syms facts design-planes] (build-produced ns-syms facts design-planes facts))
+  ([ns-syms facts design-planes code]
+   (let [wanted (wanted-producers ns-syms design-planes)]
+     (if (empty? wanted)
+       (cozo-build/model->cozo ns-syms facts)
+       (produce ns-syms design-planes code wanted
+                (fn [stages made]
+                  (let [full (cozo-build/model->cozo ns-syms (update facts :planes merge made))]
+                    (try
+                      (doseq [[stage db] stages, [_ {v :verify}] stage :when v] (v db full))
+                      full
+                      (catch Throwable t (db/close full) (throw t))))))))))
 
 (defn ^{:malli/schema [:=> [:cat [:or :Path [:vector :Path]]] :CozoDb]}
   build-model

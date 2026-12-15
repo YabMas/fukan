@@ -15,12 +15,14 @@
    - `:kind`, `:source` — what each instance is: a guarantee or an assumption, judged or computed.
    - `:select` — the selection, binding `?n`. It quantifies over the design: a role an element
      plays, a quality a rule derives, a sort — never one of them to the exclusion of the others,
-     since an element may be chosen by any number of generics and by one through several roles.
+     since an element may be chosen by any number of generics and by one through several roles. It
+     reads the CODE only through a role whose description found the players (`fukan.fabric.role`):
+     a found player is chosen by its identity, which is the one the instance is about.
 
    INSTANCES ARE PRODUCED, never authored. Fukan's datalog mints no node, so a selection cannot
    derive one; the instantiation pass (`instances`, registered as a design producer with the
-   kernel's build) assembles the DESIGN alone — the declaration and its facts, no code, no ledger,
-   no instance — evaluates every generic's selection over it, and adds one instance per generic
+   kernel's build) assembles the DESIGN alone — the declaration and its facts, and the players the
+   role pass found; no code, no ledger, no instance — evaluates every generic's selection over it, and adds one instance per generic
    and element it chooses, on the plane `plane`. Two consequences are the point:
 
    - a selection reads the design and nothing derived from it: it is evaluated before any
@@ -40,7 +42,7 @@
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
             [fukan.fabric.level]
-            [fukan.fabric.produced]
+            [fukan.fabric.produced :as produced]
             [fukan.fabric.facts :as facts]))
 
 (defstructure Generic
@@ -101,7 +103,7 @@
                               db)
               :let [form (cond-> sel (string? sel) edn/read-string)]]
           (do (refuse-selection! gid form)
-              [gid (set (keep #(:entity/id (cq/entity db %)) (lens/focus-nodes db form)))]))))
+              [gid (set (keep #(produced/id-of db %) (lens/focus-nodes db form)))]))))
 
 (defn ^{:malli/schema [:=> [:cat :any :any] :nil]}
   verify-selections
@@ -142,7 +144,7 @@
          :let [form (cond-> sel (string? sel) edn/read-string)
                doc  (or (:entity/doc (cq/entity db g)) "")
                _    (refuse-selection! gid form)]
-         tid  (sort (keep #(:entity/id (cq/entity db %)) (lens/focus-nodes db form)))]
+         tid  (sort (distinct (keep #(produced/id-of db %) (lens/focus-nodes db form))))]
      {:sort  :fukan.fabric.claim/Claim
       :id    (str gid "@" tid)
       :doc   doc

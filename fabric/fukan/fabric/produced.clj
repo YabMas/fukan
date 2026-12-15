@@ -10,7 +10,8 @@
 
    `(fabric-resolves ?x ?n)` is how every fabric rule reads an element slot: an authored target is
    itself, a `Produced` mention is the node carrying its id."
-  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]))
+  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
+            [fukan.cozo.query :as cq]))
 
 (defstructure ^:value Produced
   "A produced node, named by its stable identity (`:entity/id`) — for a Clojure function,
@@ -33,3 +34,15 @@
   "`?x` is a `Produced` mention nothing in the model answers to."
   [?x]
   [(is ?x ::Produced) (not-join [?x] (fabric-denotes ?x ?n))])
+
+(defn ^{:malli/schema [:=> [:cat :any :any] [:maybe :string]]}
+  id-of
+  "The identity the node `e` of `db` stands for: its own, or — a `Produced` mention — the identity
+   it names. How a pass that chose nodes in one build names them so another build joins the same."
+  [db e]
+  (let [m    (cq/entity db e)
+        sort (str (:structure/of m))]
+    ;; the substrate keeps a node's sort as its printed keyword
+    (if (= (str ::Produced) (if (.startsWith sort ":") sort (str ":" sort)))
+      (:val/id m)
+      (:entity/id m))))
