@@ -86,3 +86,11 @@
       (is (= #{["library" "library/stub"]} (lx/attribute-readers db "library.ticket/id")))
       (is (= #{["staff" "staff/badge"]} (lx/attribute-readers db "library.clerk/name"))
           "a view of a vocabulary the app does not use still resolves its vocabulary and attributes"))))
+
+(deftest a-reading-scoped-to-one-file-finds-the-shapes-it-lists
+  (testing "the vocabulary's file alone names shapes declared in a namespace beside it"
+    (let [roots (:roots (lx/extract-roots ["test/fixtures/lexicon/shop/domain/lexicon.clj"]))
+          ids   (set (map first roots))]
+      (is (contains? ids ":order"))
+      (is (contains? ids ":order/customer"))
+      (is (contains? ids ":customer/orders")))))
