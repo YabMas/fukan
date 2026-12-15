@@ -56,7 +56,15 @@
                :moves {?c {:copy/status [:shelved :lost]}}}
               {:case "it was lent" :where [(copy/lent-to ?c ?p)]
                :moves {?c {:copy/status [:lent :lost]}}}]
-      :enacts {:command :report-lost}}]
+      :enacts {:command :report-lost}}
+     ;; PLANTED command-unrealized: no method decides :renew
+     {:name :copy/renew
+      :doc "The librarian renews a loan."
+      :by :librarian
+      :input [[:copy ?c [:ref :copy]] [:due ?d :int]]
+      :requires [(copy/lent ?c)]
+      :effects [[:set ?c :copy/due ?d]]
+      :enacts {:command :renew}}]
     :lexicon/obligations
     [{:name :copy/owes-returning
       :doc "A patron owes back every copy they borrowed."

@@ -602,7 +602,9 @@
 ;; Action, Consequence, Obligation, Invariant, Scenario, Unresolved). Terms 427→503, none removed:
 ;; each sort's kind rule, and each new reference slot's rule and closure (`:requires` had its own,
 ;; from `Ns`).
-(def ^:private golden-terms {:count 503 :hash 40586094})
+;; 2026-12-27 (a command realized by a method): `Action` and `Consequence` gain `:realized-by`, the
+;; `defmethod`s carrying out the command they enact. Terms 503→506, the slot's rule and closure pair.
+(def ^:private golden-terms {:count 506 :hash 1943910929})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -658,7 +660,9 @@
 ;; source — a word unresolved, an edge no action or consequence takes, a state with no way out, a
 ;; requirement nothing requires, an obligation its actor cannot discharge, an ill-formed
 ;; multiplicity — authored on `Unresolved`. Terms unchanged: their rules are local to each law.
-(def ^:private golden-laws  {:count 269 :hash -6195844})
+;; 2026-12-27 (a command realized by a method): laws 269→272, `:realized-by`'s generated
+;; target-type checks on the two sorts, and `:domain/command-unrealized`, authored.
+(def ^:private golden-laws  {:count 272 :hash 990301926})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]
