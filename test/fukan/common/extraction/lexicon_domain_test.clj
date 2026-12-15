@@ -1,13 +1,20 @@
 (ns fukan.common.extraction.lexicon-domain-test
   "A Lexicon DOMAIN read from source (`fukan.common.extraction.lexicon.domain`) over two fixture
-   project: `test/fixtures/lexicon_domain/good`, a library lending copies and holding them."
+   projects: `test/fixtures/lexicon_domain/good`, a library lending copies and holding them, whose
+   domain breaks no law; and `…/broken`, the same with one break planted per domain law, each
+   marked `;; PLANTED` where it is."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [fukan.common.extraction.core :as tc]
             [fukan.common.extraction.lexicon :as lx]
-            [fukan.common.extraction.lexicon.domain :as domain]))
+            [fukan.common.extraction.lexicon.domain :as domain]
+            [fukan.cozo.build :as build]
+            [fukan.cozo.db :as db]
+            [fukan.cozo.law :as law]))
 
 (def ^:private good "test/fixtures/lexicon_domain/good")
+(def ^:private broken "test/fixtures/lexicon_domain/broken")
 
 (def ^:private roots (memoize (fn [root] (:roots (domain/extract-roots [root])))))
 
@@ -15,6 +22,17 @@
 
 (defn- clause [root id rk]
   (mapv :id (:targets (some #(when (= rk (:rk %)) %) (:clauses (node root id))))))
+
+(defn- with-model
+  "`f` of the fixture's Clojure facts and domain facts on one graph, as the composition root
+   builds them."
+  [root f]
+  (let [cdb (build/model->cozo [] {:planes {"code" (:roots (tc/extract-roots [root])) "domain" (roots root)}})]
+    (try (f cdb) (finally (db/close cdb)))))
+
+(def ^:private domain-laws
+  [:domain/word-unresolved :domain/edge-unenacted :domain/state-without-exit
+   :domain/requirement-unused :domain/obligation-undischargeable :domain/multiplicity-ill-formed])
 
 (defn- clause* [rs id rk]
   (mapv :id (:targets (some #(when (= rk (:rk %)) %) (:clauses (rs id))))))
@@ -78,6 +96,42 @@
   (testing "a scenario: the actions its steps take, time passing being the clock's"
     (is (= ["action:copy/lend" "action:copy/return"]
            (clause good "scenario:a copy is lent and comes back" :exercises)))))
+
+(deftest a-sound-domain-breaks-no-law
+  (with-model good
+    (fn [cdb]
+      (is (= [] (law/check cdb)))
+      (doseq [k domain-laws]
+        (is (= #{} (law/violation-rows cdb k)) (str k))))))
+
+(deftest every-domain-law-fires-on-its-planted-break-and-nowhere-else
+  (with-model broken
+    (fn [cdb]
+      (is (= #{["actor ghost" "copy/lend"] ["requirement copy/missing" "copy/lend"]
+               ["query copy/nowhere" "copy/report-lost"] ["attribute copy/colour" "copy/report-lost"]
+               ["view desk/nothing" "librarian"]}
+             (law/violation-rows cdb :domain/word-unresolved)))
+      (is (= #{["copy/status :shelved → :mending"] ["copy/status :mending → :shelved"]
+               ["hold/status :ready → :expired"]}
+             (law/violation-rows cdb :domain/edge-unenacted)))
+      (is (= #{["hold/status :expired"]} (law/violation-rows cdb :domain/state-without-exit)))
+      (is (= #{["copy/damaged"]} (law/violation-rows cdb :domain/requirement-unused)))
+      (is (= #{["copy/owes-collecting"]} (law/violation-rows cdb :domain/obligation-undischargeable)))
+      (is (= #{["copy/due"] ["hold/copies"] ["hold/patron"]}
+             (law/violation-rows cdb :domain/multiplicity-ill-formed)))
+      (testing "and no other law"
+        (is (= (set domain-laws) (set (map :key (law/check cdb)))))))))
+
+(deftest an-edge-is-unenacted-only-where-a-domain-is-declared
+  (testing "a vocabulary with lifecycles and no domain declares no way of moving anything"
+    (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fukan-lifecycle-" (System/nanoTime))) .mkdirs)
+          f   (io/file dir "v.clj")]
+      (spit f (str "(ns v (:require [lexicon.core :as lexicon]))\n"
+                   "(def Thing [:map [:thing/id :int]\n"
+                   "  [:thing/status {:lexicon/lifecycle {:initial #{:a} :edges {:a #{:b}} :terminal #{:b}}} [:enum :a :b]]])\n"
+                   "(def vocabulary (lexicon/vocabulary [Thing]))\n"))
+      (with-model (str dir)
+        (fn [cdb] (is (= #{} (law/violation-rows cdb :domain/edge-unenacted))))))))
 
 (deftest a-word-named-and-not-declared-is-unresolved-and-what-named-it-says-so
   (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fukan-domain-" (System/nanoTime))) .mkdirs)]

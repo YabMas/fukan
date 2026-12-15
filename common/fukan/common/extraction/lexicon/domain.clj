@@ -31,7 +31,10 @@
    A word is resolved here or it is Unresolved: a name pointing at nothing could not assemble, and
    an unresolved word is a finding, not a load error.
 
-   THE TEST: the producer adds facts, and nothing else."
+   THE TEST: the producer adds facts; the domain's LAWS (below, riding `Unresolved`) are verdict's
+   static laws (`verdict.model/problems`) stated as datalog over them — so `fukan check` reports,
+   over source, what verdict refuses over a loaded domain. A law about an edge is gated on a domain
+   being declared: a vocabulary with no behaviour declares no way of moving anything."
   (:require [clojure.string :as str]
             [fukan.canvas.core.structure :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
@@ -131,7 +134,67 @@
    (`requirement job/asked`); `:mentioned-by` the declarations naming it."
   {:word         :string
    :mentioned-by [:* Query Requirement Action Outcome Consequence Obligation Invariant Actor
-                  Scenario Domain]})
+                  Scenario Domain]}
+
+  ;; ── the domain LAWS ─────────────────────────────────────────────────────────────────────────
+  ;; verdict's static laws (`verdict.model/problems`), over the facts. They ride this structure for
+  ;; the reason the correspondence laws ride their codomains: the offender sorts are spread over
+  ;; this namespace and the vocabulary's, and a law names its sorts with `is`. Each is global; the
+  ;; edge law is gated on a declared Domain.
+
+  (law "every word a domain declaration names is declared"
+    {:scope     :global
+     :key       :domain/word-unresolved
+     :offenders [?u ?d]
+     :where     [(is ?u ::Unresolved) (mentioned-by ?u ?d)]})
+
+  (law "every lifecycle edge is taken by an action or a consequence"
+    ;; a move whose end is a variable takes every edge it matches, as verdict's `edge-report`
+    {:scope     :global
+     :key       :domain/edge-unenacted
+     :offenders [?e]
+     :rules     [[(domain-edge-taken ?e) (moves ?x ?e)]]
+     :where     [(is ?d ::Domain) (is ?e Edge) (not (domain-edge-taken ?e))]})
+
+  (law "every state a lifecycle does not end in has a move out"
+    {:scope     :global
+     :key       :domain/state-without-exit
+     :offenders [?s]
+     :rules     [[(domain-state-left ?s) (edge-from ?e ?s)]]
+     :where     [(is ?s State) [?s :val/terminal false] (not (domain-state-left ?s))]})
+
+  (law "every requirement is required by an action or an outcome, or stood for by a group that is"
+    {:scope     :global
+     :key       :domain/requirement-unused
+     :offenders [?r]
+     :rules     [[(domain-required ?r) (requires ?x ?r)]
+                 [(domain-required ?r) (domain-required ?g) (groups ?g ?r)]]
+     :where     [(is ?r ::Requirement) (not (domain-required ?r))]})
+
+  (law "every obligation is owed by an actor who may take an action that discharges it"
+    {:scope     :global
+     :key       :domain/obligation-undischargeable
+     :offenders [?o]
+     :rules     [[(domain-dischargeable ?o) (owed-by ?o ?ac) (owes ?o ?a) (by-actor ?a ?ac)]]
+     :where     [(is ?o ::Obligation) (not (domain-dischargeable ?o))]})
+
+  (law "every multiplicity is well formed: at least 0 or 1, at most 1 or n, saying something, and only on a reference"
+    ;; verdict's `multiplicity-problems`, and Lexicon's own shape checks beside them: a bound
+    ;; read from source has not been through `lexicon.core/vocabulary`
+    {:scope     :global
+     :key       :domain/multiplicity-ill-formed
+     :offenders [?a]
+     :rules     [[(domain-ill-formed ?a) [?a :val/card-min ?x] [(not= ?x "0")] [(not= ?x "1")]]
+                 [(domain-ill-formed ?a) [?a :val/card-max ?x] [(not= ?x "1")] [(not= ?x "n")]]
+                 [(domain-ill-formed ?a) [?a :val/inverse-min ?x] [(not= ?x "0")] [(not= ?x "1")]]
+                 [(domain-ill-formed ?a) [?a :val/inverse-max ?x] [(not= ?x "1")] [(not= ?x "n")]]
+                 [(domain-ill-formed ?a) [?a :val/card-min "0"] [?a :val/card-max "n"]]
+                 [(domain-ill-formed ?a) [?a :val/inverse-min "0"] [?a :val/inverse-max "n"]]
+                 [(domain-ill-formed ?a) [?a :val/kind "ref"] [?a :val/card-min "0"] [?a :val/card-max "1"]]
+                 [(domain-ill-formed ?a) [?a :val/kind "ref"] [?a :val/card-max "n"]]
+                 [(domain-ill-formed ?a) [?a :val/card-max _] [?a :val/kind ?k] [(not= ?k "ref")] [(not= ?k "refs")]]
+                 [(domain-ill-formed ?a) [?a :val/inverse-max _] [?a :val/kind ?k] [(not= ?k "ref")] [(not= ?k "refs")]]]
+     :where     [(is ?a Attribute) (domain-ill-formed ?a)]}))
 
 ;; ── reading the declarations ────────────────────────────────────────────────
 
