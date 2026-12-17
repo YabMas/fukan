@@ -1,0 +1,279 @@
+# One stack: declaring, evaluating, reasoning
+
+**Status:** direction, agreed 2026-12-17 in nido's requirements/structure/arguments session. We
+re-evaluate it once its first parts have landed. It is not yet a plan.
+
+**Why it exists:** ideas grew in several places at once: fukan's canvas and fabric, Lexicon's
+domain DSL, verdict's generative checking, and nido's claims, envision and design stages. This
+note pulls them into one coherent stack. Each library records its decisions against it.
+
+**The measure:** the coherence of the whole stack, not any one library. A library that is useful
+on its own may be a sign of clean design, but it is never a requirement. Repository boundaries
+serve the layers. The layers are what is kept.
+
+---
+
+## 1. What prompted it
+
+nido's canvas holds 1,420 Claims, all `:kind guarantee`. About 80% fix structure or mechanism,
+and many fuse an outcome with its mechanism. Two admission designs left contradicting claims on
+main (`waiters-in-order` versus `order-is-class-then-arrival`). The same contradiction also stood
+in a module docstring and a Kind docstring. Nothing could see it, because:
+
+- the design plane has no place for *what must hold* apart from *how the structure makes it hold*;
+- an element's contract is spread over its signature, its docstring, laws on its sort, and
+  floating Claim forms that cite it in brackets, and the fabric sees only the last of these;
+- nothing relates statements that answer the same question.
+
+## 2. The layering: declaring, evaluating, reasoning
+
+The stack has three layers. Each is defined by **what it relates**, and a rule says what it may
+not do.
+
+| layer | relates | produces | may never |
+|---|---|---|---|
+| **Declaring** | nothing; it states | declarations: vocabularies (kinds, relations, conditions, dynamics), instances, and every statement (requirement, guarantee, assumption, argument, decision) | hold a truth value, evaluate anything, name code |
+| **Evaluating** | one statement ↔ the world | evaluations: one verdict on one statement, recording what it read (its footprint) and how (its provenance) | combine statements, or decide what follows |
+| **Reasoning** | statement ↔ statement | standing: live / due / failing / at risk / superseded, obligations owed, who owes them | read the world, or know any package's vocabulary |
+
+Outside the core is **acting**: nido. It reads standing and decides what to do: route to the
+person or the designer, select tests, gate a landing, start an agent. It writes only declarations
+and requests only evaluations. The loop: act → declare → evaluate → reason → act.
+
+**Evaluators come in kinds, and those kinds are the formality ladder:** *computed* (a condition
+over the graph), *simulated* (verdict stepping a vocabulary's dynamics), *observed* (extraction,
+correspondence, metrology), *tested* (a suite), *judged* (an agent). The fabric doesn't care which
+evaluator produced a verdict. It cares only that the verdict is about one statement, read at one
+footprint.
+
+**Generic core versus packages** is a second axis that crosses the layers:
+
+| | core (generic) | software systems package | a project (nido) |
+|---|---|---|---|
+| declaring | the language (Lexicon); the fabric's species | Module, Operation, Kind, Band, Stratum, patterns | its canvas, its domain, its records |
+| evaluating | condition evaluation over the graph; verdict | code extraction; code↔design correspondence | review judges, tests, metrology, projections binding a domain to its system |
+| reasoning | the fabric's rules: realization, arguments, decisions, refinement, liveness | **none** | **none** |
+
+A package or project never adds reasoning. This is the "fabric fixes are generic" rule, now as a
+layer law.
+
+**One statement, three layers.** A Requirement is *declared* (statement, stakeholder, fit). Its
+fit is *evaluated* (verdict runs a scenario, giving an evaluation at a footprint). Its satisfaction
+is *reasoned* (derived through arguments over guarantees' evaluations). A Guarantee likewise is
+declared on an element, evaluated by whichever evaluator its formality allows, and reasoned into
+the standing of what rests on it.
+
+**The medium is the generic core of all three layers together:** the declaring language and the
+fabric's statement types, condition evaluation and verdict, and the fabric's reasoning. That is
+fukan. Its substrate is the graph store, and the Canvas is where its declarations are authored.
+Packages are written *in* the medium and add vocabularies and evaluators to its layers, but they
+are not part of it. Projects are expressed in it. Acting (nido) works *through* it. "Fabric"
+names the medium's reasoning layer together with the statement types it reasons over.
+
+**Repositories.** One repository with the three layers as modules, plus packages, held to these
+laws by the stack's own design check. Lexicon remains the name of the declaring language.
+
+## 3. One language: `defstructure` and Lexicon converge
+
+They are one description language that has been grown twice:
+
+| fukan `defstructure` | Lexicon |
+|---|---|
+| structure (sort) | entity |
+| `^:value` structure | value shape (`:lexicon/value true`) |
+| slot with cardinality | attribute / reference with multiplicity |
+| slot targeting a structure (a relation) | `:lexicon/ref` / `:lexicon/many` |
+| `defrelation` | `:lexicon/derived q` |
+| `law` (datalog offenders) | invariant (datalog violation) |
+| containment (`:child`) | `:lexicon/parent` |
+| `sub` | `:lexicon/kinds` (partial) |
+| `(grammar)` | `describe` |
+
+Lexicon must grow:
+- **authored instances** (it declares types; scenarios are its only data);
+- **roles and `sub`**, beyond kinds;
+- **derived relations** as first-class;
+- **planes and provenance** (which producer an instance came from);
+- **pure operations** (inputs, output, conditions that hold of them), generalizing `:lexicon/derived q`.
+
+Lexicon must keep:
+- the attribute as the unit of meaning;
+- *Maybe Not* (entity versus view);
+- parse, don't validate;
+- behaviour declared beside the entity it moves.
+
+**Decide first:** Lexicon's attribute is a *global* qualified keyword, while a fukan slot is
+*local* to its structure. The converged language picks one, or defines how one maps onto the
+other.
+
+### One condition language
+
+There is one specification of what a condition means, owned by the language, and several
+evaluators tested against it: fukan over its graph store (laws over design and code) and verdict
+in memory (a domain's world as it steps). Lexicon's principle 7 changes from "gives it no
+meaning" to "defines, never evaluates".
+
+## 4. Contracts live on elements
+
+A **clause** is a statement declared on an element, in the element's own form, the way `law`
+already sits inside a structure. The element it is declared on owns it, so floating Claims and
+bracketed citations go away.
+
+**Docstrings carry no weight.** Where a docstring carries a promise, a rule, a citation or a
+`HIDES` secret, the stack has a gap.
+
+**Formality is a ladder, and the ladder is the evidence:** prose (judged) → a Lexicon declaration
+(evaluated, e.g. by verdict) → a law over the model (computed) → a schema (checked by conformance).
+
+**Roles carry clauses.** A clause on a role binds every player of the role, like a law on a sort
+one level down. This is where the generic `Claim<T>` lives. An element's effective contract is its
+own clauses plus those of every role it plays. Owning a clause never changes structure.
+
+**Opting in** means an element is described in Lexicon. The fabric reads its clauses out of that
+description:
+
+| Lexicon form | clause | given/made |
+|---|---|---|
+| lifecycle, invariant | guarantee | made |
+| action (guard, moves, effects) | guarantee: admitted exactly when the guard holds, refused with the first failing reason, this world follows | made |
+| obligation of a made actor | guarantee (liveness) | made |
+| obligation of a given actor | assumption (an expectation) | given |
+| actor `:assumes` | assumption | given |
+| use of another model's action or invariant | rely | made target |
+| scenario | evidence, or a requirement's fit | — |
+
+Lexicon's `:lexicon/requirements` are total guards, part of an action's guarantee. They are
+renamed (`:preconditions` or `:guards`), which frees the word "requirement".
+
+## 5. Given and made: what "world" is
+
+"World" is a quality of an element, not a plane. It is **given or made relative to the model that
+declares the element**:
+
+- **Made:** its behaviour is ours to define, and it answers for its guarantees.
+- **Given:** it behaves on its own. We describe it, rely on it and want things of it.
+
+The same thing can be given in one model and made in another. `Control` is given in nido's
+domain model (an actor) and made in the blueprint (coordinator and core). A formal `Realizes` link
+then passes the domain's assumptions about it down as obligations on what realizes it.
+**External** is derived, never authored: an element is external when nothing below realizes it
+(the Person, the kernel).
+
+From the quality of what it depends on:
+- a dependency on a made element is a **Rely**, discharged by that element's guarantee;
+- a dependency on a given element is an **Assumption**, accepted and watched, unless a lower level
+  realizes the element.
+
+A law keeps the two species honest. Requirements are not on this axis.
+
+Candidate refinement, parked: given elements split into causal, biddable and lexical (from
+Problem Frames), which bears on how much confidence an assumption deserves.
+
+## 6. The fabric's vocabulary
+
+| | role | settled by |
+|---|---|---|
+| **Requirement** | optative ("must come to hold"), from a stakeholder (an actor); its fit is a Lexicon condition or scenario; its characteristic is from ISO/IEC 25010 | satisfaction, derived through arguments |
+| **Guarantee** | "I do this", on a made element | evidence at its footprint |
+| **Rely** | "I need this of a made neighbour" | discharged by a guarantee (composition) |
+| **Assumption** | "we believe the world is like this", about a given element; has a criticality and a watch | accepted by the person, then watched, never proven |
+| **Argument** | premises ⊢ target. Forms: fulfilment, composition, grounding, refinement | validity, judged |
+| **Decision** | a question, the chosen option, declined alternatives with reasons, criteria (requirements), bets (assumptions), what it introduces, what it supersedes | standing / due / superseded |
+| **Realizes** | allocation across levels; passes clauses down as obligations | — |
+
+Derived readings, never separate slots:
+- **hard or satisficed**: from the fit's shape (a predicate, or a scale with levels);
+- **functional, runtime quality or evolution quality**: from the 25010 characteristic.
+
+Refinement relates requirements to sub-requirements at one level, with a judged sufficiency
+argument, and is AND-only. Alternatives are recorded as decisions.
+
+What a requirement is about is the words its fit reads, so it needs no single subject.
+
+## 7. Lifecycle, and the guards that prevent the admission case
+
+- **One standing decision per question.** A new answer supersedes the old one, and the clauses the
+  old one introduced are retired or rehomed.
+- **Status comes from records, never from a flag.** A clause is *due* while it was introduced by a
+  decision whose code is not built yet. It is *standing* when judged true at its current footprint,
+  and *unverified* otherwise. Being on main does not mean "holds".
+- **When an assumption breaks,** the arguments grounded in it become suspect, the requirements they
+  serve are at risk, and the decisions that bet on it must be revisited.
+- **An orphan clause** (no argument rests on it, no requirement reaches it) owes "justify or retire".
+
+## 8. What it buys
+
+- **Test selection.** Changed element → clauses at stake → arguments resting on them →
+  requirements → the evidence attached to each. A change to one admission launcher selects that
+  launcher's clause instance and the "no heavy start bypasses the gate" requirement, and nothing
+  about fit maths, ordering or pressure. The nightly full run is the backstop for incomplete
+  arguments.
+- **Formal checking of design intent.** Admission's ordering becomes an invariant on the Waiter
+  lifecycle that verdict holds the code to. A redesign is an edit to that invariant, not a second
+  sentence beside the first.
+- **Review stages, one job each.** Design converge judges validity, implementation review judges
+  premise truth, landing reads both back.
+
+## 9. Rollout
+
+Fall forward: each step is one landing that is observable on its own, with a look-back. The
+layer laws let the layers be built in any order, so the order goes by value and risk. Reasoning
+comes first, because the admission problem and test selection need it and it doesn't wait on the
+language.
+
+1. **Establish the direction.** This note lands in fukan's `doc/`. Declaring the three layers as
+   bands in fukan's own canvas waits for step 5, when the code is arranged along them; declaring
+   them earlier would only state violations.
+2. **The fabric's species, on today's `defstructure` (fukan).** Claim splits into Guarantee and
+   Rely; Requirement, Assumption and Decision are added; refinement becomes an argument form;
+   status readings (due / standing / superseded, orphans, one standing decision per question).
+   All generic. The pin advances.
+3. **Admission pilot (nido).** Requirements O1–O7 with their refinement; the decisions (waiter
+   order, an unmeasured kind's request), which needs the separate repair to have chosen; the
+   host's assumptions; a HeavyLauncher role with its clause; the arguments. Plus a read-only
+   selection reading: "what a change to this element puts at stake". Look-back after two weeks of
+   workstreams in the area.
+4. **Clauses on elements (fukan canvas).** Clauses are declared inside element forms, and the
+   enclosing form owns them. Admission's clauses move in. A law refuses bracketed citations, so a
+   docstring carries no weight.
+5. **The declaring language converges.** Lexicon moves into the repository as the declaring
+   layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is taken. `defstructure` is re-expressed in Lexicon
+   or compiled from it. The fabric's species are re-declared in it (small by then).
+6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
+   graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
+   domain-model run reports evaluations into the fabric. Admission's Waiter lifecycle is declared
+   with the ordering invariant verdict holds `decide` to.
+7. **Given and made.** Actor generalized into the given quality; the Rely/Assumption law;
+   `Control` realized below the domain.
+
+**Already moving.** Several fukan pieces fit the plan. #89 (computed roles) gives a role its
+players by description, which step 3's HeavyLauncher needs. The Lexicon-domain stack (#84–#88)
+reads a Lexicon domain into the graph as facts. #86 realizes an action's `:enacts` command by the
+`defmethod` that carries it out, the first half of step 6's `:enacts` → `Realizes`. Reading
+declarations in as facts is a sound interim form of step 5: the medium already holds
+Lexicon-declared instances, before Lexicon is the language they are written in.
+
+Migration of nido's other claims follows step 3's pattern, area by area as workstreams touch them,
+never as a sweep. For each claim: a pure outcome → a Requirement; a fused claim → split, with an
+argument linking the parts; a rule copied per owner → a clause on a role, or a law; "not about
+the system" → evidence, a workstream deliverable, or a Decision's rationale. Test selection, the
+testing arc's consumer, starts gating only once step 3's reading has proven out against full runs.
+
+## 10. Open
+
+- Attribute scope (§3). fukan authors slots locally but stores them globally and unqualified
+  (`:val/<slot>`, `:rel/kind`). `canvas/levels.clj` had to rename `:plane` to `:produced-on` to
+  dodge a collision with the kernel's `:val/plane`. Candidate: author locally, mean the attribute
+  qualified by its declaring sort (`:task/done?`, Lexicon's own entity convention); species
+  inherit their genus's attributes, and an attribute shared across unrelated sorts lives on a role.
+  Check against the reason fukan went local.
+- How a model declares which elements it takes as given: Lexicon's actor, generalized?
+- Whether the causal/biddable/lexical refinement earns its place.
+- Whether `:enacts` → `Realizes` is the first concrete cross-layer step.
+
+## Prior art
+
+Jackson's Problem Frames (W, S ⊢ R; given domains); KAOS (goals, refinement, expectations);
+rely–guarantee reasoning (Jones) and assume–guarantee contracts; GSN safety cases; design rationale
+(QOC/IBIS, ADRs); ISO/IEC/IEEE 29148 and ISO/IEC 25010; Planguage (Gilb) for fit criteria;
+architecture fitness functions; MOF's model levels; Wlaschin and *Maybe Not* (Lexicon's heritage).

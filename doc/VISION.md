@@ -6,7 +6,8 @@
 design principles (the mechanics-only core, per-project vocabulary, the build
 pipeline). [THEORY.md](./THEORY.md) names the theoretical foundations every
 mechanism instantiates. [MODEL.md](./MODEL.md) holds the substrate spec.
-[DECISIONS.md](./DECISIONS.md) preserves the decision trace.
+[DECISIONS.md](./DECISIONS.md) preserves the decision trace. [STACK.md](./STACK.md) sets the direction of the whole stack — declaring, evaluating,
+reasoning — that fukan, Lexicon and verdict converge on.
 
 ---
 
