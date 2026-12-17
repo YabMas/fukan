@@ -6,13 +6,17 @@
 
    | form          | target                                             | premises                    |
    |---------------|----------------------------------------------------|-----------------------------|
-   | `composition` | a guarantee of the owner, or an assumption of one of its parts | guarantees of its parts |
-   | `fulfilment`  | an obligation the owner carries (an `Obligation`)  | the owner's own guarantees  |
-   | `grounding`   | an assumption of the owner                         | guarantees of concepts      |
+   | `composition` | a guarantee of the owner, or a rely of one of its parts | guarantees of its parts |
+   | `fulfilment`  | an obligation the owner carries (an `Obligation`)  | the owner's own guarantees, and world assumptions (any owner's) |
+   | `grounding`   | a rely of the owner                                | world assumptions, one or more |
+   | `refinement`  | a requirement of the owner                         | requirements, one or more   |
 
-   Concepts arrive in a later phase, so a grounding is declared and its premises are refused
-   (no premise can be a concept's guarantee yet). Minted justifications (adoption, permission) are
-   out of this phase.
+   A fulfilment is Jackson's W, S ⊢ R: the realizer's specification, with what it believes of the
+   world, establishes what was asked of it. A grounding rests a rely on beliefs about the world. A
+   refinement narrows a requirement into requirements that together establish it — AND only: it is
+   met as any justification is, when its own verdict holds and every premise is met (doc/STACK.md
+   §6). A rely here is a `Rely`, or a bare claim of kind \"assumption\" (`fabric-rely`). Minted
+   justifications (adoption, permission) are out of this phase.
 
    A justification may be read from any number of `:perspective`s and must hold from each: a
    composition's parts are then the owner's parts seen from every one of them
@@ -30,7 +34,7 @@
   {:owner       Any
    :target      Any
    :premises    [:* Claim]
-   :form        [:enum "composition" "fulfilment" "grounding"]
+   :form        [:enum "composition" "fulfilment" "grounding" "refinement"]
    :perspective [:* Any]}
 
   (law "L5 — a justification's target is not among its premises"
@@ -38,12 +42,21 @@
      :offenders [?j]
      :where [(target ?j ?t) (fabric-premise ?j ?i ?t)]})
 
-  (law "L5 — every premise is a guarantee"
+  (law "L5 — every premise is a guarantee, or a world assumption in a fulfilment or a grounding, or a requirement in a refinement"
     {:key :fabric/premise-not-guarantee
      :offenders [?j ?p]
-     :where [(fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]})
+     ;; one body per form, each negating unary relations only — never a pairing of a premise with
+     ;; what it may be
+     :rules [[(unfit-premise ?j ?p) [?j :val/form "composition"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
+             [(unfit-premise ?j ?p) [?j :val/form "fulfilment"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+              (not (fabric-world-assumption ?p))]
+             [(unfit-premise ?j ?p) [?j :val/form "grounding"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+              (not (fabric-world-assumption ?p))]
+             [(unfit-premise ?j ?p) [?j :val/form "refinement"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+              (not (fabric-requirement ?p))]]
+     :where [(unfit-premise ?j ?p)]})
 
-  (law "L5 — a composition argues a guarantee of its owner, or an assumption of one of the owner's parts, from guarantees of its parts"
+  (law "L5 — a composition argues a guarantee of its owner, or a rely of one of the owner's parts, from guarantees of its parts"
     {:key :fabric/composition-form
      :offenders [?j]
      ;; the owner's parts are read from each of the justification's perspectives, if it has any —
@@ -51,9 +64,9 @@
      ;; domain, never a pairing of justifications with parts
      :rules [[(fits ?j) (fabric-justification-owner ?j ?w) (target ?j ?t) (fabric-guarantee ?t) (fabric-claim-owner ?t ?w)]
              [(fits ?j) (fabric-justification-owner ?j ?w) (not (fabric-perspectival ?j)) (target ?j ?t)
-              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part ?p ?w)]
+              (fabric-rely ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part ?p ?w)]
              [(fits ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (target ?j ?t)
-              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part-from ?p ?w ?q)]
+              (fabric-rely ?t) (fabric-claim-owner ?t ?p) (fabric-unit-part-from ?p ?w ?q)]
              [(stray ?j) (fabric-justification-owner ?j ?w) (not (fabric-perspectival ?j)) (fabric-premise ?j ?i ?g)
               (fabric-claim-owner ?g ?p) (not (fabric-unit-part ?p ?w))]
              [(stray ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (fabric-premise ?j ?i ?g)
@@ -61,26 +74,37 @@
              [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
              [(unfit ?j) (stray ?j)]
              [(unfit ?j) (fabric-perspective-of ?j ?q) (fabric-justification-owner ?j ?w) (target ?j ?t)
-              (fabric-assumption ?t) (fabric-claim-owner ?t ?p) (not (fabric-unit-part-from ?p ?w ?q))]]
+              (fabric-rely ?t) (fabric-claim-owner ?t ?p) (not (fabric-unit-part-from ?p ?w ?q))]]
      :where [(is ?j ::Justification) [?j :val/form "composition"] (unfit ?j)]})
 
-  (law "L5 — a fulfilment argues an obligation its owner carries, from the owner's own guarantees"
+  (law "L5 — a fulfilment argues an obligation its owner carries, from the owner's own guarantees and world assumptions"
     {:key :fabric/fulfilment-form
      :offenders [?j]
      :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?o) (fabric-names-obligation ?o ?l ?c)
               (fabric-obligation-owner ?l ?c ?u)]
-             [(stray ?j) (fabric-justification-owner ?j ?u) (fabric-premise ?j ?i ?g) (not (fabric-claim-owner ?g ?u))]
+             [(stray ?j) (fabric-justification-owner ?j ?u) (fabric-premise ?j ?i ?g) (not (fabric-claim-owner ?g ?u))
+              (not (fabric-world-assumption ?g))]
              [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
              [(unfit ?j) (stray ?j)]]
      :where [(is ?j ::Justification) [?j :val/form "fulfilment"] (unfit ?j)]})
 
-  (law "L5 — a grounding argues an assumption of its owner, from guarantees of concepts (none exist in this phase)"
+  (law "L5 — a grounding argues a rely of its owner from one or more world assumptions"
     {:key :fabric/grounding-form
      :offenders [?j]
-     :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?t) (fabric-assumption ?t) (fabric-claim-owner ?t ?u)]
+     :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?t) (fabric-rely ?t) (fabric-claim-owner ?t ?u)]
              [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
-             [(unfit ?j) (fabric-premised ?j)]]
+             [(unfit ?j) (is ?j ::Justification) (not (fabric-premised ?j))]
+             [(unfit ?j) (fabric-premise ?j ?i ?p) (not (fabric-world-assumption ?p))]]
      :where [(is ?j ::Justification) [?j :val/form "grounding"] (unfit ?j)]})
+
+  (law "L5 — a refinement argues a requirement of its owner from one or more requirements"
+    {:key :fabric/refinement-form
+     :offenders [?j]
+     :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?t) (fabric-requirement ?t) (fabric-claim-owner ?t ?u)]
+             [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
+             [(unfit ?j) (is ?j ::Justification) (not (fabric-premised ?j))]
+             [(unfit ?j) (fabric-premise ?j ?i ?p) (not (fabric-requirement ?p))]]
+     :where [(is ?j ::Justification) [?j :val/form "refinement"] (unfit ?j)]})
 
   (law "L6 — support is well-founded: no claim supports itself through justifications"
     {:scope :global

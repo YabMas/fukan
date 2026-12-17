@@ -1,0 +1,196 @@
+(ns fukan.fabric.admission-test
+  "The statement types, refinement and decisions on their reference model
+   (`fukan.fabric.admission-model`). Every expected status is written here by hand, from the
+   model's own statements — never read back from the engine. A law test plants ONE break beside
+   the good model and expects exactly its law to fire."
+  (:require [clojure.test :refer [deftest is testing]]
+            [fukan.cozo.law :as law]
+            [fukan.cozo.query :as cq]
+            [fukan.fabric.admission-model :as am]
+            [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.support :as f]))
+
+(def ^:private good 'fukan.fabric.admission-test.good)
+
+(defn- build
+  "The model in `ns-sym` with `extra` forms beside it, and its ledger with `more` records (a
+   function of the ledger-less db) beside the good one's."
+  ([ns-sym] (build ns-sym [] (constantly [])))
+  ([ns-sym extra more]
+   (let [nss (am/model! ns-sym extra)
+         db0 (f/build nss [])]
+     (f/build nss (into (am/ledger ns-sym db0) (more db0))))))
+
+(defonce ^:private model (delay (build good)))
+
+(defn- db [] @model)
+
+(defn- violations
+  "`#{[law-key #{offender-name …}]}` of `db`."
+  [db]
+  (set (for [v (law/check db)]
+         [(:key v) (set (for [row (:offenders v), e row] (:entity/name (cq/entity db e))))])))
+
+(defn- planted
+  "The laws `forms`, planted beside the good model in `ns-sym`, offend."
+  [ns-sym forms]
+  (violations (f/build (am/model! ns-sym forms) [])))
+
+(deftest the-good-model-checks-clean
+  (is (= #{} (violations (db)))))
+
+(deftest statement-types
+  (testing "each species reads as its type; a world assumption is an assumption, and so is a rely"
+    (is (= #{"gate-reserves" "gate-fifo" "launcher-asks"} (f/names (db) :guarantee)))
+    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock"} (f/names (db) :rely)))
+    (is (= #{"memavail-good" "starts-rare"} (f/names (db) :world-assumption)))
+    (is (= #{"never-down" "begins-when-fits" "room-spares-work" "waiting-ordered" "told-at-once"}
+           (f/names (db) :requirement)))
+    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock" "memavail-good" "starts-rare"}
+           (f/names (db) :assumption)))))
+
+(deftest met-and-due-per-type
+  (testing "live: requirements that hold; a refinement's parts; world assumptions accepted at their
+            digest; relies discharged by composition, grounded, or only accepted"
+    (is (= #{"begins-when-fits" "room-spares-work" "memavail-good" "starts-rare" "gate-reserves"
+             "gate-fifo" "launcher-asks" "gate-sees-every-start" "gate-free-is-real" "gate-clock"}
+           (f/names (db) :live))))
+  (testing "due: a requirement nothing holds; a refined requirement waiting on a part"
+    (is (= #{"never-down" "waiting-ordered" "told-at-once"} (f/names (db) :due)))
+    (is (= #{"waiting-ordered" "told-at-once"} (f/names (db) :rootcause)))
+    (is (= #{"never-down"} (f/names (db) :waiting)))))
+
+(deftest obligations-per-type
+  (testing "the link passes the refined requirement's parts and the world assumption about what it
+            realizes; a fulfilment resting on a world assumption meets one, evidence another"
+    (is (= #{["r-gate" "begins-when-fits"] ["r-gate" "room-spares-work"] ["r-gate" "waiting-ordered"]
+             ["r-gate" "starts-rare"]}
+           (f/pairs (db) :obligation)))
+    (is (= #{["r-gate" "begins-when-fits"] ["r-gate" "room-spares-work"]} (f/pairs (db) :live-ob))))
+  (testing "an obligation from a world assumption is never met by acceptance: given above, made below"
+    (is (contains? (f/pairs (db) :accepted-ob) ["r-gate" "starts-rare"]))
+    (is (= #{["r-gate" "waiting-ordered"] ["r-gate" "starts-rare"]} (f/pairs (db) :due-ob)))))
+
+(deftest a-broken-assumption
+  (let [db (build 'fukan.fabric.admission-test.broken []
+                  (fn [db0] [(f/evidence db0 "e-memavail" (am/id 'fukan.fabric.admission-test.broken "memavail-good")
+                                         :fails 30)]))
+        r  (liveness/report db {:code? false})
+        row (fn [nm] (first (filter #(= (am/id 'fukan.fabric.admission-test.broken nm) (:node %)) (:nodes r))))]
+    (testing "failing truth evidence on an accepted assumption breaks it: its watch tripped"
+      (is (= #{"memavail-good"} (f/names db :broken)))
+      (is (= {:status :due :species :assumption :root-cause true :why [{:because :broken}]}
+             (select-keys (row "memavail-good") [:status :species :root-cause :why]))))
+    (testing "what rests on it is due: the rely grounded in it, the obligation fulfilled from it"
+      (is (= #{"never-down" "waiting-ordered" "told-at-once" "memavail-good" "gate-free-is-real"}
+             (f/names db :due)))
+      (is (contains? (f/pairs db :due-ob) ["r-gate" "begins-when-fits"])))
+    (testing "the decision betting on it is to be revisited"
+      (is (= #{["waiter-order" "memavail-good"]} (f/pairs db :decision-revisit)))
+      (is (= ["fukan.fabric.admission-test.broken/memavail-good"]
+             (:revisit (first (filter #(= "fukan.fabric.admission-test.broken/waiter-order" (:decision %))
+                                      (:decisions r)))))))))
+
+(deftest an-unaccepted-assumption
+  (testing "with no acceptance, a world assumption is due as unaccepted, never failed"
+    (let [nss (am/model! 'fukan.fabric.admission-test.unaccepted)
+          r   (liveness/report (f/build nss []) {:code? false})
+          row (first (filter #(= (am/id 'fukan.fabric.admission-test.unaccepted "memavail-good") (:node %))
+                             (:nodes r)))]
+      (is (= {:status :due :why [{:because :unaccepted}]} (select-keys row [:status :why]))))))
+
+(deftest decisions
+  (testing "both decisions stand; one is due, as the gate it introduced owns something due"
+    (is (= #{"waiter-order" "gate-place"} (f/names (db) :standing)))
+    (is (= #{"gate-place"} (f/names (db) :decision-due)))
+    (is (empty? (f/pairs (db) :decision-revisit)))
+    (is (empty? (f/names (db) :retired))))
+  (testing "a decision that supersedes another retires what only the old one introduced"
+    (let [ns 'fukan.fabric.admission-test.superseded
+          db (f/build (am/model! ns '[(Guarantee gate-smallest "The gate admits the smallest waiting start first."
+                                        {:owner gate :reads [gate] :source "judged"})
+                                      (Decision waiter-order-2 "Smallest first, after all."
+                                        {:question "In what order are waiting starts admitted?" :chosen "smallest first"
+                                         :supersedes waiter-order :introduces [gate-smallest]})])
+                      [])
+          r  (liveness/report db {:code? false})]
+      (is (= #{} (violations db)))
+      (is (= #{"waiter-order"} (f/names db :superseded)))
+      (is (= #{"gate-fifo"} (f/names db :retired)))
+      (is (= [(am/id ns "gate-fifo")] (get-in r [:flags :retired])))
+      (is (= :superseded (:status (first (filter #(= (am/id ns "waiter-order") (:decision %)) (:decisions r)))))))))
+
+(deftest laws-fire-on-their-planted-break
+  (testing "a bare claim states its kind"
+    (is (= #{[:fabric/claim-kindless #{"kindless"}]}
+           (planted 'fukan.fabric.admission-test.kindless
+                    '[(Claim kindless "A claim of no kind." {:owner gate :reads [gate] :source "judged"})]))))
+  (testing "a typed claim's kind agrees with its type"
+    (is (= #{[:fabric/species-kind-disagrees #{"mislabelled" "kinded-requirement"}]}
+           (planted 'fukan.fabric.admission-test.mislabelled
+                    '[(Guarantee mislabelled "A guarantee said to be an assumption."
+                        {:owner gate :reads [gate] :source "judged" :kind "assumption"})
+                      (Requirement kinded-requirement "A requirement said to be a guarantee."
+                        {:owner gate :reads [gate] :source "judged" :kind "guarantee"
+                         :characteristic "reliability" :fit "It does."})]))))
+  (testing "a fulfilment rests on guarantees and world assumptions — never on a rely"
+    (is (= #{[:fabric/premise-not-guarantee #{"fulfil-from-rely" "gate-clock"}]}
+           (planted 'fukan.fabric.admission-test.premise
+                    '[(Justification fulfil-from-rely "Room is spared because the clock is monotonic."
+                        {:owner gate :target (Obligation {:link r-gate :claim room-spares-work})
+                         :premises [gate-clock] :form "fulfilment"})]))))
+  (testing "a grounding has a premise, and every premise is a world assumption"
+    (is (= #{[:fabric/grounding-form #{"ground-bare" "ground-on-guarantee"}]}
+           (planted 'fukan.fabric.admission-test.grounding
+                    '[(Justification ground-bare "The clock is monotonic, on no ground."
+                        {:owner gate :target gate-clock :premises [] :form "grounding"})
+                      (Justification ground-on-guarantee "The clock is monotonic, as the gate reserves."
+                        {:owner gate :target gate-clock :premises [gate-reserves] :form "grounding"})]))))
+  (testing "a refinement argues a requirement of its owner from requirements"
+    (is (= #{[:fabric/refinement-form #{"refine-guarantee" "refine-from-guarantee"}]}
+           (planted 'fukan.fabric.admission-test.refinement
+                    '[(Justification refine-guarantee "First come, first served, as nothing starves."
+                        {:owner gate :target gate-fifo :premises [waiting-ordered] :form "refinement"})
+                      (Justification refine-from-guarantee "The machine stays up, as the gate reserves."
+                        {:owner HeavyStart :target never-down :premises [gate-reserves] :form "refinement"})]))))
+  (testing "one standing decision per question"
+    (is (= #{[:fabric/decision-question-twice #{"waiter-order" "waiter-rival"}]}
+           (planted 'fukan.fabric.admission-test.rival
+                    '[(Decision waiter-rival "Smallest first."
+                        {:question "In what order are waiting starts admitted?" :chosen "smallest first"})]))))
+  (testing "a decision supersedes only one on its own question"
+    (is (= #{[:fabric/supersedes-foreign-question #{"moved" "waiter-order"}]}
+           (planted 'fukan.fabric.admission-test.foreign
+                    '[(Decision moved "The launcher decides."
+                        {:question "Who decides admission?" :chosen "the launcher" :supersedes waiter-order})]))))
+  (testing "supersession is acyclic"
+    (is (= #{[:fabric/supersession-cyclic #{"turn-a" "turn-b"}]}
+           (planted 'fukan.fabric.admission-test.cyclic
+                    '[(declare turn-b)
+                      (Decision turn-a "A." {:question "Whose turn is it?" :chosen "A" :supersedes turn-b})
+                      (Decision turn-b "B." {:question "Whose turn is it?" :chosen "B" :supersedes turn-a})])))))
+
+(deftest the-reading
+  (let [r   (liveness/report (db) {:code? false})
+        ns  (name good)
+        row (fn [nm] (first (filter #(= (am/id good nm) (:node %)) (:nodes r))))]
+    (testing "every claim row names its statement type"
+      (is (= {"never-down" :requirement "gate-fifo" :guarantee "gate-clock" :rely "memavail-good" :assumption}
+             (into {} (for [nm ["never-down" "gate-fifo" "gate-clock" "memavail-good"]]
+                        [nm (:species (row nm))])))))
+    (testing "the new flags"
+      (is (= {:unallocated [(am/id good "told-at-once")]
+              :accepted-relies [(am/id good "gate-clock")]
+              :retired []
+              :unfit-requirements [(am/id good "told-at-once")]}
+             (select-keys (:flags r) [:unallocated :accepted-relies :retired :unfit-requirements]))))
+    (testing "every decision, with its standing, whether it is due, and what to revisit"
+      (is (= [{:decision (str ns "/gate-place") :question "Where is admission decided?"
+               :status :standing :due true :revisit []}
+              {:decision (str ns "/waiter-order") :question "In what order are waiting starts admitted?"
+               :status :standing :due false :revisit []}]
+             (:decisions r))))
+    (testing "the text shows the decisions"
+      (is (re-find #"decision \S+/gate-place: standing due" (liveness/text r))))
+    (testing "due requirements count as due: the verb answers 1"
+      (is (false? (liveness/quiet? r))))))
