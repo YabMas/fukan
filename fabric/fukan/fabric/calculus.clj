@@ -31,7 +31,7 @@
   (:require [fukan.canvas.core.structure :refer [defrelation]]
             [fukan.fabric.level]
             [fukan.fabric.generic]
-            [fukan.fabric.claim :refer [Claim]]
+            [fukan.fabric.claim :refer [Claim Rely]]
             [fukan.fabric.realizes :refer [Realizes]]
             [fukan.fabric.justification :refer [Justification]]
             [fukan.fabric.ledger :refer [Evidence Rebuttal Acceptance]]))
@@ -198,19 +198,32 @@
   [(fabric-premise-first ?j ?i ?p) (fabric-met ?p)]
   [(fabric-met-through ?j ?h) (fabric-premise-next ?j ?h ?i) (fabric-premise ?j ?i ?p) (fabric-met ?p)])
 
+(defrelation :fabric-broken
+  "The world assumption `?x` is BROKEN: its latest valid truth evidence fails — its watch tripped.
+   An assumption is accepted, never proven; evidence on it can only say it no longer holds."
+  [?x]
+  [(fabric-world-assumption ?x) (identity ?x ?s) (fabric-latest ?s "truth" ?e) [?e :val/verdict "fails"]])
+
 (defrelation :fabric-met
   "`met(x)` for a justification or a claim.
 
    A justification: its own verdict holds, it is unrebutted, and every premise is met.
-   A guarantee: unrebutted, not compound, and it holds or a justification for it is met.
-   An assumption: unrebutted, not compound, and a justification for it is met or a person accepted it."
+   A guarantee or a requirement: unrebutted, not compound, and it holds or a justification for it
+   is met.
+   A rely: unrebutted, not compound, and a justification for it is met or a person accepted it.
+   A world assumption: unrebutted, not compound, accepted at its current digest and not broken —
+   never by a justification."
   [?x]
   [(is ?x Justification) (fabric-holds ?x) (not (fabric-rebutted ?x)) (not (fabric-premised ?x))]
   [(is ?x Justification) (fabric-holds ?x) (not (fabric-rebutted ?x)) (fabric-premise-last ?x ?i) (fabric-met-through ?x ?i)]
   [(fabric-guarantee ?x) (fabric-holds ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
   [(fabric-guarantee ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
-  [(fabric-assumption ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
-  [(fabric-assumption ?x) (fabric-accepted ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))])
+  [(fabric-requirement ?x) (fabric-holds ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-requirement ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-rely ?x) (fabric-justified ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-rely ?x) (fabric-accepted ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))]
+  [(fabric-world-assumption ?x) (fabric-accepted ?x) (not (fabric-rebutted ?x)) (not (fabric-compound ?x))
+   (not (fabric-broken ?x))])
 
 (defrelation :fabric-justified
   "`justified(ν)` for a claim: some justification targeting it is met."
@@ -222,14 +235,25 @@
   [?l ?c]
   [(target ?j ?o) (is ?j Justification) (fabric-names-obligation ?o ?l ?c) (fabric-met ?j)])
 
+(defrelation :fabric-owed
+  "An obligation passed down from the claim `?c` is OWED by the realizer — met by holding or by an
+   argument, never by acceptance: `?c` is a guarantee, a requirement, or a world assumption. A
+   belief about an element given at one level and realized below is something the realizer must
+   guarantee (doc/STACK.md §5: given above, made below)."
+  [?c]
+  [(fabric-guarantee ?c)]
+  [(fabric-requirement ?c)]
+  [(fabric-world-assumption ?c)])
+
 (defrelation :fabric-met-ob
-  "`met(ω)`: unrebutted, and — for an obligation from a guarantee — it holds or is justified; from
-   an assumption, it is justified or accepted. (Adoption and permission are out of this phase.)"
+  "`met(ω)`: unrebutted, and — for an obligation from a guarantee, a requirement or a world
+   assumption (`owed`) — it holds or is justified; from a rely, it is justified or accepted.
+   (Adoption and permission are out of this phase.)"
   [?l ?c]
-  [(fabric-obligation ?l ?c) (fabric-guarantee ?c) (fabric-holds-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
-  [(fabric-obligation ?l ?c) (fabric-guarantee ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
-  [(fabric-obligation ?l ?c) (fabric-assumption ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
-  [(fabric-obligation ?l ?c) (fabric-assumption ?c) (fabric-accepted-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))])
+  [(fabric-obligation ?l ?c) (fabric-owed ?c) (fabric-holds-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-owed ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-rely ?c) (fabric-justified-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))]
+  [(fabric-obligation ?l ?c) (fabric-rely ?c) (fabric-accepted-ob ?l ?c) (not (fabric-rebutted-ob ?l ?c))])
 
 ;; ── statuses (§8.3) ──────────────────────────────────────────────────────────
 
@@ -378,6 +402,35 @@
    account for — declare it, or make it private."
   [?f]
   [(fabric-itemized ?n) (contains ?n ?f) [?f :val/private false] (not-join [?f] (fabric-realizes-link ?f ?y))])
+
+(defrelation :fabric-refined
+  "The requirement `?c` is the target of a refinement."
+  [?c]
+  [(target ?j ?c) (is ?j Justification) [?j :val/form "refinement"]])
+
+(defrelation :fabric-passed-down
+  "Some formal link passes the claim `?c` down as an obligation."
+  [?c]
+  [(fabric-obligation ?l ?c)])
+
+(defrelation :fabric-unallocated
+  "A wanted requirement neither refined into narrower ones nor passed down by any formal link:
+   nothing below it answers for it yet."
+  [?c]
+  [(fabric-requirement ?c) (fabric-wanted ?c) (not (fabric-refined ?c)) (not (fabric-passed-down ?c))])
+
+(defrelation :fabric-accepted-rely
+  "A `Rely` met only by acceptance — no justification for it is met. A rely should be discharged,
+   so this is a smell, not a failure. A bare claim of kind \"assumption\" — a rely by today's
+   reading — is never listed: before the statement types, acceptance was how an assumption was
+   meant to be met."
+  [?c]
+  [(is ?c Rely) (fabric-met ?c) (not (fabric-justified ?c))])
+
+(defrelation :fabric-unfit
+  "A requirement that states no `:fit` — how one would tell it holds — is not ready to accept."
+  [?c]
+  [(fabric-requirement ?c) (not-join [?c] [?c :val/fit ?f])])
 
 (defrelation :fabric-computed-unanswered
   "A computed claim no rule answers — neither held nor failed."

@@ -5,17 +5,24 @@
 
    The answer, as data:
 
-     {:nodes  [{:node :name :kind :level :status :root-cause :why} …]   ; every wanted or moot node
+     {:nodes  [{:node :name :kind :species :level :status :root-cause :why} …]   ; every wanted or moot node
       :units  [{:unit :name :activated :exposed :reoriented} …]
       :generics [{:generic :holder :doc :instances :formed :compound} …]
+      :decisions [{:decision :question :status :due :revisit} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
-               :unresolved}
+               :unresolved :unallocated :accepted-relies :retired :unfit-requirements}
       :counts {…}}
 
    `:status` is `:live`, `:due` or `:moot`. A due node says WHY: `:compound`, `:failed`,
    `:rebutted` (naming the rebuttals), `:premise-not-met` (naming the justification and the
    premises), `:no-valid-evidence`, `:unaccepted` (an assumption nothing justifies and no one
-   accepted), `:unanswered` (a computed claim no rule answers). `:root-cause` says whether its
+   accepted), `:broken` (a world assumption whose latest truth evidence fails — its watch tripped),
+   `:unanswered` (a computed claim no rule answers).
+
+   A claim row's `:species` is its statement type (`:guarantee`, `:rely`, `:assumption` — a world
+   assumption — or `:requirement`), or `:claim` for a bare one typed by its `:kind` alone.
+   `:decisions` lists every `Decision`: `:standing` or `:superseded`, whether something it
+   introduced is `:due`, and the world assumptions it bets on that are not met (`:revisit`). `:root-cause` says whether its
    failure is its own (§8.5). A claim read from perspectives carries `:perspectives`, their ids, and
    its `:footprint` is traced from them. An instance of a generic carries `:instance-of`, and its
    footprint holds the generic. Read with code, every claim row says whether its footprint holds
@@ -31,7 +38,9 @@
    it is reported `:unread` — never `:due` — and listed under that flag.
 
    The flags are READINGS in this phase, never laws: unassigned, compound and unformed claims, L10
-   relevance, orphan ledger records. An unformed claim carries the MECHANICAL SIGNS a form judge
+   relevance, orphan ledger records; requirements nothing below answers for (`:unallocated`) or
+   that state no fit (`:unfit-requirements`), relies met only by acceptance (`:accepted-relies`),
+   and what only superseded decisions introduced (`:retired`). An unformed claim carries the MECHANICAL SIGNS a form judge
    would look at — several sentences, clauses joined by a conjunction — computed from its text,
    never a verdict."
   (:require [clojure.java.io :as io]
@@ -239,8 +248,27 @@
         obs      (into {} (for [[rel status] [['live-ob :live] ['due-ob :due] ['moot-ob :moot]]]
                             [status (two db rel)]))
         unit-of  {:activated (one db 'activated) :exposed (one db 'exposed) :reoriented (one db 'reoriented)}
-        flagged  {:unassigned (one db 'unassigned) :irrelevant (one db 'irrelevant)
-                  :orphans (one db 'orphan) :unaccounted (one db 'unaccounted)}
+        ;; the statement types: asked once, and the readings only they answer asked only when the
+        ;; model holds a typed claim — a model of bare claims reads as it did before the types
+        species  (into {} (for [[c t] (q db '[:find ?c ?t :in $ % :where (fabric-typed-claim ?c)
+                                                [?c :structure/of ?t]])]
+                            ;; the sort's tag, stored as its string: `:fukan.fabric.claim/Rely` → `:rely`
+                            [c (keyword (str/lower-case (peek (str/split (str t) #"/"))))]))
+        typed?   (seq species)
+        world    (into #{} (keep (fn [[c sp]] (when (= :assumption sp) c))) species)
+        broken   (if (seq world) (one db 'broken) #{})
+        decided  (q db '[:find ?d ?q :in $ % :where (is ?d :fukan.fabric.decision/Decision)
+                         [?d :val/question ?q]])
+        flagged  (cond-> {:unassigned (one db 'unassigned) :irrelevant (one db 'irrelevant)
+                          :orphans (one db 'orphan) :unaccounted (one db 'unaccounted)
+                          :unallocated #{} :accepted-relies #{} :unfit-requirements #{} :retired #{}}
+                   typed?       (assoc :unallocated (one db 'unallocated)
+                                       :accepted-relies (one db 'accepted-rely)
+                                       :unfit-requirements (one db 'unfit))
+                   (seq decided) (assoc :retired (one db 'retired)))
+        superseded (if (seq decided) (one db 'superseded) #{})
+        decision-due (if (seq decided) (one db 'decision-due) #{})
+        revisit  (if (seq decided) (grouped (two db 'decision-revisit)) {})
         ;; every entity a row names is read whole, all of them together: the reading's queries do
         ;; not grow with the claims, arguments, obligations or units it holds
         known    (cq/entities db (distinct (concat claims (map first justs) (map second justs)
@@ -248,7 +276,8 @@
                                                    (mapcat rest serves) (mapcat val named-ob)
                                                    (mapcat #(apply concat (val %)) obs)
                                                    (mapcat val unit-of) (mapcat val flagged)
-                                                   compound unanswered
+                                                   compound unanswered (map first decided)
+                                                   (mapcat val revisit)
                                                    (vals instance-of) (mapcat identity generics))))
         ent      (memoize (fn [e] (or (get known e) (cq/entity db e))))
         ident    (fn [e] {:id (:entity/id (ent e)) :name (:entity/name (ent e))})
@@ -265,7 +294,8 @@
         why      (fn [x]
                    (let [w (cond-> []
                              (compound x)   (conj {:because :compound})
-                             (failed x)     (conj {:because :failed})
+                             (broken x)     (conj {:because :broken})
+                             (and (failed x) (not (world x))) (conj {:because :failed})
                              (rebut x)      (conj {:because :rebutted :by (vec (sort (rebut x)))})
                              (waiting x)    (into (for [[j ps] (waiting x)]
                                                     {:because :premise-not-met :justification j
@@ -277,7 +307,8 @@
                        (not (holds x))     [{:because :no-valid-evidence}]
                        :else               [])))
         claim-row (fn [x status]
-                    (cond-> (merge (ident x) {:kind :claim :status status :doc (:entity/doc (ent x))})
+                    (cond-> (merge (ident x) {:kind :claim :species (species x :claim) :status status
+                                              :doc (:entity/doc (ent x))})
                       (assumption x)  (assoc :assumption true)
                       (computed x)    (assoc :computed true)
                       (level x)       (assoc :level (level x))
@@ -358,10 +389,26 @@
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
                   :unresolved          (vec (sort (distinct (map first (q db '[:find ?i :in $ % :where
-                                                                              (fabric-unresolved ?x) [?x :val/id ?i]])))))}
+                                                                              (fabric-unresolved ?x) [?x :val/id ?i]])))))
+                  ;; a wanted requirement nothing below answers for: neither refined nor passed down
+                  :unallocated         (named (:unallocated flagged))
+                  ;; a rely met only by acceptance — a rely should be discharged
+                  :accepted-relies     (named (:accepted-relies flagged))
+                  ;; what only superseded decisions introduced: remove it, or rehome it
+                  :retired             (named (:retired flagged))
+                  ;; a requirement stating no fit is not ready to accept
+                  :unfit-requirements  (named (:unfit-requirements flagged))}
         nodes    (vec (sort-by (juxt (comp str :status) (comp str :node) :id) nodes))]
     {:nodes  (mapv #(-> % (assoc :node (or (:node %) (:id %))) (dissoc :id)) nodes)
      :units  (vec units)
+     ;; every decision: whether it stands, whether something it introduced is due, and the world
+     ;; assumptions it bets on that are not met
+     :decisions (vec (sort-by :decision
+                              (for [[d qn] decided]
+                                {:decision (:id (ident d)) :question qn
+                                 :status   (if (superseded d) :superseded :standing)
+                                 :due      (contains? decision-due d)
+                                 :revisit  (vec (sort (map (comp :id ident) (revisit d))))})))
      ;; every generic: what holds it, how many instances its selection made, and its form
      :generics (vec (sort-by :generic
                              (for [[g h] generics]
@@ -428,7 +475,7 @@
 (defn ^{:malli/schema [:=> [:cat :map] :string]}
   text
   "The answer as lines a person reads."
-  [{:keys [nodes units flags counts code?]}]
+  [{:keys [nodes units decisions flags counts code?]}]
   (str/join
    "\n"
    (concat
@@ -445,6 +492,10 @@
                                            :premise-not-met (str "waiting on " (str/join ", " (:premises w))
                                                                  " (" (:justification w) ")")
                                            (name (:because w)))))))))
+    (for [d decisions]
+      (str "  decision " (:decision d) ": " (name (:status d))
+           (when (:due d) " due")
+           (when (seq (:revisit d)) (str " — revisit: bets on " (str/join ", " (:revisit d)) " not met"))))
     (for [u units]
       (str "  unit " (:unit u) ":"
            (when (:activated u) " activated") (when (:exposed u) " exposed")

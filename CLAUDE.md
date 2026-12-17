@@ -808,10 +808,27 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   description's author's ("reaches the store by any path" keeps a player once fixed); the reading
   flags an instance that left its role while holding (`:unbound`) and lists each described role's
   players and how many were found (`:roles`).
+- STATEMENT TYPES (`claim.clj`, doc/STACK.md §4–§5): `Guarantee`, `Rely`, `Assumption` (a world
+  assumption: `:criticality`, `:watch`) and `Requirement` (`:stakeholder`, `:priority`, `:fit`,
+  `:characteristic`, ISO/IEC 25010) are `(sub Claim)`, so every `(is ?c Claim)` reads them. A BARE
+  claim (none of the four) keeps `:kind` and today's meaning: `"guarantee"` reads as
+  `fabric-guarantee`, `"assumption"` as `fabric-rely`; `fabric-assumption` is rely ∪ world
+  assumption. Met per type (`calculus.clj`): a requirement like a guarantee; a world assumption
+  only by acceptance at its digest and while not BROKEN (`fabric-broken`: its latest truth
+  evidence fails), never by justification; and an obligation passed down from a world assumption
+  only by holding or an argument, never acceptance (`fabric-owed` — given above, made below). The
+  readings of the types (`:unallocated`, `:accepted-relies`, `:unfit-requirements`) are asked only
+  when a model holds a typed claim, so a model of bare claims pays nothing for them.
+- `decision.clj` — `Decision` (`:question`, `:chosen`, `:declined`, `:criteria`, `:bets`,
+  `:introduces`, `:supersedes`), not a claim: one standing per question, supersession on its own
+  question and acyclic (laws). Its readings (`fabric-decision-due`, `-revisit`, `fabric-retired`)
+  sit a stratum above `met`/`due` and feed nothing in the calculus.
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
-  grounding, the last declared only, any number of `:perspective`s), L5 and L6. A composition
+  grounding / refinement, any number of `:perspective`s), L5 and L6. A fulfilment rests on the
+  owner's guarantees and world assumptions (W, S ⊢ R); a grounding rests a rely on world
+  assumptions; a refinement narrows a requirement into requirements, AND only. A composition
   reads its owner's parts from each of its perspectives (`fabric-unit-part-from`), or under none.
 - `ledger.clj` — the EDN-line ledger: malli schemas for Evidence, Rebuttal, Acceptance; `read-ledger`
   refuses a malformed line naming `file:line`; `append!`; and the producer putting the records on

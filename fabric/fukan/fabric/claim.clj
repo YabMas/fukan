@@ -6,7 +6,9 @@
    - `:owner` — exactly one element, who answers for it. Optional: a claim with no owner is
      UNASSIGNED (§8.3), tolerated while a theory is formed and never wanted.
    - `:reads` — the footprint, what a verdict on it may read. Never a list of co-owners.
-   - `:kind` — a guarantee (what the owner promises) or an assumption (what it relies on).
+   - `:kind` — a guarantee (what the owner promises) or an assumption (what it relies on). A BARE
+     claim — one of no statement type below — states it, and that is all it says of its type; a
+     typed claim need not, and one that does agrees with its type.
    - `:source` — computed (a rule over the model answers it) or judged (a recorded verdict does).
    - `:perspective` — the elements it is read FROM, any number: it must hold from EACH, its owner's
      interior seen from there (`fabric-in-interior-from`). With none, it is read under no
@@ -16,6 +18,21 @@
      statement, made of the one element the claim reads and is owned by.
 
    A claim's level is its owner's (the relation `fabric-level-of`).
+
+   STATEMENT TYPES (doc/STACK.md §4–§5). `Claim` is the genus; four species say what kind of
+   statement one is, and every relation over `(is ?c Claim)` reads them as claims:
+
+   | species       | what it states                                         | met by                          |
+   |---------------|--------------------------------------------------------|---------------------------------|
+   | `Guarantee`   | what a made element does                               | holding, or a justification     |
+   | `Rely`        | what an element needs from a neighbour                 | being discharged (or accepted)  |
+   | `Assumption`  | a belief about the world, about a given element        | acceptance, while not broken    |
+   | `Requirement` | what must come to hold (optative)                      | holding, or a justification     |
+
+   A bare claim of kind `\"guarantee\"` reads as a guarantee and one of kind `\"assumption\"` as a
+   rely — today's meaning, so a model written before the species reads as it did
+   (`fabric-guarantee`, `fabric-rely`). `fabric-assumption` is what its owner NEEDS: a rely or a
+   world assumption, which is what answers L9 and what a composition's parts may assume.
 
    COMPUTED claims are answered by two OPEN relations, `fabric-computed-holds` and `fabric-computed-fails`: a
    vocabulary adds a body for each claim its rules decide, by a derived relation feeding one of
@@ -61,10 +78,24 @@
    how it is answered."
   {:owner       [:? Any]
    :reads       [:+ Any]
-   :kind        [:enum "guarantee" "assumption"]
+   :kind        [:? [:enum "guarantee" "assumption"]]
    :source      [:enum "computed" "judged"]
    :perspective [:* Any]
    :instance-of [:? Generic]}
+
+  (law "a bare claim states its kind — a claim of no statement type is a guarantee or an assumption by its :kind alone"
+    {:key :fabric/claim-kindless
+     :offenders [?c]
+     :where [(fabric-bare-claim ?c) (not-join [?c] [?c :val/kind ?k])]})
+
+  (law "a typed claim's kind, where it states one, agrees with its type — a guarantee's is \"guarantee\", a rely's and an assumption's \"assumption\", and a requirement states none"
+    {:key :fabric/species-kind-disagrees
+     :offenders [?c]
+     :rules [[(disagrees ?c) (is ?c ::Guarantee) [?c :val/kind ?k] [(not= ?k "guarantee")]]
+             [(disagrees ?c) (is ?c ::Rely) [?c :val/kind ?k] [(not= ?k "assumption")]]
+             [(disagrees ?c) (is ?c ::Assumption) [?c :val/kind ?k] [(not= ?k "assumption")]]
+             [(disagrees ?c) (is ?c ::Requirement) [?c :val/kind ?k]]]
+     :where [(disagrees ?c)]})
 
   (law "a claim's owner is at some level — an element in no level owns no claim"
     {:key :fabric/owner-in-no-level
@@ -84,8 +115,13 @@
   (law "an instance is of its generic's kind and source"
     {:key :fabric/instance-unlike-its-generic
      :offenders [?c ?g]
+     ;; a claim's kind is optional since the statement types: an instance stating none is unlike
+     ;; its generic, which always states one — and so is an instance of a statement type, since a
+     ;; generic's instances are bare claims, typed by their kind alone
      :rules [[(differs ?c ?g) [?c :val/kind ?a] [?g :val/kind ?b] [(not= ?a ?b)]]
-             [(differs ?c ?g) [?c :val/source ?a] [?g :val/source ?b] [(not= ?a ?b)]]]
+             [(differs ?c ?g) [?c :val/source ?a] [?g :val/source ?b] [(not= ?a ?b)]]
+             [(differs ?c ?g) (fabric-instance-of ?c ?g) [?g :val/kind ?b] (not-join [?c] [?c :val/kind ?a])]
+             [(differs ?c ?g) (fabric-instance-of ?c ?g) (fabric-typed-claim ?c)]]
      :where [(fabric-instance-of ?c ?g) (differs ?c ?g)]})
 
   (law "an instance comes from its generic's selection — the instantiation pass — and from nowhere else"
@@ -121,6 +157,43 @@
      :offenders [?c ?e]
      :where [(is ?c ::Claim) (fabric-lower-owner ?c ?e)]}))
 
+;; ── statement types: the species of `Claim` (doc/STACK.md §4) ────────────────
+
+(defstructure Guarantee
+  "What a made element does: its owner promises it, and it is met by holding or by an argument
+   that is. The docstring is the statement."
+  {}
+  (sub Claim))
+
+(defstructure Rely
+  "What an element needs from a neighbour. It is met by being DISCHARGED — a composition from the
+   neighbours' guarantees, or a grounding in world assumptions; acceptance meets it too, but a rely
+   met only so is flagged (`:accepted-relies`), since a rely should be discharged."
+  {}
+  (sub Claim))
+
+(defstructure Assumption
+  "A belief about the world, about an element that is GIVEN rather than made. It is met by being
+   accepted, never proven, and only while it is not BROKEN: `:watch` says how one would know it
+   broke, and failing truth evidence on it is that watch tripping. An obligation passed down from
+   one is a guarantee the realizer owes (STACK.md §5): acceptance never meets it."
+  {:criticality [:enum "low" "medium" "high"]
+   :watch       [:? :string]}
+  (sub Claim))
+
+(defstructure Requirement
+  "What must come to hold — optative, owed to a `:stakeholder`. `:fit` is how one would tell it
+   holds (a requirement without one is not ready to accept, a flag); `:characteristic` is the
+   ISO/IEC 25010:2023 quality characteristic it is about. Met by holding or by an argument that is
+   — a refinement into narrower requirements, say."
+  {:stakeholder    [:? Any]
+   :priority       [:? [:enum "must" "should" "could"]]
+   :fit            [:? :string]
+   :characteristic [:enum "functional-suitability" "performance-efficiency" "compatibility"
+                    "interaction-capability" "reliability" "security" "maintainability"
+                    "flexibility" "safety"]}
+  (sub Claim))
+
 ;; ── reading a claim ─────────────────────────────────────────────────────────
 
 (defrelation :fabric-instance-of
@@ -138,15 +211,50 @@
   [?c ?n]
   [(is ?c ::Claim) (reads ?c ?x) (fabric-resolves ?x ?n)])
 
-(defrelation :fabric-guarantee
-  "`?c` is a guarantee — what its owner promises."
+(defrelation :fabric-typed-claim
+  "`?c` is a claim of one of the four statement types."
   [?c]
-  [(is ?c ::Claim) [?c :val/kind "guarantee"]])
+  [(is ?c ::Guarantee)]
+  [(is ?c ::Rely)]
+  [(is ?c ::Assumption)]
+  [(is ?c ::Requirement)])
+
+(defrelation :fabric-bare-claim
+  "`?c` is a claim of no statement type — typed by its `:kind` alone, as every claim was before
+   the types."
+  [?c]
+  [(is ?c ::Claim) (not (fabric-typed-claim ?c))])
+
+(defrelation :fabric-guarantee
+  "`?c` is a guarantee — what its owner promises: a `Guarantee`, or a bare claim of kind
+   \"guarantee\"."
+  [?c]
+  [(is ?c ::Guarantee)]
+  [(fabric-bare-claim ?c) [?c :val/kind "guarantee"]])
+
+(defrelation :fabric-rely
+  "`?c` is a rely — what its owner needs from a neighbour: a `Rely`, or a bare claim of kind
+   \"assumption\" (what every assumption meant before the statement types)."
+  [?c]
+  [(is ?c ::Rely)]
+  [(fabric-bare-claim ?c) [?c :val/kind "assumption"]])
+
+(defrelation :fabric-world-assumption
+  "`?c` is a world assumption — a belief about a given element, met by acceptance alone."
+  [?c]
+  [(is ?c ::Assumption)])
+
+(defrelation :fabric-requirement
+  "`?c` is a requirement — what must come to hold."
+  [?c]
+  [(is ?c ::Requirement)])
 
 (defrelation :fabric-assumption
-  "`?c` is an assumption — what its owner relies on from outside itself."
+  "`?c` is an assumption — what its owner relies on from outside itself: a rely, or a world
+   assumption."
   [?c]
-  [(is ?c ::Claim) [?c :val/kind "assumption"]])
+  [(fabric-rely ?c)]
+  [(fabric-world-assumption ?c)])
 
 (defrelation :fabric-assumed-about
   "The unit `?u` has an assumption reading `?n`, made from no perspective — so it holds from every
