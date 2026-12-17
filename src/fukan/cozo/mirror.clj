@@ -48,6 +48,18 @@
    :str  {:name "t_str"  :type "String"}
    :bool {:name "t_bool" :type "Bool"}})
 
+(def ^:private put-batch
+  "How many rows one `:put` carries. The rows of one query cross to Cozo as one JSON string,
+   and the native memory spent taking it in stays resident after, so a whole bucket in one string
+   sets the process's peak."
+  20000)
+
+(defn- put-rows!
+  "Put `rows` (`[e a v]`) into the stored relation `name`, `put-batch` at a time; none, no query."
+  [cdb name rows]
+  (doseq [batch (partition-all put-batch rows)]
+    (db/q cdb (str "?[e, a, v] <- $rows :put " name " {e, a, v}") {:rows (vec batch)})))
+
 (defn- datoms->buckets
   "Group `[e a v]` triples into `{:int #{[e a v]…} :str #{…} :bool #{…}}` by value
    type — the engine-neutral partition both build paths share."
@@ -67,9 +79,7 @@
         cdb     (db/open)]
     (doseq [[bucket {:keys [name type]}] relations]
       (db/q cdb (str ":create " name " {e: Int, a: String, v: " type "}"))
-      (when-let [rows (seq (get buckets bucket))]
-        (db/q cdb (str "?[e, a, v] <- $rows :put " name " {e, a, v}")
-              {:rows (vec rows)}))
+      (put-rows! cdb name (get buckets bucket))
       ;; The secondary `(a, v)` index. A clause that binds an attribute and a value and leaves
       ;; the entity free — every sort pin, every relation hop — has no key prefix to seek and
       ;; scans the whole bucket without it; roughly half of `check` on this project's model is
@@ -87,8 +97,7 @@
   [cdb triples]
   (let [buckets (datoms->buckets triples)]
     (doseq [[bucket {:keys [name]}] relations]
-      (when-let [rows (seq (get buckets bucket))]
-        (db/q cdb (str "?[e, a, v] <- $rows :put " name " {e, a, v}") {:rows (vec rows)})))
+      (put-rows! cdb name (get buckets bucket)))
     ;; the handle is the same handle, so whatever is kept over its contents must be told
     (db/wrote! cdb))
   cdb)

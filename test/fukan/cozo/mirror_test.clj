@@ -1,8 +1,8 @@
 (ns fukan.cozo.mirror-test
-  "The substrate WRITE layer's storage contract — what `load-datoms` leaves behind besides the
-   rows. The rows themselves are asserted everywhere else in this suite; what is only visible
-   here is the `(a, v)` index, which changes no answer and so has no other test that would
-   notice it going missing."
+  "The substrate WRITE layer's storage contract: what only this namespace would notice going
+   missing. The `(a, v)` index changes no answer, so no other test sees it; and the rows
+   themselves are asserted everywhere else in this suite, but over models too small to need a
+   second `:put`."
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.cozo.db :as db]
             [fukan.cozo.mirror :as mirror]
@@ -61,4 +61,17 @@
             "the same attribute at a second type is read from both buckets")
         (is (= #{"t_bool"} (get (cq/buckets-of cdb) "val/y"))
             "and an attribute first seen after the memo is indexed, not left to the union fallback")
+        (finally (db/close cdb))))))
+
+(deftest a-bucket-larger-than-one-put-is-stored-whole
+  (testing "every row is there, on both sides of each batch's edge, by the load and by an insert"
+    (let [n     (inc (* 2 @#'mirror/put-batch))
+          rows  (fn [from] (for [e (range from (+ from n))] [e :rel/order e]))
+          held  (fn [cdb] (into #{} (map vec) (db/q cdb "?[e, v] := *t_int{e, a, v}, a = 'rel/order'")))
+          whole (fn [upto] (into #{} (map #(vector % %)) (range upto)))
+          cdb   (mirror/load-datoms (rows 0))]
+      (try
+        (is (= (whole n) (held cdb)))
+        (mirror/insert-datoms cdb (rows n))
+        (is (= (whole (* 2 n)) (held cdb)))
         (finally (db/close cdb))))))
