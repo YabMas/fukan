@@ -838,6 +838,17 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
 - `liveness.clj` — the reading the verb prints, and its exit rule. A claim row read from a
   perspective carries `:perspectives`, and its `:footprint` stops at a part that stands alone from
   all of them (or from every perspective).
+  The AT-STAKE reading (`at-stake`; `liveness --changed <id>,…` puts it in the answer as
+  `:at-stake`) answers doc/STACK.md §8's test-selection question from declarations alone: changed
+  code is lifted to the design element it realizes (a private function through its callers, a
+  function through its namespace); a claim is at stake when it reads a touched element or one
+  whose interior holds it (containment upward, stopping at a perspective-free boundary), or its
+  owner is touched — never because a part of its owner's whole changed; arguments rest on an
+  at-stake premise and carry their target upward, an obligation target reaching the claim it
+  passes down, so a fulfilment below reaches the requirement and refinement what it narrows;
+  decisions introducing a touched element or an at-stake claim are listed. The changed set is
+  bound by rules made per question from literal ids — nothing is stored, and an unasked reading
+  pays nothing.
 
 **Every relation the tier defines is named `fabric-…`** (`fabric-met`, `fabric-due`,
 `fabric-unit`). Relation names are global: they share one namespace with every loaded vocabulary's

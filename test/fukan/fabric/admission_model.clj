@@ -3,8 +3,8 @@
    work must never take the machine down; one gate admits every heavy start.
 
      intent   HeavyStart (root)   Host (root)   Person (root)
-                 ▲ r-gate (formal, cancels never-down)   ▲ r-admission
-     design   admission ⊃ gate, launcher
+                 ▲ r-gate (formal)   ▲ r-admission (formal)
+     design   admission ⊃ gate, launcher, batch-launcher
      impl     (the code plane)
 
    - the requirement `never-down` is REFINED into `begins-when-fits`, `room-spares-work` and
@@ -15,6 +15,10 @@
    - the gate's obligation from `begins-when-fits` is FULFILLED by a gate guarantee and the Host
      assumption (W, S ⊢ R); one rely is DISCHARGED by composition from the launcher, one GROUNDED in
      the Host assumption, one only accepted;
+   - `no-bypass`, a fourth part of `never-down`, is passed to admission alone (r-admission cancels
+     the rest, r-gate cancels it): admission FULFILS it from `admission-gated`, which it COMPOSES
+     from the two launchers' guarantees — the chain the at-stake reading walks from one launcher
+     up to the requirement;
    - two decisions stand: `waiter-order` (betting on the Host assumption, introducing the gate's
      ordering guarantee) and `gate-place` (introducing the gate itself).
 
@@ -31,10 +35,11 @@
     (Grouping Person "The person whose machine it is.")
     (Grouping gate "The admission gate.")
     (Grouping launcher "The launcher of heavy work.")
-    (Grouping admission "Admission: the gate in front of the launcher." {:child [gate launcher]})
+    (Grouping batch-launcher "The launcher of heavy batch work.")
+    (Grouping admission "Admission: the gate in front of the launchers." {:child [gate launcher batch-launcher]})
 
     (Level intent "What admission is for." {:member [HeavyStart Host Person]})
-    (Level design "How admission is built." {:above intent :member [admission gate launcher]})
+    (Level design "How admission is built." {:above intent :member [admission gate launcher batch-launcher]})
     (Level impl "The code." {:above design :produced-on "code"})
 
     ;; ── intent: requirements, and beliefs about what is given ─────────────────
@@ -50,6 +55,9 @@
     (Requirement waiting-ordered "No waiting start starves."
       {:owner HeavyStart :reads [HeavyStart] :source "judged" :stakeholder Person :priority "should"
        :characteristic "functional-suitability" :fit "Every waiting start is admitted within an hour."})
+    (Requirement no-bypass "No heavy start bypasses the gate."
+      {:owner HeavyStart :reads [HeavyStart] :source "judged" :stakeholder Person :priority "must"
+       :characteristic "reliability" :fit "Every heavy start in a week of use was admitted by the gate."})
     (Requirement told-at-once "A start that can never fit is told so at once."
       {:owner Person :reads [Person] :source "judged" :characteristic "interaction-capability"})
     (Assumption memavail-good "MemAvailable is a good-enough estimate of free memory."
@@ -60,8 +68,10 @@
 
     ;; ── links ─────────────────────────────────────────────────────────────────
     (Realizes r-gate "The gate is how heavy starts are admitted."
-      {:lower gate :upper HeavyStart :formal true :cancels [never-down]})
-    (Realizes r-admission "Admission is how heavy starts come about." {:lower admission :upper HeavyStart})
+      {:lower gate :upper HeavyStart :formal true :cancels [never-down no-bypass]})
+    (Realizes r-admission "Admission is how heavy starts come about: it answers for no start bypassing the gate."
+      {:lower admission :upper HeavyStart :formal true
+       :cancels [never-down begins-when-fits room-spares-work waiting-ordered starts-rare]})
 
     ;; ── design: the gate's guarantees and relies ──────────────────────────────
     (Guarantee gate-reserves "The gate admits a start only when its need is under MemAvailable less a reserve."
@@ -70,6 +80,10 @@
       {:owner gate :reads [gate] :source "judged"})
     (Guarantee launcher-asks "The launcher asks the gate before every heavy start."
       {:owner launcher :reads [launcher] :source "judged"})
+    (Guarantee batch-asks "The batch launcher asks the gate before every heavy batch start."
+      {:owner batch-launcher :reads [batch-launcher] :source "judged"})
+    (Guarantee admission-gated "Every heavy start admission launches passes the gate."
+      {:owner admission :reads [admission] :source "judged"})
     (Rely gate-sees-every-start "Every heavy start enters through the gate."
       {:owner gate :reads [gate launcher] :source "judged"})
     (Rely gate-free-is-real "Memory the host reports free can be committed."
@@ -79,10 +93,15 @@
 
     ;; ── arguments ─────────────────────────────────────────────────────────────
     (Justification refine-never-down "The machine stays up when starts fit, room spares work, nothing starves."
-      {:owner HeavyStart :target never-down :premises [begins-when-fits room-spares-work waiting-ordered]
+      {:owner HeavyStart :target never-down :premises [begins-when-fits room-spares-work waiting-ordered no-bypass]
        :form "refinement"})
     (Justification fulfil-fits "Admitting under MemAvailable less a reserve admits only what fits, MemAvailable being good."
       {:owner gate :target (Obligation {:link r-gate :claim begins-when-fits}) :premises [gate-reserves memavail-good]
+       :form "fulfilment"})
+    (Justification compose-gated "Both launchers ask the gate first, so every start admission launches passes it."
+      {:owner admission :target admission-gated :premises [launcher-asks batch-asks] :form "composition"})
+    (Justification fulfil-no-bypass "Every start admission launches passes the gate, so none bypasses it."
+      {:owner admission :target (Obligation {:link r-admission :claim no-bypass}) :premises [admission-gated]
        :form "fulfilment"})
     (Justification discharge-entry "The launcher asks the gate first, so every start enters through it."
       {:owner admission :target gate-sees-every-start :premises [launcher-asks] :form "composition"})
@@ -134,15 +153,20 @@
     [;; two of the three refinements hold; nothing yet says no waiting start starves
      (ev "e-begins" "begins-when-fits" :holds 10)
      (ev "e-room" "room-spares-work" :holds 10)
+     (ev "e-no-bypass" "no-bypass" :holds 10)
      ;; the arguments' own verdicts
      (ev "e-refine" "refine-never-down" :holds 10)
      (ev "e-fulfil" "fulfil-fits" :holds 10)
      (ev "e-discharge" "discharge-entry" :holds 10)
      (ev "e-ground" "ground-free" :holds 10)
+     (ev "e-compose" "compose-gated" :holds 10)
+     (ev "e-fulfil-bypass" "fulfil-no-bypass" :holds 10)
      ;; the design's guarantees hold
      (ev "e-reserves" "gate-reserves" :holds 10)
      (ev "e-fifo" "gate-fifo" :holds 10)
      (ev "e-asks" "launcher-asks" :holds 10)
+     (ev "e-batch" "batch-asks" :holds 10)
+     (ev "e-gated" "admission-gated" :holds 10)
      ;; beliefs about the world, accepted at their current digests; a rely only accepted
      (acc "a-memavail" "memavail-good" 10)
      (acc "a-rare" "starts-rare" 10)

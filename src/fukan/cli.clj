@@ -34,7 +34,7 @@
                                         [--explorer http://localhost:7410/]
      clojure -M:fukan -m fukan.cli selection [--spec-dirs canvas]
      clojure -M:fukan -m fukan.cli liveness [--src src[,path…]] [--spec-dirs canvas] --ledger <file>[,<file>…] [--facts <plane>=<file> …]
-                                            [--format edn|text]
+                                            [--changed <id>[,<id>…]] [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
      clojure -M:fukan -m fukan.cli domain --src src[,path…] [--spec-dirs canvas] [--format edn|text]
 
@@ -81,7 +81,10 @@
    harness writes its traces from the same reading. `--facts <plane>=<file>` (repeatable) puts the
    nodes a facts file describes on that plane
    (`fukan.fabric.facts`): what the fabric reads that lives in neither the canvas nor the code, such
-   as a workstream's intent, written by whoever keeps it.
+   as a workstream's intent, written by whoever keeps it. `--changed <id>[,<id>…]` (repeatable)
+   asks what a change to those elements puts at stake — the claims, the arguments resting on them,
+   what those serve, the decisions behind them — and the answer carries it as `:at-stake`
+   (`fukan.fabric.liveness/at-stake`); the exit code is the reading's, whatever is at stake.
 
    `domain` answers the Lexicon producer's readings over `--src` (a root, or several paths
    comma-separated, as `liveness` takes them): the vocabularies, the domain map, the context map,
@@ -190,7 +193,7 @@
   {:src "--src" :spec-dirs "--spec-dirs" :format "--format" :select "--select" :port "--port"
    :nest "--nest" :link "--link" :open "--open" :unplaced "--unplaced" :root "--root"
    :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger" :facts "--facts"
-   :stats "--stats"})
+   :changed "--changed" :stats "--stats"})
 
 (def ^:private view-parameters
   "The flags of `view` that are a graph request's parameters, under the names the explorer's
@@ -215,7 +218,7 @@
    "view"      #{:spec-dirs :nest :link :select :open :unplaced :root :plane :out :explorer}
    "selection" #{:spec-dirs}
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
-   "liveness"  #{:src :spec-dirs :format :ledger :facts}
+   "liveness"  #{:src :spec-dirs :format :ledger :facts :changed}
    ;; the Lexicon readings: the code under `--src` is what speaks the vocabulary, so it is read
    "domain"    #{:src :spec-dirs :format}})
 
@@ -272,6 +275,8 @@
         "--stats"     (recur more (assoc out :stats value))
         ;; repeatable, and comma-separated: every file named is read
         "--ledger"    (recur more (update out :ledger (fnil into []) (.split ^String value ",")))
+        ;; repeatable, and comma-separated: the ids of the elements a change touched
+        "--changed"   (recur more (update out :changed (fnil into []) (.split ^String value ",")))
         ;; repeatable: `<plane>=<file>`, every file named put on its plane
         "--facts"     (let [[plane file] (.split ^String value "=" 2)]
                         (when-not (and (seq plane) (seq file))
@@ -713,7 +718,7 @@
 (defn- liveness-verb
   "The fabric's liveness reading. The tier is resolved when the verb runs, so nothing else this
    namespace does loads it — the kernel and its verbs name nothing of the fabric."
-  [{:keys [src spec-dirs format ledger facts]}]
+  [{:keys [src spec-dirs format ledger facts changed]}]
   (when (empty? ledger)
     (throw (ex-info "`liveness` needs `--ledger <file>` — the records it reads" {:flag "--ledger"})))
   (binding [*out* *err*]
@@ -724,7 +729,8 @@
           edn    (requiring-resolve 'fukan.fabric.liveness/edn)
           ;; `--src` may name several paths, comma-separated: code was read when any of them exists
           code?  (boolean (and src (some #(.exists (java.io.File. ^String %)) (str/split src #","))))
-          answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts}) {:code? code?})]
+          answer (report (build {:spec-dirs spec-dirs :src src :ledger ledger :facts facts})
+                         (cond-> {:code? code?} changed (assoc :changed changed)))]
       {:ok  (quiet? answer)
        :out (printed #(if (= :text format)
                         (str (text answer) "\n")

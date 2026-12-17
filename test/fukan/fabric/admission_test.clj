@@ -41,10 +41,10 @@
 
 (deftest statement-types
   (testing "each species reads as its type; a world assumption is an assumption, and so is a rely"
-    (is (= #{"gate-reserves" "gate-fifo" "launcher-asks"} (f/names (db) :guarantee)))
+    (is (= #{"gate-reserves" "gate-fifo" "launcher-asks" "batch-asks" "admission-gated"} (f/names (db) :guarantee)))
     (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock"} (f/names (db) :rely)))
     (is (= #{"memavail-good" "starts-rare"} (f/names (db) :world-assumption)))
-    (is (= #{"never-down" "begins-when-fits" "room-spares-work" "waiting-ordered" "told-at-once"}
+    (is (= #{"never-down" "begins-when-fits" "room-spares-work" "waiting-ordered" "no-bypass" "told-at-once"}
            (f/names (db) :requirement)))
     (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock" "memavail-good" "starts-rare"}
            (f/names (db) :assumption)))))
@@ -52,8 +52,9 @@
 (deftest met-and-due-per-type
   (testing "live: requirements that hold; a refinement's parts; world assumptions accepted at their
             digest; relies discharged by composition, grounded, or only accepted"
-    (is (= #{"begins-when-fits" "room-spares-work" "memavail-good" "starts-rare" "gate-reserves"
-             "gate-fifo" "launcher-asks" "gate-sees-every-start" "gate-free-is-real" "gate-clock"}
+    (is (= #{"begins-when-fits" "room-spares-work" "no-bypass" "memavail-good" "starts-rare" "gate-reserves"
+             "gate-fifo" "launcher-asks" "batch-asks" "admission-gated" "gate-sees-every-start"
+             "gate-free-is-real" "gate-clock"}
            (f/names (db) :live))))
   (testing "due: a requirement nothing holds; a refined requirement waiting on a part"
     (is (= #{"never-down" "waiting-ordered" "told-at-once"} (f/names (db) :due)))
@@ -64,9 +65,10 @@
   (testing "the link passes the refined requirement's parts and the world assumption about what it
             realizes; a fulfilment resting on a world assumption meets one, evidence another"
     (is (= #{["r-gate" "begins-when-fits"] ["r-gate" "room-spares-work"] ["r-gate" "waiting-ordered"]
-             ["r-gate" "starts-rare"]}
+             ["r-gate" "starts-rare"] ["r-admission" "no-bypass"]}
            (f/pairs (db) :obligation)))
-    (is (= #{["r-gate" "begins-when-fits"] ["r-gate" "room-spares-work"]} (f/pairs (db) :live-ob))))
+    (is (= #{["r-gate" "begins-when-fits"] ["r-gate" "room-spares-work"] ["r-admission" "no-bypass"]}
+           (f/pairs (db) :live-ob))))
   (testing "an obligation from a world assumption is never met by acceptance: given above, made below"
     (is (contains? (f/pairs (db) :accepted-ob) ["r-gate" "starts-rare"]))
     (is (= #{["r-gate" "waiting-ordered"] ["r-gate" "starts-rare"]} (f/pairs (db) :due-ob)))))
@@ -194,3 +196,56 @@
       (is (re-find #"decision \S+/gate-place: standing due" (liveness/text r))))
     (testing "due requirements count as due: the verb answers 1"
       (is (false? (liveness/quiet? r))))))
+
+(deftest what-a-change-puts-at-stake
+  (let [stake (fn [& nms] (liveness/at-stake (db) (mapv #(am/id good %) nms)))
+        ids   (fn [& nms] (vec (sort (map #(am/id good %) nms))))
+        claims (fn [r] (set (map :claim (:claims r))))
+        served (fn [r] (set (map :claim (:served r))))]
+    (testing "a change to one launcher: its own claim, the rely reading it and the composition reading
+              admission are at stake — never the other launcher's claim"
+      (let [r (stake "launcher")]
+        (is (= (ids "launcher") (:touched r)))
+        (is (= (set (ids "launcher-asks" "gate-sees-every-start" "admission-gated")) (claims r)))
+        (is (= {:claim (am/id good "launcher-asks") :species :guarantee}
+               (first (filter #(= (am/id good "launcher-asks") (:claim %)) (:claims r)))))
+        (testing "the arguments resting on them, up to the obligation the fulfilment answers"
+          (is (= (ids "compose-gated" "discharge-entry" "fulfil-no-bypass" "refine-never-down") (:arguments r)))
+          (is (= [(str (am/id good "r-admission") "⊗" (am/id good "no-bypass"))] (:obligations r))))
+        (testing "the requirement they serve, and the one it refines — none of the other requirements"
+          (is (= (set (ids "no-bypass" "never-down")) (served r)))
+          (is (every? #{:requirement} (map :species (:served r))))
+          (is (not-any? (set (ids "begins-when-fits" "room-spares-work" "waiting-ordered" "told-at-once"))
+                        (concat (claims r) (served r)))))
+        (is (= [] (:decisions r)) "no decision introduced the launcher or what reads it")))
+    (testing "the other launcher selects its own claim, not the first launcher's"
+      (let [r (stake "batch-launcher")]
+        (is (= (set (ids "batch-asks" "admission-gated")) (claims r)))
+        (is (= (set (ids "no-bypass" "never-down")) (served r)))))
+    (testing "a change to an element a decision introduced lists the decision; so does one to a claim
+              another decision introduced"
+      (let [r (stake "gate")]
+        (is (= (ids "gate-place" "waiter-order") (:decisions r)))
+        (is (= (set (ids "gate-reserves" "gate-fifo" "gate-sees-every-start" "gate-free-is-real" "gate-clock"
+                         "admission-gated"))
+               (claims r))
+            "the gate's own claims, and the claim reading admission, which holds the gate")
+        (testing "the gate's obligations are at stake, and the requirements they pass down served"
+          (is (= (conj (set (for [c ["begins-when-fits" "room-spares-work" "waiting-ordered" "starts-rare"]]
+                              (str (am/id good "r-gate") "⊗" (am/id good c))))
+                       ;; argued for from the claim reading admission
+                       (str (am/id good "r-admission") "⊗" (am/id good "no-bypass")))
+                 (set (:obligations r))))
+          (is (= (set (ids "begins-when-fits" "room-spares-work" "waiting-ordered" "starts-rare" "no-bypass"
+                           "never-down"))
+                 (served r))))))
+    (testing "an id the model holds nothing by is said, and puts nothing at stake"
+      (let [r (stake "nowhere")]
+        (is (= (ids "nowhere") (:unknown r)))
+        (is (every? empty? (vals (select-keys r [:touched :claims :arguments :obligations :served :decisions]))))))
+    (testing "the reading carries it when a change is asked about, and only then"
+      (let [r (liveness/report (db) {:code? false :changed [(am/id good "launcher")]})]
+        (is (= (stake "launcher") (:at-stake r)))
+        (is (re-find #"at stake, for 1 changed: 3 claims, 4 arguments, 1 obligations, 2 served, 0 decisions"
+                     (liveness/text r))))
+      (is (not (contains? (liveness/report (db) {:code? false}) :at-stake))))))

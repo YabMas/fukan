@@ -137,3 +137,37 @@
     (testing "what the namespace requires, or holds outside every function, moves it"
       (is (= #{"shop.store"} (moved before (read (text "(conj db r)" " (:require [clojure.string :as str])")) "store-keeps")))
       (is (= #{"shop.store"} (moved before (read (str/replace (text "(conj db r)" "") "limit 10" "limit 11")) "store-keeps"))))))
+
+(deftest changed-code-puts-at-stake-what-it-realizes
+  (let [dir  (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-stake-" (System/nanoTime))) .mkdirs)
+        src  (io/file dir "src")
+        _    (io/make-parents (io/file src "shop" "x"))
+        _    (spit (io/file src "shop" "store.clj")
+                   "(ns shop.store)\n(defn- keep? [r] (:id r))\n(defn runs [db] (filter keep? db))\n(defn add [db r] (conj db r))\n(defn clear [db] [])\n")
+        dsg  (facts-file [{:sort :fukan.common.vocab.grouping/Grouping :id "store" :doc "The store."
+                           :slots {:child ["store-runs" "store-add"]}}
+                          {:sort :fukan.common.vocab.grouping/Grouping :id "store-runs" :doc "runs."}
+                          {:sort :fukan.common.vocab.grouping/Grouping :id "store-add" :doc "add."}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-ns" :slots {:lower "shop.store" :upper "store"}}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-runs" :slots {:lower "shop.store/runs" :upper "store-runs"}}
+                          {:sort :fukan.fabric.realizes/Realizes :id "x-add" :slots {:lower "shop.store/add" :upper "store-add"}}
+                          {:sort :fukan.fabric.claim/Claim :id "runs-ids" :doc "runs returns only runs with an id."
+                           :slots {:owner "store-runs" :reads ["store-runs"] :kind "guarantee" :source "judged"}}
+                          {:sort :fukan.fabric.claim/Claim :id "add-keeps" :doc "add keeps the run it is given."
+                           :slots {:owner "store-add" :reads ["store-add"] :kind "guarantee" :source "judged"}}
+                          {:sort :fukan.fabric.claim/Claim :id "store-keeps" :doc "The store keeps every run."
+                           :slots {:owner "store" :reads ["store"] :kind "guarantee" :source "judged"}}])
+        ldg  (doto (io/file dir "ledger.edn") (spit ""))
+        db   (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
+                              :facts {"design" [(str dsg)]}})
+        stake (fn [& ids] (liveness/at-stake db (vec ids)))
+        claims (fn [r] (set (map :claim (:claims r))))]
+    (testing "a changed function touches the element it realizes; the claim reading the whole that holds it is at stake"
+      (let [r (stake "shop.store/add")]
+        (is (= ["shop.store/add" "store" "store-add"] (:touched r))
+            "the function, the operation it realizes, and the element its namespace realizes")
+        (is (= #{"add-keeps" "store-keeps"} (claims r)) "never the claim about the other operation")))
+    (testing "a changed private function touches what its callers realize"
+      (is (= #{"runs-ids" "store-keeps"} (claims (stake "shop.store/keep?")))))
+    (testing "a public function realizing nothing touches what its namespace realizes"
+      (is (= #{"store-keeps"} (claims (stake "shop.store/clear")))))))
