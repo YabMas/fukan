@@ -231,6 +231,40 @@
                (when (split-obligation (:of r)) (halves (:read r) :val/read-link :val/read-claim)))
         [] false))]))
 
+(defn- moved-entry
+  "`[entry half]` for the first entry of `trace` with a node `current` (`{identity digest}`) holds
+   at another digest — `half` that node's `[identity digest]` as the entry names it, an obligation's
+   link and claim read on their own — or nil."
+  [trace current]
+  (first (for [[id d :as entry] trace
+               [i dd :as half] (if-let [[l c] (split-obligation id)]
+                                 (let [[dl dc] (or (split-obligation d) [d d])] [[l dl] [c dc]])
+                                 [[id d]])
+               :let [now (get current i)]
+               :when (and now (not= now dd))]
+           [entry half])))
+
+(defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string :string]] :map]}
+  trimmed
+  "`records` with each evidence that `current` (`{identity digest}`, of a model holding no ledger)
+   shows stale cut down to the one trace entry that shows it: `{:records :relied}`, `:relied` the
+   `[identity digest]` of each node such an entry names at a digest it no longer has — stale is
+   SOME entry not current, so that entry decides it alone. Every other record is as it was, and so
+   is evidence `current` cannot tell stale (none of its entries names a node `current` holds at
+   another digest) and evidence another record names: cut, its own digest moves. A stale record decides
+   nothing else the calculus reads, so only its trace and its own digest change. What it saves is
+   load: evidence a judge gave over code that has moved since keeps nothing of a trace that may
+   hold thousands of entries."
+  [records current]
+  (let [named (into #{} (comp (mapcat (fn [r] (concat (map first (:trace r)) (keep r [:of :aim]))))
+                              (mapcat #(or (split-obligation %) [%])))
+                    records)
+        cuts  (mapv #(when (and (= :evidence (record-kind %)) (not (named (:id %))))
+                       (moved-entry (:trace %) current))
+                    records)]
+    {:records (mapv (fn [r [e]] (if e (assoc r :trace [e]) r)) records cuts)
+     :relied  (vec (distinct (keep second cuts)))}))
+
 (defn ^{:malli/schema [:=> [:cat [:sequential :map]] [:vector :any]]}
   ledger-roots
   "The ledger's records as fact roots."
