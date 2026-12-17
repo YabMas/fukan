@@ -834,8 +834,17 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   refuses a malformed line naming `file:line`; `append!`; and the producer putting the records on
   the `"ledger"` plane, joined to what they are about by identity string (orphans surface as a
   reading). Time is compared, never computed; equal instants are ordered by record id.
+  `trimmed` cuts each STALE evidence down to the one trace entry that shows it stale — what
+  `fabric-stale` needs, since SOME entry not current decides it — read off a model built without
+  the ledger; evidence another record names is never cut, since its own digest would move. The
+  calculus answers the same; only the cut records' digests and their dropped trace entries differ.
 - `calculus.clj` — the phase-2 cut of §9.5, all closed derived relations. L7 is not here.
-- `liveness.clj` — the reading the verb prints, and its exit rule. A claim row read from a
+- `liveness.clj` — the reading the verb prints, and its exit rule. `build` loads a ledger holding
+  `trim-from` (50k) trace entries or more trimmed (`with-ledger`): it pays one more build, without
+  the ledger, to find what moved, and loads the whole ledger instead when an entry it cut on reads
+  current in the model it loads into. Load is what a reading's memory follows — nido's 54 MB ledger
+  read in 5.5 GiB whole and 3.0 GiB trimmed, in half the time.
+  A claim row read from a
   perspective carries `:perspectives`, and its `:footprint` stops at a part that stands alone from
   all of them (or from every perspective).
   The AT-STAKE reading (`at-stake`; `liveness --changed <id>,…` puts it in the answer as

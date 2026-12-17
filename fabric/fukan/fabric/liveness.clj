@@ -61,13 +61,43 @@
 
 ;; ── building the model ───────────────────────────────────────────────────────
 
+(def ^:private trim-from
+  "How many trace entries a ledger holds before `build` pays for a model without it, to cut its
+   stale evidence down (`ledger/trimmed`). Below it the ledger costs less to load than that model
+   does to build."
+  50000)
+
+(defn- node-digests
+  "`{identity digest}` of every node of `db`, or of those named in `ids`."
+  ([db] (into {} (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/self ?d]] db)))
+  ([db ids] (select-keys (node-digests db) ids)))
+
+(defn- with-ledger
+  "The model `(model ledger-roots)` builds, over `records` with its stale evidence cut down
+   (`ledger/trimmed`) when the ledger is large enough to pay for it. What a stale record was cut to
+   is read off a model built without the ledger; once the model with it is built, each node it
+   relied on is read again there, and should one be current after all the trimmed model is closed
+   and the ledger loaded whole. Either way the calculus answers the same."
+  [model records]
+  (if (< (transduce (map (comp count :trace)) + 0 records) trim-from)
+    (model (ledger/ledger-roots records))
+    (let [current (let [db (model [])] (try (node-digests db) (finally (db/close db))))
+          {kept :records relied :relied} (ledger/trimmed records current)
+          db      (model (ledger/ledger-roots kept))
+          now     (try (node-digests db (map first relied))
+                       (catch Throwable t (db/close db) (throw t)))]
+      (if (some (fn [[i d]] (= d (get now i))) relied)
+        (do (db/close db) (model (ledger/ledger-roots records)))
+        db))))
+
 (defn ^{:malli/schema [:=> [:cat :map] :any]}
   build
   "The model the verb reads: the instance specs under `spec-dirs`, the code under `src` (a root, or
    several paths comma-separated) through the registered extractor when any of it exists, the ledger `files` on the ledger plane, and
    each facts file of `facts` (`{plane [file …]}`) on the plane it names — and what the design
    producers derive from the declaration and those facts (`pipeline/build-produced`): every
-   generic's instances, on the plane the instantiation pass owns."
+   generic's instances, on the plane the instantiation pass owns. A large ledger's stale evidence is
+   loaded cut down to what shows it stale (`with-ledger`)."
   [{:keys [spec-dirs src ledger] files :facts}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
@@ -88,8 +118,7 @@
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
                                   {:plane p})))
-          facts (update code :planes merge given
-                        {ledger/plane (ledger/ledger-roots (ledger/read-ledger ledger))})
+          facts (update code :planes merge given)
           ;; the facts as the DESIGN alone reads them: a node naming code — an element's
           ;; realization — names something the design build does not hold, so there it is a mention
           ;; that resolves to nothing rather than a relation to a missing node
@@ -101,7 +130,8 @@
       ;; with what the design producers derive — the players roles' descriptions find, read over
       ;; the design and the code; then the generics' instances, read over the design and those —
       ;; before any verdict is in the model
-      (pipeline/build-produced nss facts design code))))
+      (with-ledger #(pipeline/build-produced nss (assoc-in facts [:planes ledger/plane] %) design code)
+                   (ledger/read-ledger ledger)))))
 
 ;; ── reading the calculus ─────────────────────────────────────────────────────
 
