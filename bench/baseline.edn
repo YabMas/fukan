@@ -2,8 +2,8 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 630,
-   :rows 117765,
+   :queries 644,
+   :rows 117779,
    :held 25,
    :held-rows 65563,
    :laws {"held" 349},
@@ -34,13 +34,16 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]},
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "79b89f532334b318",
-   :queries 13201,
-   :rows 108585,
+   :queries 13207,
+   :rows 108591,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -68,13 +71,16 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]},
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "01d41ca30467aeac",
-   :queries 134,
-   :rows 62832,
+   :queries 140,
+   :rows 62838,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -102,13 +108,16 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]},
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "50bd3429ca849c2b",
-   :queries 32,
-   :rows 188198,
+   :queries 46,
+   :rows 188212,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -136,13 +145,16 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]},
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
    :answer "cc0ec95788a8a416",
-   :queries 135,
-   :rows 137696,
+   :queries 149,
+   :rows 137710,
    :held 18,
    :held-rows 30108,
    :laws {},
@@ -170,13 +182,16 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]},
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
    :answer "305cb2ca4e08d398",
-   :queries 135,
-   :rows 137302,
+   :queries 149,
+   :rows 137316,
    :held 18,
    :held-rows 30019,
    :laws {},
@@ -190,4 +205,7 @@
     "CR (computed roles): the grammar gains Role :derive, the bare open head plays, the Plays structure and fabric-plays-found, so every reflection reads a few more rows; check holds five more laws (Role :derive's generated type check, Plays' :of-role and :player each exactly-one) at 7 more queries; liveness asks one more query (the :roles section) and its answer gains :roles and :flags :unbound"}
    {:fukan "130f2c9d2f75",
     :reason
-    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}]}}
+    "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
+   {:fukan "0ad9febe377c",
+    :reason
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]}}
