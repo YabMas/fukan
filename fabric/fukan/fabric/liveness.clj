@@ -11,7 +11,8 @@
       :decisions [{:decision :question :status :due :revisit} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
                :unresolved :unallocated :accepted-relies :retired :unfit-requirements}
-      :counts {…}}
+      :counts {…}
+      :at-stake {…}}   ; only when a change is asked about (`:changed`) — `at-stake`
 
    `:status` is `:live`, `:due` or `:moot`. A due node says WHY: `:compound`, `:failed`,
    `:rebutted` (naming the rebuttals), `:premise-not-met` (naming the justification and the
@@ -443,13 +444,151 @@
                      (into {} (for [x (distinct (mapcat val prints)) :let [d (digest-of x)] :when d]
                                 [(id-of x) d])))}))
 
+;; ── what a change puts at stake (doc/STACK.md §8) ───────────────────────────
+;; Changed element → claims at stake → the arguments resting on them → what those arguments serve →
+;; the decisions behind it. Reasoning only (STACK.md §2): it reads declarations — reads, owners,
+;; containment, realization, premises, targets, obligations, decisions — and names no package's
+;; vocabulary. The changed set is bound by rules built for the one question, from literal ids, so
+;; every rule below is led by what the change touched and nothing is stored.
+
+(def ^:private stake-rules
+  "The rules of the at-stake reading, beside the ones `changed-rules` makes. Each is led by the
+   change, so what it derives is no larger than what the change reaches.
+
+   TOUCHED — what the change is a change OF: each changed element; and, for changed code, the
+   design element it realizes. Code is lifted to its design because claims read the design and
+   reach code only through realization (`footprints`): a changed function touches the element it
+   realizes, a changed function in a namespace that realizes an element touches that element, and a
+   changed PRIVATE function touches what its callers do — the footprint's walk into private
+   callees, run backward. Only code is lifted. A design element realizing an element above does not
+   touch it: a change to how a thing is built is not a change to what it is for. What the change
+   means above is reached through the obligations and arguments below, never by realization.
+
+   AT STAKE — a claim whose FOOTPRINT the change reaches: it reads a touched element, or an element
+   whose interior holds one (a claim about a module is at stake when an operation in it changes);
+   or its owner is touched; or it, or the generic it is an instance of, is itself changed. The
+   interior is containment followed upward from the touched element, stopping where a part is
+   declared to stand alone (`fabric-boundary`) — the interior L9 reads. A boundary declared from a
+   perspective does not stop it: that part is inside its container from every other perspective,
+   so a claim about the container may still read it, and selecting too much is the safe side.
+   Containment is never followed upward to TOUCH the container: an owner of a whole is not at
+   stake because a part of the whole changed, or every change would put the root's claims at stake.
+
+   An OBLIGATION is at stake when its owner (the link's lower element) or its link is touched, or
+   the claim it passes down is at stake.
+
+   RESTING — an argument (a justification) is at stake when a premise rests on the change or it is
+   itself changed; its target then rests on the change too, and the arguments that target is a
+   premise of, upward. A target that is an obligation rests, and so does the claim it passes down:
+   that is how a fulfilment below reaches the requirement above, and refinement then reaches the
+   requirements it narrows. Arguments FOR a claim at stake are not followed: their premises did
+   not move."
+  '[[(fabric-stake-code ?k) (fabric-stake-changed ?k) [?k :val/plane "code"]]
+    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
+     [?r :rel/kind "calls"] [?r :rel/from ?f]]
+
+    [(fabric-stake-touched ?x) (fabric-stake-changed ?x)]
+    [(fabric-stake-touched ?x) (fabric-stake-code ?k) (fabric-realizes-link ?k ?x)]
+    [(fabric-stake-touched ?x) (fabric-stake-code ?k) (contains ?n ?k) (fabric-realizes-link ?n ?x)]
+
+    [(fabric-stake-within ?x) (fabric-stake-touched ?x)]
+    [(fabric-stake-within ?w) (fabric-stake-within ?x) (contains ?w ?x) (not (fabric-boundary ?x ?x))]
+
+    [(fabric-stake-claim ?c) (fabric-stake-within ?n) (fabric-claim-reads ?c ?n)]
+    [(fabric-stake-claim ?c) (fabric-stake-touched ?u) (fabric-claim-owner ?c ?u)]
+    [(fabric-stake-claim ?c) (fabric-stake-touched ?c) (is ?c :fukan.fabric.claim/Claim)]
+    [(fabric-stake-claim ?c) (fabric-stake-touched ?g) (fabric-instance-of ?c ?g)]
+
+    [(fabric-stake-ob ?l ?c) (fabric-stake-touched ?u) (fabric-obligation-owner ?l ?c ?u)]
+    [(fabric-stake-ob ?l ?c) (fabric-stake-touched ?l) (fabric-obligation ?l ?c)]
+    [(fabric-stake-ob ?l ?c) (fabric-stake-claim ?c) (fabric-obligation ?l ?c)]
+
+    [(fabric-stake-argument ?j) (fabric-stake-rests ?p) (fabric-premise ?j ?i ?p)]
+    [(fabric-stake-argument ?j) (fabric-stake-touched ?j) (is ?j :fukan.fabric.justification/Justification)]
+
+    [(fabric-stake-rests-ob ?l ?c) (fabric-stake-ob ?l ?c)]
+    [(fabric-stake-rests-ob ?l ?c) (fabric-stake-argument ?j) (target ?j ?o) (fabric-names-obligation ?o ?l ?c)]
+
+    [(fabric-stake-rests ?c) (fabric-stake-claim ?c)]
+    [(fabric-stake-rests ?t) (fabric-stake-argument ?j) (target ?j ?t) (is ?t :fukan.fabric.claim/Claim)]
+    [(fabric-stake-rests ?c) (fabric-stake-rests-ob ?l ?c)]
+
+    [(fabric-stake-decision ?d) (fabric-stake-touched ?x) (fabric-introduced ?d ?x)]
+    [(fabric-stake-decision ?d) (fabric-stake-claim ?x) (fabric-introduced ?d ?x)]])
+
+(defn- changed-rules
+  "The rule naming the changed set: one body per id, each a literal, so the reading's every rule is
+   led by a constant. An empty set is a rule deriving nothing."
+  [changed]
+  (if (seq changed)
+    (for [i changed] [(list 'fabric-stake-changed '?x) ['?x :entity/id i]])
+    '[[(fabric-stake-changed ?x) [?x :fabric/never-changed true]]]))
+
+(defn- at-stake*
+  "`:at-stake`'s answer for the ids `changed`, read with the calculus held."
+  [db changed]
+  (let [rules  (vec (concat (changed-rules changed) stake-rules))
+        ask    (fn [query] (cq/q query db rules))
+        ones   (fn [rel] (set (map first (ask (vec (concat '[:find ?x :in $ % :where] [(list rel '?x)]))))))
+        known  (set (map first (ask '[:find ?i :in $ % :where (fabric-stake-changed ?x) [?x :entity/id ?i]])))
+        touched (ones 'fabric-stake-touched)
+        claims (ones 'fabric-stake-claim)
+        rests  (ones 'fabric-stake-rests)
+        args   (ones 'fabric-stake-argument)
+        decs   (ones 'fabric-stake-decision)
+        obs    (ask '[:find ?l ?c :in $ % :where (fabric-stake-rests-ob ?l ?c)])
+        species (into {} (for [[c t] (ask '[:find ?c ?t :in $ % :where (fabric-stake-rests ?c) (fabric-typed-claim ?c)
+                                             [?c :structure/of ?t]])]
+                           [c (keyword (str/lower-case (peek (str/split (str t) #"/"))))]))
+        inst   (into {} (ask '[:find ?c ?g :in $ % :where (fabric-stake-rests ?c) (fabric-instance-of ?c ?g)]))
+        ent    (cq/entities db (distinct (concat touched rests args decs (vals inst) (mapcat identity obs))))
+        id     (fn [e] (:entity/id (or (get ent e) (cq/entity db e))))
+        ids    (fn [xs] (vec (sort (map id xs))))
+        row    (fn [c] (cond-> {:claim (id c) :species (species c :claim)}
+                         (inst c) (assoc :instance-of (id (inst c)))))
+        rows   (fn [cs] (vec (sort-by :claim (map row cs))))]
+    {:changed     (vec (sort changed))
+     ;; an id the model holds nothing by: misspelt, or code read without `--src`
+     :unknown     (vec (sort (remove known changed)))
+     :touched     (ids touched)
+     :claims      (rows claims)
+     :generics    (vec (sort (distinct (keep :instance-of (rows claims)))))
+     :arguments   (ids args)
+     :obligations (vec (sort (for [[l c] obs] (ledger/obligation-id (id l) (id c)))))
+     ;; what the arguments resting on the change end at, upward: claims not at stake themselves —
+     ;; typically the requirements a fulfilment below answers, and those they refine
+     :served      (rows (remove claims rests))
+     :decisions   (ids decs)}))
+
+(defn ^{:malli/schema [:=> [:cat :any [:sequential :string]] :map]}
+  at-stake
+  "What a change to the elements whose ids are `changed` puts at stake (doc/STACK.md §8):
+
+     {:changed [id] :unknown [id]          ; as asked, and those the model holds nothing by
+      :touched [id]                         ; the changed, and the design elements changed code realizes
+      :claims [{:claim :species :instance-of}]   ; at stake: the change reaches the footprint or owner
+      :generics [id]                        ; the generics of the instances at stake
+      :arguments [id]                       ; justifications resting on the change, upward
+      :obligations [link⊗claim]             ; obligations at stake or argued for by those
+      :served [{:claim :species}]           ; what those arguments end at, not at stake itself
+      :decisions [id]}                      ; decisions introducing a touched element or a claim at stake
+
+   The rules — what touches, what puts a claim at stake, what rests — are `stake-rules`'. It reads
+   only declarations, never a verdict, so it says what a change MAY affect, never that it did."
+  [db changed]
+  (db/timed :at-stake #(cq/with-held db strata (fn [] (at-stake* db changed)))))
+
 (defn ^{:malli/schema [:=> [:cat :any :map] :map]}
   report
-  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code.
+  "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code —
+   and, when a change is asked about, `:changed`, the ids of the elements it changed: the answer
+   then carries `:at-stake` (`at-stake`).
    `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
    from this reading traces what it read at this revision."
-  [db opts]
-  (db/timed :reading #(cq/with-held db strata (fn [] (reading db opts)))))
+  [db {:keys [changed] :as opts}]
+  (db/timed :reading #(cq/with-held db strata
+                        (fn [] (cond-> (reading db opts)
+                                 changed (assoc :at-stake (at-stake* db changed)))))))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?
@@ -472,10 +611,27 @@
                     (str (pr-str k) " " (pr-str v))))]
       (str "{" (str/join "\n " (map entry answer)) "}\n"))))
 
+(defn- stake-text
+  "`:at-stake` as lines a person reads."
+  [{:keys [changed unknown claims arguments obligations served decisions]}]
+  (let [claim (fn [{:keys [claim species]}] (str claim " (" (name species) ")"))
+        line  (fn [label xs] (when (seq xs) (str "    " label ": " (str/join ", " xs))))]
+    (concat
+     [(format "  at stake, for %d changed: %d claims, %d arguments, %d obligations, %d served, %d decisions"
+              (count changed) (count claims) (count arguments) (count obligations) (count served)
+              (count decisions))]
+     (keep identity
+           [(line "unknown" unknown)
+            (line "claims" (map claim claims))
+            (line "arguments" arguments)
+            (line "obligations" obligations)
+            (line "served" (map claim served))
+            (line "decisions" decisions)]))))
+
 (defn ^{:malli/schema [:=> [:cat :map] :string]}
   text
   "The answer as lines a person reads."
-  [{:keys [nodes units decisions flags counts code?]}]
+  [{:keys [nodes units decisions flags counts code? at-stake]}]
   (str/join
    "\n"
    (concat
@@ -502,4 +658,5 @@
            (when (:reoriented u) " reoriented")))
     (for [[k v] flags :when (seq v)]
       (format "  flag %s: %d" (name k) (count v)))
-    (when-not code? ["  (built without --src: claims about code have nothing to read)"]))))
+    (when-not code? ["  (built without --src: claims about code have nothing to read)"])
+    (when at-stake (stake-text at-stake)))))
