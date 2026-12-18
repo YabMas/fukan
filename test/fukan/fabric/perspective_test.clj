@@ -86,6 +86,13 @@
       (is (contains? vs [:fabric/composition-form ["team-argues-audit"]]))
       (is (not-any? #(#{"team-argues-daily" "team-argues-plain"} (first (second %))) vs)))))
 
+(deftest a-discharge-reads-its-neighbour-s-parts-from-its-perspective
+  (testing "the drawer's guarantee discharges the shop's rely on the team from daily and under no
+            perspective; from audit the drawer is no part of the team, so that discharge is refused"
+    (let [vs (violations)]
+      (is (contains? vs [:fabric/discharge-form ["shop-discharges-audit"]]))
+      (is (not-any? #(#{"shop-discharges-daily" "shop-discharges-plain"} (first (second %))) vs)))))
+
 (deftest a-footprint-is-traced-from-the-claim-s-perspective
   (let [r   (liveness/report (db) {:code? true})
         row (fn [nm] (first (filter #(= (str "fukan.fabric.reference-model.perspective/" nm) (:node %)) (:nodes r))))
@@ -124,6 +131,7 @@
            [:fabric/footprint ["team-drawer-both" "drawer"]]
            [:fabric/composition-form ["team-argues-audit"]]
            [:fabric/composition-form ["team-argues-both"]]
+           [:fabric/discharge-form ["shop-discharges-audit"]]
            ;; inside team from daily and under no perspective, and reading the drawer alone: a
            ;; claim about the drawer, which L-low says belongs on the drawer
            [:fabric/lower-owner ["team-drawer-plain" "drawer"]]

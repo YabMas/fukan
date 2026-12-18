@@ -41,20 +41,21 @@
 
 (deftest statement-types
   (testing "each species reads as its type; a world assumption is an assumption, and so is a rely"
-    (is (= #{"gate-reserves" "gate-fifo" "launcher-asks" "batch-asks" "admission-gated"} (f/names (db) :guarantee)))
-    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock"} (f/names (db) :rely)))
+    (is (= #{"gate-reserves" "gate-fifo" "launcher-asks" "batch-asks" "admission-gated" "core-stamps"}
+           (f/names (db) :guarantee)))
+    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock" "gate-classed"} (f/names (db) :rely)))
     (is (= #{"memavail-good" "starts-rare"} (f/names (db) :world-assumption)))
     (is (= #{"never-down" "begins-when-fits" "room-spares-work" "waiting-ordered" "no-bypass" "told-at-once"}
            (f/names (db) :requirement)))
-    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock" "memavail-good" "starts-rare"}
+    (is (= #{"gate-sees-every-start" "gate-free-is-real" "gate-clock" "gate-classed" "memavail-good" "starts-rare"}
            (f/names (db) :assumption)))))
 
 (deftest met-and-due-per-type
   (testing "live: requirements that hold; a refinement's parts; world assumptions accepted at their
-            digest; relies discharged by composition, grounded, or only accepted"
+            digest; relies argued by composition, discharged by a neighbour, grounded, or only accepted"
     (is (= #{"begins-when-fits" "room-spares-work" "no-bypass" "memavail-good" "starts-rare" "gate-reserves"
              "gate-fifo" "launcher-asks" "batch-asks" "admission-gated" "gate-sees-every-start"
-             "gate-free-is-real" "gate-clock"}
+             "gate-free-is-real" "gate-clock" "core-stamps" "gate-classed"}
            (f/names (db) :live))))
   (testing "due: a requirement nothing holds; a refined requirement waiting on a part"
     (is (= #{"never-down" "waiting-ordered" "told-at-once"} (f/names (db) :due)))
@@ -122,6 +123,63 @@
       (is (= [(am/id ns "gate-fifo")] (get-in r [:flags :retired])))
       (is (= :superseded (:status (first (filter #(= (am/id ns "waiter-order") (:decision %)) (:decisions r)))))))))
 
+(deftest a-rely-discharged-by-its-neighbour
+  (testing "a discharged rely is met by its argument, not acceptance, so it is no accepted-rely smell"
+    (is (contains? (f/names (db) :justified) "gate-classed"))
+    (is (not (contains? (f/names (db) :accepted-rely) "gate-classed")))
+    (is (= #{"gate-clock"} (f/names (db) :accepted-rely))))
+  (testing "the neighbour's guarantee serves: it is a premise, through the discharge, of the
+            fulfilment the rely's owner owes"
+    (is (not (contains? (f/names (db) :irrelevant) "core-stamps"))))
+  (let [ns 'fukan.fabric.admission-test.neighbour-fails
+        db (build ns [] (fn [db0] [(f/evidence db0 "e-stamps-fails" (am/id ns "core-stamps") :fails 30)]))]
+    (testing "when the neighbour's guarantee fails, the rely, the obligation resting on it and the
+              requirement it answers are due"
+      (is (= #{"never-down" "waiting-ordered" "told-at-once" "core-stamps" "gate-classed"} (f/names db :due)))
+      (is (contains? (f/pairs db :due-ob) ["r-gate" "begins-when-fits"]))
+      (is (= #{"core-stamps" "waiting-ordered" "told-at-once"} (f/names db :rootcause))
+          "the rely waits on the discharge's premise: its cause is the neighbour's")))
+  (let [ns 'fukan.fabric.admission-test.accepted-only
+        db (build ns '[(Rely gate-ordered "The core hands starts over in the order they came."
+                         {:owner gate :reads [core] :source "judged"})
+                       (Justification fulfil-ordered "First come, first served, with starts handed over in order, starves nothing."
+                         {:owner gate :target (Obligation {:link r-gate :claim waiting-ordered})
+                          :premises [gate-fifo gate-ordered] :form "fulfilment"})]
+                  (fn [db0] (let [i (partial am/id ns)]
+                              [(f/evidence db0 "e-ordered" (i "fulfil-ordered") :holds 10)
+                               {:id "a-ordered" :of (i "gate-ordered") :read (f/digest db0 (i "gate-ordered"))
+                                :by "test" :at (f/at 10)}])))]
+    (testing "a fulfilment resting on a rely only accepted is met — and the rely is still flagged"
+      (is (= #{} (violations db)))
+      (is (contains? (f/pairs db :live-ob) ["r-gate" "waiting-ordered"]))
+      (is (= #{"gate-clock" "gate-ordered"} (f/names db :accepted-rely)))))
+  (let [ns 'fukan.fabric.admission-test.mutual
+        db (build ns '[(Rely core-fits "Admission admits only the starts that fit."
+                         {:owner core :reads [admission] :source "judged"})
+                       (Justification discharge-fits "The gate, a part of admission, reserves memory."
+                         {:owner core :target core-fits :premises [gate-reserves] :form "discharge"})]
+                  (fn [db0] [(f/evidence db0 "e-discharge-fits" (am/id ns "discharge-fits") :holds 10)]))]
+    (testing "two elements relying on each other, each discharged by the other's guarantee, is no
+              circular reasoning: each guarantee stands on its own evidence, and both relies are met"
+      (is (= #{} (violations db)))
+      (is (every? (f/names db :live) ["core-fits" "gate-classed"]))))
+  (let [ns 'fukan.fabric.admission-test.ring
+        db (build ns '[(Rely ring-a "The core is ready." {:owner gate :reads [core] :source "judged"})
+                       (Rely ring-b "The gate is ready." {:owner core :reads [gate] :source "judged"})
+                       (Justification ring-ab "The gate is ready, so the core is."
+                         {:owner gate :target ring-a :premises [ring-b] :form "discharge"})
+                       (Justification ring-ba "The core is ready, so the gate is."
+                         {:owner core :target ring-b :premises [ring-a] :form "discharge"})]
+                  (fn [db0] [(f/evidence db0 "e-ab" (am/id ns "ring-ab") :holds 10)
+                             (f/evidence db0 "e-ba" (am/id ns "ring-ba") :holds 10)]))]
+    (testing "a discharge resting on a rely is refused, and support round a ring is named by L6"
+      (is (= #{[:fabric/premise-not-guarantee #{"ring-ab" "ring-ba" "ring-a" "ring-b"}]
+               [:fabric/support-cyclic #{"ring-a" "ring-b"}]}
+             (violations db))))
+    (testing "and the ring meets neither rely, though both arguments hold: met is a least fixpoint"
+      (is (every? (f/names db :due) ["ring-a" "ring-b"]))
+      (is (not-any? (f/names db :justified) ["ring-a" "ring-b"])))))
+
 (deftest laws-fire-on-their-planted-break
   (testing "a bare claim states its kind"
     (is (= #{[:fabric/claim-kindless #{"kindless"}]}
@@ -135,12 +193,44 @@
                       (Requirement kinded-requirement "A requirement said to be a guarantee."
                         {:owner gate :reads [gate] :source "judged" :kind "guarantee"
                          :characteristic "reliability" :fit "It does."})]))))
-  (testing "a fulfilment rests on guarantees and world assumptions — never on a rely"
-    (is (= #{[:fabric/premise-not-guarantee #{"fulfil-from-rely" "gate-clock"}]}
-           (planted 'fukan.fabric.admission-test.premise
-                    '[(Justification fulfil-from-rely "Room is spared because the clock is monotonic."
-                        {:owner gate :target (Obligation {:link r-gate :claim room-spares-work})
+  (testing "a fulfilment rests on its owner's relies — never on another element's"
+    (is (= #{} (planted 'fukan.fabric.admission-test.own-rely
+                        '[(Justification fulfil-from-rely "Room is spared because the clock is monotonic."
+                            {:owner gate :target (Obligation {:link r-gate :claim room-spares-work})
+                             :premises [gate-clock] :form "fulfilment"})])))
+    (is (= #{[:fabric/fulfilment-form #{"fulfil-from-foreign-rely"}]}
+           (planted 'fukan.fabric.admission-test.foreign-rely
+                    '[(Justification fulfil-from-foreign-rely "No start bypasses the gate, as its clock is monotonic."
+                        {:owner admission :target (Obligation {:link r-admission :claim no-bypass})
                          :premises [gate-clock] :form "fulfilment"})]))))
+  (testing "a fulfilment rests on no requirement"
+    (is (= #{[:fabric/premise-not-guarantee #{"fulfil-from-requirement" "waiting-ordered"}]
+             [:fabric/fulfilment-form #{"fulfil-from-requirement"}]}
+           (planted 'fukan.fabric.admission-test.premise
+                    '[(Justification fulfil-from-requirement "Room is spared because nothing starves."
+                        {:owner gate :target (Obligation {:link r-gate :claim room-spares-work})
+                         :premises [waiting-ordered] :form "fulfilment"})]))))
+  (testing "a discharge argues a rely of its owner from guarantees of what the rely reads, or of a part
+            of it — never from another element's, nor from its owner's own"
+    (is (= #{} (planted 'fukan.fabric.admission-test.discharge-part
+                        '[(Rely core-fits "Admission admits only the starts that fit."
+                            {:owner core :reads [admission] :source "judged"})
+                          (Justification discharge-fits "The gate, a part of admission, reserves memory."
+                            {:owner core :target core-fits :premises [gate-reserves] :form "discharge"})])))
+    (is (= #{[:fabric/discharge-form #{"discharge-stray" "discharge-own" "discharge-foreign" "discharge-bare"}]}
+           (planted 'fukan.fabric.admission-test.discharge
+                    '[(Justification discharge-stray "The launcher asks the gate, so every start is classed."
+                        {:owner gate :target gate-classed :premises [launcher-asks] :form "discharge"})
+                      (Justification discharge-own "The gate reserves memory, so every start is classed."
+                        {:owner gate :target gate-classed :premises [gate-reserves] :form "discharge"})
+                      (Justification discharge-foreign "Admission says the core stamps every start."
+                        {:owner admission :target gate-classed :premises [core-stamps] :form "discharge"})
+                      (Justification discharge-bare "Every start is classed, on nothing."
+                        {:owner gate :target gate-classed :premises [] :form "discharge"})])))
+    (is (= #{[:fabric/premise-not-guarantee #{"discharge-belief" "memavail-good"}]}
+           (planted 'fukan.fabric.admission-test.discharge-belief
+                    '[(Justification discharge-belief "Free memory is real, as MemAvailable is good."
+                        {:owner gate :target gate-free-is-real :premises [memavail-good] :form "discharge"})]))))
   (testing "a grounding has a premise, and every premise is a world assumption"
     (is (= #{[:fabric/grounding-form #{"ground-bare" "ground-on-guarantee"}]}
            (planted 'fukan.fabric.admission-test.grounding
@@ -227,7 +317,7 @@
       (let [r (stake "gate")]
         (is (= (ids "gate-place" "waiter-order") (:decisions r)))
         (is (= (set (ids "gate-reserves" "gate-fifo" "gate-sees-every-start" "gate-free-is-real" "gate-clock"
-                         "admission-gated"))
+                         "gate-classed" "admission-gated"))
                (claims r))
             "the gate's own claims, and the claim reading admission, which holds the gate")
         (testing "the gate's obligations are at stake, and the requirements they pass down served"
@@ -239,6 +329,20 @@
           (is (= (set (ids "begins-when-fits" "room-spares-work" "waiting-ordered" "starts-rare" "no-bypass"
                            "never-down"))
                  (served r))))))
+    (testing "a change to a neighbour reaches through the rely it discharges to the requirement the
+              fulfilment resting on that rely answers, and the one that refines"
+      (let [r (stake "core")]
+        (is (= (set (ids "core-stamps" "gate-classed")) (claims r))
+            "the neighbour's guarantee, and the rely reading the neighbour")
+        (is (= (ids "discharge-classed" "fulfil-fits" "refine-never-down") (:arguments r)))
+        (is (= [(str (am/id good "r-gate") "⊗" (am/id good "begins-when-fits"))] (:obligations r)))
+        (is (= (set (ids "begins-when-fits" "never-down")) (served r)))))
+    (testing "a change to the neighbour's guarantee alone — its rewording — reaches the rely only
+              through the discharge"
+      (let [r (stake "core-stamps")]
+        (is (= (set (ids "core-stamps")) (claims r)))
+        (is (= (ids "discharge-classed" "fulfil-fits" "refine-never-down") (:arguments r)))
+        (is (= (set (ids "gate-classed" "begins-when-fits" "never-down")) (served r)))))
     (testing "an id the model holds nothing by is said, and puts nothing at stake"
       (let [r (stake "nowhere")]
         (is (= (ids "nowhere") (:unknown r)))

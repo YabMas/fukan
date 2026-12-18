@@ -7,20 +7,33 @@
    | form          | target                                             | premises                    |
    |---------------|----------------------------------------------------|-----------------------------|
    | `composition` | a guarantee of the owner, or a rely of one of its parts | guarantees of its parts |
-   | `fulfilment`  | an obligation the owner carries (an `Obligation`)  | the owner's own guarantees, and world assumptions (any owner's) |
+   | `fulfilment`  | an obligation the owner carries (an `Obligation`)  | the owner's own guarantees and relies, and world assumptions (any owner's) |
    | `grounding`   | a rely of the owner                                | world assumptions, one or more |
+   | `discharge`   | a rely of the owner                                | guarantees, one or more, each of an element the rely reads or a part of one — never the owner's own |
    | `refinement`  | a requirement of the owner                         | requirements, one or more   |
 
    A fulfilment is Jackson's W, S ⊢ R: the realizer's specification, with what it believes of the
-   world, establishes what was asked of it. A grounding rests a rely on beliefs about the world. A
-   refinement narrows a requirement into requirements that together establish it — AND only: it is
-   met as any justification is, when its own verdict holds and every premise is met (doc/STACK.md
-   §6). A rely here is a `Rely`, or a bare claim of kind \"assumption\" (`fabric-rely`). Minted
-   justifications (adoption, permission) are out of this phase.
+   world, establishes what was asked of it. Its specification is what it guarantees and what it
+   relies on of its neighbours: a rely premise is met exactly when the rely is — discharged, or
+   accepted. A grounding rests a rely on beliefs about the world; a DISCHARGE rests it on what the
+   neighbour it reads guarantees (assume–guarantee, doc/STACK.md §5–§6), so a change to the
+   neighbour reaches through the rely to what rests on it. A composition discharges a part's rely
+   from the WHOLE (it owns the argument); a discharge is the relier's own, and needs no whole the
+   two share. A refinement narrows a requirement into requirements that together establish it — AND
+   only: it is met as any justification is, when its own verdict holds and every premise is met
+   (doc/STACK.md §6). A rely here is a `Rely`, or a bare claim of kind \"assumption\"
+   (`fabric-rely`). Minted justifications (adoption, permission) are out of this phase.
+
+   CIRCULARITY. No form derives a guarantee, a requirement or a world assumption from a rely: a
+   rely is a premise of a fulfilment alone, whose target is an obligation, never a premise. So two
+   elements relying on each other, each discharged by the other's guarantees, is not circular
+   reasoning — each guarantee stands on its own evidence. A cycle of support between claims is
+   refused by L6, and `met` — positive recursion, a least fixpoint — never meets a claim whose only
+   support runs round one.
 
    A justification may be read from any number of `:perspective`s and must hold from each: a
-   composition's parts are then the owner's parts seen from every one of them
-   (`fabric-unit-part-from`), and with none, under no perspective.
+   composition's parts are then the owner's parts seen from every one of them, and a discharge's
+   the parts of what its rely reads (`fabric-unit-part-from`); with none, under no perspective.
 
    `:premises` is ORDERED: `met` walks it in order, which is what keeps the recursion positive
    (\"no premise is unmet\" is unstratifiable — spike V1)."
@@ -34,7 +47,7 @@
   {:owner       Any
    :target      Any
    :premises    [:* Claim]
-   :form        [:enum "composition" "fulfilment" "grounding" "refinement"]
+   :form        [:enum "composition" "fulfilment" "grounding" "discharge" "refinement"]
    :perspective [:* Any]}
 
   (law "L5 — a justification's target is not among its premises"
@@ -42,16 +55,17 @@
      :offenders [?j]
      :where [(target ?j ?t) (fabric-premise ?j ?i ?t)]})
 
-  (law "L5 — every premise is a guarantee, or a world assumption in a fulfilment or a grounding, or a requirement in a refinement"
+  (law "L5 — every premise is a guarantee, or a world assumption in a fulfilment or a grounding, or a rely in a fulfilment, or a requirement in a refinement"
     {:key :fabric/premise-not-guarantee
      :offenders [?j ?p]
      ;; one body per form, each negating unary relations only — never a pairing of a premise with
      ;; what it may be
      :rules [[(unfit-premise ?j ?p) [?j :val/form "composition"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
              [(unfit-premise ?j ?p) [?j :val/form "fulfilment"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
-              (not (fabric-world-assumption ?p))]
+              (not (fabric-world-assumption ?p)) (not (fabric-rely ?p))]
              [(unfit-premise ?j ?p) [?j :val/form "grounding"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
               (not (fabric-world-assumption ?p))]
+             [(unfit-premise ?j ?p) [?j :val/form "discharge"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
              [(unfit-premise ?j ?p) [?j :val/form "refinement"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
               (not (fabric-requirement ?p))]]
      :where [(unfit-premise ?j ?p)]})
@@ -77,7 +91,7 @@
               (fabric-rely ?t) (fabric-claim-owner ?t ?p) (not (fabric-unit-part-from ?p ?w ?q))]]
      :where [(is ?j ::Justification) [?j :val/form "composition"] (unfit ?j)]})
 
-  (law "L5 — a fulfilment argues an obligation its owner carries, from the owner's own guarantees and world assumptions"
+  (law "L5 — a fulfilment argues an obligation its owner carries, from the owner's own guarantees and relies, and world assumptions"
     {:key :fabric/fulfilment-form
      :offenders [?j]
      :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?o) (fabric-names-obligation ?o ?l ?c)
@@ -113,7 +127,35 @@
      :rules [[(supports ?p ?t) (fabric-premise ?j ?i ?p) (target ?j ?t) (is ?t Claim)]
              [(supports+ ?p ?t) (supports ?p ?t)]
              [(supports+ ?p ?t) (supports ?p ?m) (supports+ ?m ?t)]]
-     :where [(supports+ ?c ?c)]}))
+     :where [(supports+ ?c ?c)]})
+
+  ;; after L6, not beside the other L5 rows: a law's identity is its position (`…#law/<n>`), so a
+  ;; new one goes last and every earlier law keeps the identity the ledger traces it at
+  (law "L5 — a discharge argues a rely of its owner from one or more guarantees, each owned by an element the rely reads or a part of one, never by the owner"
+    {:key :fabric/discharge-form
+     :offenders [?j]
+     ;; what the rely reads, and the parts of it — read from each of the justification's
+     ;; perspectives, if it has any, as a composition reads its owner's parts. Every rule is led by
+     ;; the discharge, so each negation reaches the neighbours of discharges alone, never every
+     ;; claim's reads paired with parts.
+     :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?t) (fabric-rely ?t) (fabric-claim-owner ?t ?u)]
+             [(near ?j ?p) [?j :val/form "discharge"] (target ?j ?t) (fabric-claim-reads ?t ?p)]
+             [(near ?j ?p) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (target ?j ?t)
+              (fabric-claim-reads ?t ?n) (fabric-unit-part ?p ?n)]
+             [(near-from ?j ?p ?q) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
+              (fabric-claim-reads ?t ?p)]
+             [(near-from ?j ?p ?q) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
+              (fabric-claim-reads ?t ?n) (fabric-unit-part-from ?p ?n ?q)]
+             [(stray ?j) [?j :val/form "discharge"] (fabric-justification-owner ?j ?u) (fabric-premise ?j ?i ?g)
+              (fabric-claim-owner ?g ?u)]
+             [(stray ?j) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (fabric-premise ?j ?i ?g)
+              (fabric-claim-owner ?g ?p) (not (near ?j ?p))]
+             [(stray ?j) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (fabric-premise ?j ?i ?g)
+              (fabric-claim-owner ?g ?p) (not (near-from ?j ?p ?q))]
+             [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
+             [(unfit ?j) (is ?j ::Justification) (not (fabric-premised ?j))]
+             [(unfit ?j) (stray ?j)]]
+     :where [(is ?j ::Justification) [?j :val/form "discharge"] (unfit ?j)]}))
 
 (defrelation :fabric-justification-owner
   "The element `?u` answering for the justification `?j`."

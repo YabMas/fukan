@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 644,
-   :rows 117779,
-   :held 25,
-   :held-rows 65563,
-   :laws {"held" 349},
+   :queries 654,
+   :rows 117788,
+   :held 28,
+   :held-rows 66130,
+   :laws {"held" 350},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -37,7 +37,10 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -74,7 +77,10 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -111,7 +117,10 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -148,15 +157,18 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "cc0ec95788a8a416",
+   :answer "efc32567802ab206",
    :queries 149,
-   :rows 137710,
+   :rows 137716,
    :held 18,
-   :held-rows 30108,
+   :held-rows 30111,
    :laws {},
    :scans {}},
   :accepted
@@ -185,11 +197,14 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]},
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "305cb2ca4e08d398",
+   :answer "44e669ab1bd8c222",
    :queries 149,
    :rows 137316,
    :held 18,
@@ -208,4 +223,7 @@
     "statement species, refinement and Decision: nido/check answers the same (no new violation on nido's bare claims) while 53 more laws hold — the four species inherit Claim's slot laws and add their own, Decision and Declined bring theirs, plus kind-agreement and refinement-form; it holds 3 more relations (the typed/bare claim split) and asks 96 more queries. The readings' rows grow by the new sorts' reflected grammar. liveness asks 2 more queries (typed claims, decisions — the type and decision readings are asked only when a model holds one) and its answer moves by the new keys alone: :species on each claim row, :decisions, four empty flags"}
    {:fukan "0ad9febe377c",
     :reason
-    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}]}}
+    "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
+   {:fukan "919953a9f0ba",
+    :reason
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]}}
