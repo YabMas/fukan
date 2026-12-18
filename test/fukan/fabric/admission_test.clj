@@ -216,6 +216,45 @@
   (let [{:keys [replaced extra ledger]} unlinked-core]
     (build ns-sym extra #(apply ledger ns-sym % more) replaced)))
 
+(defn- why-of
+  "The `:status` and `:why` of the node `nm` in the reading of the model in `ns-sym` — `extra`
+   forms beside it, `replaced` forms in place of the good ones — whose ledger is the good one with
+   the records named in `dropped` left out and the `more` ones (a function of the ledger-less db)
+   added."
+  [ns-sym nm & {:keys [extra replaced dropped more]
+                :or {extra [] replaced {} dropped #{} more (constantly [])}}]
+  (let [nss (am/model! ns-sym extra replaced)
+        db0 (f/build nss [])
+        db  (f/build nss (into (vec (remove (comp (set dropped) :id) (am/ledger ns-sym db0))) (more db0)))
+        r   (liveness/report db {:code? false})]
+    (select-keys (first (filter #(= (am/id ns-sym nm) (:node %)) (:nodes r))) [:status :why])))
+
+(deftest an-argument-not-met
+  (testing "a rely its discharge argues for, the discharge unjudged, is due for the argument —
+            to be judged, never accepted"
+    (let [ns 'fukan.fabric.admission-test.discharge-unjudged]
+      (is (= {:status :due :why [{:because :argument-not-met :justifications [(am/id ns "discharge-classed")]}]}
+             (why-of ns "gate-classed" :dropped #{"e-discharge-classed"})))))
+  (testing "and so it is when the discharge's own verdict fails"
+    (let [ns 'fukan.fabric.admission-test.discharge-fails]
+      (is (= {:status :due :why [{:because :argument-not-met :justifications [(am/id ns "discharge-classed")]}]}
+             (why-of ns "gate-classed"
+                     :more (fn [db0] [(f/evidence db0 "e-discharge-classed-fails" (am/id ns "discharge-classed")
+                                                  :fails 30)]))))))
+  (testing "a rely no justification targets, which no one accepted, is unaccepted"
+    (is (= {:status :due :why [{:because :unaccepted}]}
+           (why-of 'fukan.fabric.admission-test.discharge-none "gate-classed"
+                   :replaced '{discharge-classed []} :dropped #{"e-discharge-classed"}))))
+  (testing "the discharge judged to hold, its premise live, the rely is live"
+    (is (= {:status :live} (why-of 'fukan.fabric.admission-test.discharge-holds "gate-classed"))))
+  (testing "a guarantee with no valid evidence whose argument is unjudged says both"
+    (let [ns 'fukan.fabric.admission-test.composition-unjudged
+          {:keys [replaced extra ledger]} unlinked-core]
+      (is (= {:status :due :why [{:because :no-valid-evidence}
+                                 {:because :argument-not-met :justifications [(am/id ns "compose-stamps")]}]}
+             (why-of ns "core-stamps" :extra extra :replaced replaced :dropped #{"e-stamps"}
+                     :more (fn [db0] (remove (comp #{"e-compose-stamps"} :id) (ledger ns db0)))))))))
+
 (deftest a-premise-of-a-wanted-argument-is-wanted
   (let [ns 'fukan.fabric.admission-test.unlinked
         db (build-unlinked ns)]

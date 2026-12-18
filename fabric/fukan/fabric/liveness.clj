@@ -16,8 +16,11 @@
 
    `:status` is `:live`, `:due` or `:moot`. A due node says WHY: `:compound`, `:failed`,
    `:rebutted` (naming the rebuttals), `:premise-not-met` (naming the justification and the
-   premises), `:no-valid-evidence`, `:unaccepted` (an assumption nothing justifies and no one
-   accepted), `:broken` (a world assumption whose latest truth evidence fails — its watch tripped),
+   premises), `:no-valid-evidence`, `:argument-not-met` (naming the justifications for it whose own verdict
+   does not stand — unjudged, failed or rebutted — so the argument is what to judge; a guarantee or
+   requirement with no valid evidence carries it beside `:no-valid-evidence`, and it takes the place
+   of `:unaccepted` for a rely an argument is made for), `:unaccepted` (an assumption no
+   justification targets and no one accepted), `:broken` (a world assumption whose latest truth evidence fails — its watch tripped),
    `:unanswered` (a computed claim no rule answers).
 
    A claim row's `:species` is its statement type (`:guarantee`, `:rely`, `:assumption` — a world
@@ -322,6 +325,13 @@
                    #{}
                    (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim)
                                            (reads ?c ?x) (fabric-unresolved ?x)]))))
+        ;; the arguments for each claim whose own verdict does not stand — unjudged, failed or
+        ;; rebutted — read off `justs`, never a query per node. A world assumption is met by
+        ;; acceptance alone, so no argument is one to judge for it.
+        argued   (grouped (for [[j t] justs :when (or (rebut j) (failed j) (not (holds-of j)))] [t j]))
+        unmet-args (fn [x] (when-let [js (and (not (world x)) (argued x))]
+                             {:because :argument-not-met
+                              :justifications (vec (sort (map (comp :id ident) js)))}))
         why      (fn [x]
                    (let [w (cond-> []
                              (compound x)   (conj {:because :compound})
@@ -334,8 +344,11 @@
                              (unanswered x) (conj {:because :unanswered}))]
                      (cond
                        (seq w)             w
-                       (assumption x)      [{:because :unaccepted}]
-                       (not (holds x))     [{:because :no-valid-evidence}]
+                       ;; an argument for it was made but does not stand: judge it, rather than
+                       ;; ask a person to accept what an argument is meant to establish
+                       (assumption x)      (if-let [a (unmet-args x)] [a] [{:because :unaccepted}])
+                       (not (holds x))     (cond-> [{:because :no-valid-evidence}]
+                                             (unmet-args x) (conj (unmet-args x)))
                        :else               [])))
         claim-row (fn [x status]
                     (cond-> (merge (ident x) {:kind :claim :species (species x :claim) :status status
