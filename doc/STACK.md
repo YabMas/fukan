@@ -175,15 +175,20 @@ Problem Frames), which bears on how much confidence an assumption deserves.
 |---|---|---|
 | **Requirement** | optative ("must come to hold"), from a stakeholder (an actor); its fit is a Lexicon condition or scenario; its characteristic is from ISO/IEC 25010 | satisfaction, derived through arguments |
 | **Guarantee** | "I do this", on a made element | evidence at its footprint |
-| **Rely** | "I need this of a made neighbour" | discharged by a guarantee (composition) |
+| **Rely** | "I need this of a made neighbour" | discharged by the guarantees of the neighbour it reads (discharge: the relier's own argument; a composition is the whole's argument about its parts) |
 | **Assumption** | "we believe the world is like this", about a given element; has a criticality and a watch | accepted by the person, then watched, never proven |
-| **Argument** | premises ⊢ target. Forms: fulfilment, composition, grounding, refinement | validity, judged |
+| **Argument** | premises ⊢ target. Forms: fulfilment, composition, discharge, grounding, refinement | validity, judged |
 | **Decision** | a question, the chosen option, declined alternatives with reasons, criteria (requirements), bets (assumptions), what it introduces, what it supersedes | standing / due / superseded |
 | **Realizes** | allocation across levels; passes clauses down as obligations | — |
 
 Derived readings, never separate slots:
 - **hard or satisficed**: from the fit's shape (a predicate, or a scale with levels);
 - **functional, runtime quality or evolution quality**: from the 25010 characteristic.
+
+Whatever is wanted wants its arguments' premises: a premise of an argument for a wanted claim or
+obligation is wanted too, transitively and in every form, so a neighbour's guarantee discharging a
+wanted rely is owed a verdict even when nothing else wants the neighbour. A premise of an argument
+nothing wants is moot.
 
 Refinement relates requirements to sub-requirements at one level, with a judged sufficiency
 argument, and is AND-only. Alternatives are recorded as decisions.

@@ -136,14 +136,17 @@
 
 (defn model!
   "Evaluate the model's `forms`, then `extra`, into a fresh namespace `ns-sym`; its name, in a
-   vector, for `fukan.fabric.support/build`."
+   vector, for `fukan.fabric.support/build`. `replaced` maps the name a form defines to the forms
+   evaluated in its place — none, to leave it out — so a variant can change what the good model
+   already says."
   ([ns-sym] (model! ns-sym []))
-  ([ns-sym extra]
+  ([ns-sym extra] (model! ns-sym extra {}))
+  ([ns-sym extra replaced]
    (remove-ns ns-sym)
    (binding [*ns* (create-ns ns-sym)]
      (refer-clojure)
      (apply require refers)
-     (doseq [form (concat forms extra)] (eval form)))
+     (doseq [form (concat (mapcat #(get replaced (second %) [%]) forms) extra)] (eval form)))
    [ns-sym]))
 
 (defn id

@@ -10,7 +10,8 @@
 
    STRATIFICATION (§9.5): the ledger readings — `valid`, `latest`, `holds`, `accepted`,
    `cleared`, `open`, `rebutted`/`disputed` (whose negations are `unrebutted`/`undisputed`) —
-   read no `wanted` or `met`. `wanted` and `met` are each positive in themselves. `due`, `moot`,
+   read no `wanted` or `met`. `wanted` and `met` are each positive in themselves (`wanted` with
+   `wanted-ob`, which it reaches through a premise of a fulfilment). `due`, `moot`,
    `waiting`, `rootcause` and the unit statuses sit above both.
 
    COST. Evidence is the largest sort the tier holds, so every rule over the ledger leads with the
@@ -174,15 +175,29 @@
 
 (defrelation :fabric-wanted
   "`wanted(x)` for an element or a claim: undisputed, and a root, or realizing something wanted,
-   or part of something wanted — or, for a claim, owned by something wanted, or an instance of a
-   generic whose holder is wanted. The last is what makes a generic's instances owed wherever the
-   generic is, though the elements they are about are wanted by nothing else."
+   or part of something wanted — or, for a claim, owned by something wanted, an instance of a
+   generic whose holder is wanted, or a PREMISE of an argument for something wanted (a wanted
+   claim, or a wanted obligation). The instance rule is what makes a generic's instances owed
+   wherever the generic is, though the elements they are about are wanted by nothing else.
+
+   The premise rule is what makes an argument's support owed wherever its conclusion is, whatever
+   its form and whoever owns the premise: a neighbour's guarantee discharging a wanted rely is
+   wanted though nothing wants the neighbour, and so is a premise of that guarantee's own
+   argument, transitively. It asks for every premise of every argument for a wanted target, even
+   when another argument, or the target's own evidence, already meets it. A premise of an
+   argument whose target is not wanted gains nothing from it: it stays moot unless something else
+   wants it. A premise with no owner gains nothing either: it is UNASSIGNED, never wanted, and
+   answers to its own flag. Recursion through `wanted-ob` stays positive, so `wanted` is one
+   stratum still."
   [?x]
   [(fabric-root ?x) (not (fabric-disputed ?x))]
   [(fabric-realizes-link ?x ?y) (fabric-wanted ?y) (not (fabric-disputed ?x))]
   [(contains ?w ?x) (fabric-wanted ?w) (not (fabric-disputed ?x))]
   [(fabric-claim-owner ?x ?o) (fabric-wanted ?o) (not (fabric-disputed ?x))]
-  [(fabric-instance-of ?x ?g) (fabric-generic-holder ?g ?p) (fabric-wanted ?p) (not (fabric-disputed ?x))])
+  [(fabric-instance-of ?x ?g) (fabric-generic-holder ?g ?p) (fabric-wanted ?p) (not (fabric-disputed ?x))]
+  [(fabric-premise ?j ?i ?x) (fabric-claim-owner ?x ?u) (target ?j ?t) (fabric-wanted ?t) (not (fabric-disputed ?x))]
+  [(fabric-premise ?j ?i ?x) (fabric-claim-owner ?x ?u) (target ?j ?o) (fabric-names-obligation ?o ?l ?c)
+   (fabric-wanted-ob ?l ?c) (not (fabric-disputed ?x))])
 
 (defrelation :fabric-wanted-ob
   "`wanted(ω)` — ω(`?l`, `?c`) exists (a formal link not cancelling it), its link and it are

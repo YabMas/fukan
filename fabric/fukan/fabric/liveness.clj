@@ -147,7 +147,7 @@
    every status the report reads derived `wanted`, `met` and the realization join from nothing
    again — about forty times a reading."
   '[fabric-resolves fabric-realizes-link fabric-claim-owner fabric-latest fabric-holds fabric-open
-    fabric-rebutted fabric-disputed fabric-wanted fabric-met fabric-obligation fabric-met-ob
+    fabric-rebutted fabric-disputed fabric-obligation fabric-wanted fabric-met fabric-met-ob
     fabric-wanted-ob fabric-due fabric-rootcause fabric-due-ob fabric-rootcause-ob fabric-moot])
 
 (defn- one
