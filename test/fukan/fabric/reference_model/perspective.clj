@@ -1,7 +1,7 @@
 (ns fukan.fabric.reference-model.perspective
   "A small model for PERSPECTIVE-RELATIVE interiors: the same part inside its container from one
    perspective and standing alone from another, the same claim clean from one and refused from the
-   other, assumptions and composition parts per perspective, and a perspective-free boundary every
+   other, assumptions, composition parts and a discharge's neighbours per perspective, and a perspective-free boundary every
    perspective honours. `fukan.fabric.perspective-test` reads it.
 
      design   team ⊃ desk ⊃ drawer   (desk stands alone from `audit`, not from `daily`)
@@ -63,6 +63,14 @@
 (Justification team-argues-audit "A drawer that opens is not forced, says the auditor." {:owner team :target drawer-sticks :premises [drawer-slides] :form "composition" :perspective [audit]})
 (Justification team-argues-both "A drawer that opens is not forced, from both views." {:owner team :target drawer-sticks :premises [drawer-slides] :form "composition" :perspective [daily audit]})
 (Justification team-argues-plain "A drawer that opens is not forced, plainly." {:owner team :target drawer-sticks :premises [drawer-slides] :form "composition"})
+
+;; a discharge rests a rely on guarantees of what it reads or a part of it, read from the
+;; discharge's perspective: the shop relies on the team, and the drawer is a part of the team from
+;; `daily` and under no perspective, but not from `audit`
+(Claim shop-relies-team "The team's papers are filed." {:owner shop :reads [team] :kind "assumption" :source "judged"})
+(Justification shop-discharges-daily "A drawer that opens files the team's papers." {:owner shop :target shop-relies-team :premises [drawer-slides] :form "discharge" :perspective [daily]})
+(Justification shop-discharges-audit "A drawer that opens files the team's papers, says the auditor." {:owner shop :target shop-relies-team :premises [drawer-slides] :form "discharge" :perspective [audit]})
+(Justification shop-discharges-plain "A drawer that opens files the team's papers, plainly." {:owner shop :target shop-relies-team :premises [drawer-slides] :form "discharge"})
 
 (defrelation :perspective-model-desk-alone
   "The reference vocabulary declares `desk` a boundary from `audit` — and from nowhere else."

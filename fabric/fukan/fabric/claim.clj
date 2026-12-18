@@ -166,9 +166,10 @@
   (sub Claim))
 
 (defstructure Rely
-  "What an element needs from a neighbour. It is met by being DISCHARGED — a composition from the
-   neighbours' guarantees, or a grounding in world assumptions; acceptance meets it too, but a rely
-   met only so is flagged (`:accepted-relies`), since a rely should be discharged."
+  "What an element needs from a neighbour. It is met by an argument: a DISCHARGE from the
+   guarantees of the neighbour it reads, a composition by a whole holding both, or a grounding in
+   world assumptions; acceptance meets it too, but a rely met only so is flagged
+   (`:accepted-relies`), since a rely should be discharged. Its owner's fulfilments may rest on it."
   {}
   (sub Claim))
 

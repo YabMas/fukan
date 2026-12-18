@@ -826,10 +826,15 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
 - `realizes.clj` — `Realizes` (L2, L4) and OBLIGATIONS as pairs `(fabric-obligation ?link ?claim)`; an
   authored slot names one with the `Obligation` value, the ledger with the string `link⊗claim`.
 - `justification.clj` — `Justification` (ordered `:premises`, forms composition / fulfilment /
-  grounding / refinement, any number of `:perspective`s), L5 and L6. A fulfilment rests on the
-  owner's guarantees and world assumptions (W, S ⊢ R); a grounding rests a rely on world
-  assumptions; a refinement narrows a requirement into requirements, AND only. A composition
-  reads its owner's parts from each of its perspectives (`fabric-unit-part-from`), or under none.
+  grounding / discharge / refinement, any number of `:perspective`s), L5 and L6. A fulfilment rests
+  on the owner's guarantees and relies and on world assumptions (W, S ⊢ R) — a rely premise is met
+  exactly when the rely is; a grounding rests a rely on world assumptions; a DISCHARGE rests a rely
+  of its owner on guarantees of what the rely reads, or of a part of it, never the owner's own
+  (assume–guarantee: a change to the neighbour reaches the requirement through the rely, and a
+  discharged rely is no `:accepted-relies` smell); a refinement narrows a requirement into
+  requirements, AND only. No form derives a claim from a rely, so mutual relies are not circular;
+  a support cycle is L6's, and `met`'s least fixpoint never meets one. A composition and a
+  discharge read parts from each of their perspectives (`fabric-unit-part-from`), or under none.
 - `ledger.clj` — the EDN-line ledger: malli schemas for Evidence, Rebuttal, Acceptance; `read-ledger`
   refuses a malformed line naming `file:line`; `append!`; and the producer putting the records on
   the `"ledger"` plane, joined to what they are about by identity string (orphans surface as a
