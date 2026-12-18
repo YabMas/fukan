@@ -16,8 +16,9 @@
   "The model in `ns-sym` with `extra` forms beside it, and its ledger with `more` records (a
    function of the ledger-less db) beside the good one's."
   ([ns-sym] (build ns-sym [] (constantly [])))
-  ([ns-sym extra more]
-   (let [nss (am/model! ns-sym extra)
+  ([ns-sym extra more] (build ns-sym extra more {}))
+  ([ns-sym extra more replaced]
+   (let [nss (am/model! ns-sym extra replaced)
          db0 (f/build nss [])]
      (f/build nss (into (am/ledger ns-sym db0) (more db0))))))
 
@@ -179,6 +180,89 @@
     (testing "and the ring meets neither rely, though both arguments hold: met is a least fixpoint"
       (is (every? (f/names db :due) ["ring-a" "ring-b"]))
       (is (not-any? (f/names db :justified) ["ring-a" "ring-b"])))))
+
+(def ^:private unlinked-core
+  "The good model with the core linked to nothing: no `r-core`, so nothing wants the core — the
+   gate's rely reads it all the same. The core composes `core-stamps` from its part's guarantee,
+   and relies on an archive nothing wants either, discharged by the archive's guarantee."
+  {:replaced '{r-core []
+               core   [(Grouping stamper "The part of the core that classes a start.")
+                       (Grouping archive "The archive of finished starts.")
+                       (Grouping core "The core, which hands admission every heavy start." {:child [stamper]})]
+               design [(Level design "How admission is built."
+                         {:above intent :member [admission gate launcher batch-launcher core archive]})]}
+   :extra '[(Guarantee stamper-classes "The stamper classes every start it is handed."
+              {:owner stamper :reads [stamper] :source "judged"})
+            (Justification compose-stamps "The stamper classes every start the core hands on, so the core stamps each."
+              {:owner core :target core-stamps :premises [stamper-classes] :form "composition"})
+            (Rely core-archived "Every finished start is archived."
+              {:owner core :reads [archive] :source "judged"})
+            (Guarantee archive-keeps "The archive keeps every start it is handed."
+              {:owner archive :reads [archive] :source "judged"})
+            (Justification discharge-archived "The archive keeps what it is handed, so every finished start is archived."
+              {:owner core :target core-archived :premises [archive-keeps] :form "discharge"})]
+   :ledger (fn [ns db0 & more]
+             (let [i (partial am/id ns)]
+               (into [(f/evidence db0 "e-stamper" (i "stamper-classes") :holds 10)
+                      (f/evidence db0 "e-compose-stamps" (i "compose-stamps") :holds 10)
+                      (f/evidence db0 "e-keeps" (i "archive-keeps") :holds 10)
+                      (f/evidence db0 "e-discharge-archived" (i "discharge-archived") :holds 10)]
+                     (for [[rid nm verdict] more] (f/evidence db0 rid (i nm) verdict 30)))))})
+
+(defn- build-unlinked
+  "The `unlinked-core` variant in `ns-sym`, with `more` `[record-id name verdict]` evidence, later
+   than the rest."
+  [ns-sym & more]
+  (let [{:keys [replaced extra ledger]} unlinked-core]
+    (build ns-sym extra #(apply ledger ns-sym % more) replaced)))
+
+(deftest a-premise-of-a-wanted-argument-is-wanted
+  (let [ns 'fukan.fabric.admission-test.unlinked
+        db (build-unlinked ns)]
+    (is (= #{} (violations db)))
+    (testing "the core is wanted by nothing, and neither is what only it wants"
+      (is (not-any? (f/names db :wanted) ["core" "stamper" "archive"])))
+    (testing "the neighbour's guarantee is wanted as the premise of the discharge of a wanted rely —
+              live, not moot, though nothing wants the core that owns it"
+      (is (contains? (f/names db :wanted) "core-stamps"))
+      (is (contains? (f/names db :live) "core-stamps"))
+      (is (not (contains? (f/names db :moot) "core-stamps"))))
+    (testing "transitively: the premise of the argument for that premise is wanted too"
+      (is (contains? (f/names db :live) "stamper-classes"))
+      (is (not (contains? (f/names db :moot) "stamper-classes"))))
+    (testing "a premise of an argument whose target nothing wants stays moot: the core's own rely is
+              moot, and so is the archive's guarantee that discharges it, though both are met"
+      (is (= #{"core-archived" "archive-keeps"} (f/names db :moot)))
+      (is (every? (f/names db :met) ["core-archived" "archive-keeps"]))))
+  (let [ns 'fukan.fabric.admission-test.unlinked-fails
+        db (build-unlinked ns ["e-stamps-fails" "core-stamps" :fails] ["e-stamper-fails" "stamper-classes" :fails])]
+    (testing "so a failing premise is due where it was moot, and so is everything resting on it: the
+              guarantee it composes, the rely that discharges, the obligation resting on the rely
+              and the requirement it answers. The cause is the deepest premise's: the core's
+              guarantee waits on its part's"
+      (is (every? (f/names db :due) ["stamper-classes" "core-stamps" "gate-classed" "never-down"]))
+      (is (= #{"stamper-classes" "waiting-ordered" "told-at-once"} (f/names db :rootcause)))
+      (is (contains? (f/pairs db :due-ob) ["r-gate" "begins-when-fits"]))
+      (is (not-any? (f/names db :moot) ["stamper-classes" "core-stamps"]))))
+  (let [ns 'fukan.fabric.admission-test.unlinked-disputed
+        db (build ns (:extra unlinked-core)
+                  (fn [db0] (into ((:ledger unlinked-core) ns db0)
+                                  [{:id "r-classed-demand" :aim (am/id ns "gate-classed") :against :demand
+                                    :text "Nothing needs a start classed." :by "test" :at (f/at 20)}]))
+                  (:replaced unlinked-core))]
+    (testing "a rely disputed at demand is not wanted, so what discharges it is moot again"
+      (is (not (contains? (f/names db :wanted) "gate-classed")))
+      (is (every? (f/names db :moot) ["gate-classed" "core-stamps" "stamper-classes"]))))
+  (let [ns 'fukan.fabric.admission-test.unlinked-unowned
+        db (build ns (conj (:extra unlinked-core)
+                           '(Guarantee core-hands-on "The core hands every start on." {:reads [core] :source "judged"})
+                           '(Justification discharge-handed "The core hands every start on, so the gate sees it classed."
+                              {:owner gate :target gate-classed :premises [core-hands-on] :form "discharge"}))
+                  #((:ledger unlinked-core) ns %)
+                  (:replaced unlinked-core))]
+    (testing "a premise no one owns is unassigned, never wanted, though the argument it supports is"
+      (is (contains? (f/names db :unassigned) "core-hands-on"))
+      (is (not-any? #(contains? (f/names db %) "core-hands-on") [:wanted :due :moot])))))
 
 (deftest laws-fire-on-their-planted-break
   (testing "a bare claim states its kind"

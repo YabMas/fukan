@@ -40,7 +40,10 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -80,7 +83,10 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -120,7 +126,10 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -160,11 +169,14 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "efc32567802ab206",
+   :answer "3104e1d145aad93f",
    :queries 149,
    :rows 137716,
    :held 18,
@@ -200,11 +212,14 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]},
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "44e669ab1bd8c222",
+   :answer "3b5415d400c0a7c0",
    :queries 149,
    :rows 137316,
    :held 18,
@@ -226,4 +241,7 @@
     "rows are put 20,000 at a time, so a bucket larger than that takes more than one :put: each is one query more and answers one row; every answer is unchanged"}
    {:fukan "919953a9f0ba",
     :reason
-    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}]}}
+    "A rely is discharged by the guarantees of the neighbour it reads (justification form discharge, law :fabric/discharge-form, appended last so earlier laws keep their positional identity), and a fulfilment may rest on its owner's relies. nido/check: one more law, held — +10 queries, +3 held relations (+567 rows) for its rules; its answer digest is unchanged. nido/liveness and liveness-base: only :digests move — the reflected grammar (the enum's new choice, the new law, the premise and fulfilment laws' bodies, the Rely docstring); +6 rows / +3 held rows are those nodes. No node, status or flag moves."}
+   {:fukan "7b408c1122cd",
+    :reason
+    "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}]}}

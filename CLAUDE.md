@@ -844,6 +844,10 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   the ledger; evidence another record names is never cut, since its own digest would move. The
   calculus answers the same; only the cut records' digests and their dropped trace entries differ.
 - `calculus.clj` — the phase-2 cut of §9.5, all closed derived relations. L7 is not here.
+  `wanted` runs down realization, containment, ownership and a generic's holder, and into the
+  PREMISES of every argument for a wanted claim or obligation (any form), so a neighbour's
+  guarantee discharging a wanted rely is due or live, never moot, though nothing wants the
+  neighbour. A premise of an argument nothing wants stays moot; one with no owner stays unassigned.
 - `liveness.clj` — the reading the verb prints, and its exit rule. `build` loads a ledger holding
   `trim-from` (50k) trace entries or more trimmed (`with-ledger`): it pays one more build, without
   the ledger, to find what moved, and loads the whole ledger instead when an entry it cut on reads
