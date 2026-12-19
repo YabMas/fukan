@@ -45,7 +45,8 @@ authors its own grammar on the core.
   {:done? :boolean
    :deps  [:* Task]}
   (law "a task cannot depend on itself"
-    {:offenders [?t]
+    {:key :task/depends-on-itself
+     :offenders [?t]
      :where [[?r :rel/from ?t] [?r :rel/kind :deps] [?r :rel/to ?t]]}))
 
 ;; a model authored against it — the instance form mirrors defstructure:
@@ -116,7 +117,7 @@ checks over `corresponds`/`realized-*` are a deferred law layer (the natural nex
 arc). Laws still read in the vocabulary's own terms — `(Operation ?s)`, `(within …)`,
 `(delegates …)` — because the core derives those datalog rules from the live
 vocabulary; the recurring law shapes have **combinators** — `(law "…" (matched-by R
-:from S))`, `(has R)`, `(at-most-one R)` — so common constraints are one declarative
+:from S) {:key …})`, `(has R)`, `(at-most-one R)` — so common constraints are one declarative
 line.
 
 ## The model talks back in its own language

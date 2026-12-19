@@ -23,7 +23,8 @@
   {:about    [:+ Module Operation Kind]
    :evidence [:enum "round" "test" "law"]}
   (law "one Claim per name — a claim id names exactly one Claim anywhere in the declaration"
-    {:offenders [?claim]
+    {:key :claim/name-twice
+     :offenders [?claim]
      :where [(named ?claim ?id)
              (is ?other :canvas.vocab.claim/Claim)
              (named ?other ?id)

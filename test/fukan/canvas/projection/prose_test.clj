@@ -25,7 +25,7 @@
              '(defstructure Band
                 "A stratum of the codebase."
                 {:prefix [:+ NsPrefix] :may-depend [:* Band]}
-                (law "the :may-depend graph is acyclic" {:offenders [?s] :where []})))]
+                (law "the :may-depend graph is acyclic" {:key :prose-test/the-may-depend-graph-is-acyclic :offenders [?s] :where []})))]
     (is (str/includes? out "### Band"))
     (is (str/includes? out "A stratum of the codebase."))
     (is (str/includes? out "Every Band carries:"))

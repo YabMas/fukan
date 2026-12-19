@@ -5,6 +5,7 @@
    Law nodes, and Vocabulary grouping — and the reflected db must satisfy every
    law (meta-integrity), including the meta-grammar's own."
   (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [fukan.cozo.build :as build]
             [fukan.cozo.query :as cq]
@@ -16,6 +17,7 @@
             ;; the live-model signature test builds the real model (composition root + pipeline)
             [fukan.infra.model]
             [fukan.model.pipeline :as pipeline]
+            [fukan.canvas.core.reflect :as reflect]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.typing :as typing]))
 
@@ -32,7 +34,8 @@
    :title   :string
    :mode    [:enum "a" "b"]}
   (law "no node may be titled \"bad\""
-    {:offenders [?n]
+    {:key :reflect-test/no-node-may-be-titled-bad
+     :offenders [?n]
      :where [[?n :val/title "bad"]]}))
 
 ;; ── correspondence fixtures: a design/fact pair, a bridge, two derived relations ──
@@ -141,7 +144,32 @@
         e  (cq/entity db law)]
     (is (= "no node may be titled \"bad\"" (:val/desc e)))
     (is (= '[[?n :val/title "bad"]] (:where (edn/read-string (:val/form e))))   ; payload pr-str'd in the mirror → read back
-        "the law's datalog rides as a queryable form payload")))
+        "the law's datalog rides as a queryable form payload")
+    (is (= ":fukan.canvas.core.reflect-test/Node#law/reflect-test/no-node-may-be-titled-bad"
+           (:entity/id e))
+        "a law's id is its structure's id and its KEY, never its position among the structure's laws")
+    (is (= "reflect-test/no-node-may-be-titled-bad" (:val/key e))
+        "the key rides the Law node, so the print-dual renders it back")))
+
+(deftest a-laws-id-survives-its-siblings-moving
+  (testing "adding a law before another, or reordering them, renames neither: the id is the key"
+    (let [tag  :fukan.canvas.core.reflect-test.shifting/Shifting
+          ids  (fn [laws]
+                 (try
+                   (s/register-structure! {:tag tag :doc "d" :slots [] :laws laws})
+                   (->> (:nodes (reflect/reflect [] ["fukan.canvas.core.reflect-test.shifting"]))
+                        (filter #(= :fukan.canvas.core.reflect/Law (:structure/of %)))
+                        (map :entity/id)
+                        (filter #(str/starts-with? % (str tag "#")))
+                        set)
+                   (finally (swap! @#'s/structures dissoc tag))))
+          law  (fn [k] {:desc (name k) :key k :offenders '[?x] :where '[[?x :val/never true]]})
+          base ":fukan.canvas.core.reflect-test.shifting/Shifting#law/"]
+      (is (= #{(str base "shift/b")} (ids [(law :shift/b)])))
+      (is (= #{(str base "shift/a") (str base "shift/b")} (ids [(law :shift/a) (law :shift/b)]))
+          "a law added before :shift/b leaves its id where it was")
+      (is (= #{(str base "shift/a") (str base "shift/b")} (ids [(law :shift/b) (law :shift/a)]))
+          "reordering them moves no id"))))
 
 (deftest vocabulary-groups-a-namespace
   (let [db (reflected)]

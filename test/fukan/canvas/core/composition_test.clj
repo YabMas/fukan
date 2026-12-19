@@ -66,7 +66,8 @@
   "A closed coproduct discriminated by :kind; totality asserted by a law."
   {:kind :string}
   (law "every Sum is a VariantA or a VariantB"
-    {:offenders [?s]
+    {:key :composition-test/every-sum-is-a-varianta-or
+     :offenders [?s]
      :where [(not (VariantA ?s)) (not (VariantB ?s))]}))
 (defstructure VariantA "Derived variant: kind = a." (eq [(Sum ?e) [?e :val/kind "a"]]))
 (defstructure VariantB "Derived variant: kind = b." (eq [(Sum ?e) [?e :val/kind "b"]]))
@@ -110,7 +111,7 @@
     (is (false? (throws-eq-msg?
                   '(fukan.canvas.core.structure/defstructure OkRealizedLaw "d"
                      (eq [(Note ?e)])
-                     (law "fine" {:offenders [?e] :where [[?e :val/n "z"]]})))))))
+                     (law "fine" {:key :composition-test/fine :offenders [?e] :where [[?e :val/n "z"]]})))))))
 
 ;; ── transitive closure fixtures: a delegates chain a → b → c ────────────────
 
@@ -221,7 +222,8 @@
 (defstructure PathAudit
   "Flags test nodes that reach a mark through relation composition."
   (law "operation reaches io"
-    {:scope ::PathNode
+    {:key :composition-test/operation-reaches-io
+     :scope ::PathNode
      :offenders [?o]
      :where [(path ?o [:cat [:* :next] :marks] ?mark)
              [?mark :val/kind "io"]]}))

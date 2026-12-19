@@ -92,7 +92,7 @@ A structure is a *composition of slots* plus *datalog laws*.
   structural content key).
   Used for nameless compound data — list/record/shape descriptions — where an
   entity-style named stand-in would erase the structure.
-- **Laws:** `(law "desc" {:offenders [?x] :where […] :rules […]? :scope …? :key …?})`
+- **Laws:** `(law "desc" {:key :ns/name :offenders [?x] :where […] :rules […]? :scope …?})`
   is a datalog constraint — ONE unquoted map, the same declaration cell as every
   other form. Declaration positions—including `{:form true}` instance slots—never
   quote; quotes belong to evaluated runtime contexts such as the REPL and `q`.
@@ -102,8 +102,10 @@ A structure is a *composition of slots* plus *datalog laws*.
   T?))`, `(has R :when …?)`, `(has-any R1 R2 …)`, `(target R {k v})`,
   `(at-most-one R)` — expanding to datalog that emits `not-join` directly (the
   Cozo query compiler lowers stratified negation correctly, so no negation-routing
-  dance is needed). `(structure/check db)` runs every law and returns the
-  violations.
+  dance is needed); a combinator law carries its key in a trailing map,
+  `(law "desc" (has R) {:key :ns/name})`. `(structure/check db)` runs every law and returns
+  the violations. A law's `:key` is required and is its identity — its reflected id is
+  `<structure id>#law/<key>` — so adding, removing or reordering laws renames none.
 - **Sort inclusion mirrors relation inclusion**, one word per direction.
   `(sub Genus)` declares this sort a KIND OF another: it inherits the genus's
   slots, answers the genus's kind rule, and may add slots and laws of its own —

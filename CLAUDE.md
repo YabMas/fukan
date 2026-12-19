@@ -650,16 +650,25 @@ A `defstructure` is a composition of **slots** plus **laws**:
   declares laws and no slots. Restating a genus's slot is refused, as is a chain that closes on
   itself. ⚠ Scoping by rule costs one scan of the string bucket PER SPECIES until `t_str` carries an
   `(a, v)` index — correctness is unaffected, latency is linear in the species count.
-- `(law "desc" {:offenders [?x] :where […] :rules […]? :scope …? :key …?})` is a datalog
+- `(law "desc" {:key :ns/name :offenders [?x] :where […] :rules […]? :scope …?})` is a datalog
   constraint — ONE unquoted map, the same declaration cell as everything else (datalog in a
   declaration form is data by position, never quoted; quotes belong to evaluated contexts —
   the REPL, `q`. The old kwargs body throws). `:scope :global` opts a law out of
   self-scoping. The recurring shapes have COMBINATORS —
-  `(law "desc" (matched-by R :from S? :when {k v}? :scope T?))`, `(has R :when …?)`,
+  `(law "desc" (matched-by R :from S? :when {k v}? :scope T?) {:key :ns/name})`, `(has R :when …?)`,
   `(has-any R1 R2 …)`, `(target R {k v})`, `(at-most-one R)` — which expand to
   datalog emitting `not-join` directly (the Cozo query compiler lowers stratified
   negation correctly, so the combinators need no negation-routing dance; never
   hand-write these shapes). `(structure/check db)` runs every law → violations.
+- A LAW'S IDENTITY IS ITS `:key` (2026-12-19, STACK.md §10). The key is REQUIRED, a keyword, and
+  names one law across the whole registry: `register-structure!` refuses a law without one and a
+  key another law holds (its own structure's or any other's; a re-registration of the same tag is
+  a reload, not a conflict). The reflected Law's id is `<structure id>#law/<key without its colon>`
+  (`:fukan.fabric.justification/Justification#law/fabric/support-cyclic`), its `:law` edge
+  `<structure id>|law|<key>`, and the Law node carries the key as `:val/key`. So adding, removing
+  or reordering a structure's laws renames none of them, and whatever traces or cites a law by id
+  (the fabric's evidence traces, a consumer's digests) keeps it. The print-dual renders each law
+  with its key, in key order — authored position is no part of a law.
 - `(is ?x Sort)` pins a clause's sort NS-PRECISELY — the precise dual of the bare kind-rule
   call: the sort symbol resolves at DECLARATION time through the declaring ns (requires-based,
   like an instance reference; a law may name the structure being defined; `::Sort` for a

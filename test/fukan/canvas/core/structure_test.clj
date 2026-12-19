@@ -56,7 +56,8 @@
   "A self-referential structure."
   {:child [:* Tree]}
   (law "no cycle through :child"
-    {:rules [[(reaches ?a ?b) [?r :rel/from ?a] [?r :rel/kind :child] [?r :rel/to ?b]]
+    {:key :structure-test/no-cycle-through-child
+     :rules [[(reaches ?a ?b) [?r :rel/from ?a] [?r :rel/kind :child] [?r :rel/to ?b]]
              [(reaches ?a ?b) [?r :rel/from ?a] [?r :rel/kind :child] [?r :rel/to ?m]
                               (reaches ?m ?b)]]
      :offenders [?t]
@@ -74,13 +75,15 @@
   "A free law scoped (by default) to its own instances."
   {:field [:* Type]}
   (law "no field labelled secret"
-    {:offenders [?x]
+    {:key :structure-test/no-field-labelled-secret
+     :offenders [?x]
      :where [[?r :rel/from ?x] [?r :rel/kind :field] [?r :rel/label "secret"]]}))
 
 (defstructure Auditor
   "A free law whose subject is a *different* structure, via :scope."
   (law "no Plain has a secret field"
-    {:scope ::Plain
+    {:key :structure-test/no-plain-has-a-secret-field
+     :scope ::Plain
      :offenders [?p]
      :where [[?r :rel/from ?p] [?r :rel/kind :field] [?r :rel/label "secret"]]}))
 
@@ -91,7 +94,8 @@
    :label [:? :string]
    :size  :int}
   (law "size must be positive"
-    {:offenders [?x]
+    {:key :structure-test/size-must-be-positive
+     :offenders [?x]
      :where [[?x :val/size ?s] [(<= ?s 0)]]}))
 
 ;; value-identity test vocab: Pair/Boxed are ^:value (content-deduped, inline,
@@ -452,7 +456,7 @@
     ;; a compact test-only structure; defstructure would accept it now too (the guard is gone).
     (s/register-structure!
      {:tag :Diverge :doc "test-only" :slots []
-      :laws [{:desc "pathological reachability" :scope :global
+      :laws [{:desc "pathological reachability" :key :structure-test/pathological-reachability :scope :global
               :offenders '[?a ?b] :where '[(hreach ?a ?b)]
               :rules '[[(hstep ?a ?b)
                         [?r1 :rel/from ?e] [?r1 :rel/kind :h-from] [?r1 :rel/to ?a]

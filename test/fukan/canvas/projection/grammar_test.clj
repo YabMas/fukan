@@ -25,10 +25,11 @@
    :title   :string
    :mode    [:enum "a" "b"]}
   (law "no bad title"
-    {:offenders [?n]
+    {:key :grammar-test/no-bad-title
+     :offenders [?n]
      :where [[?n :val/title "bad"]]})
   (law "every node references a leaf"
-    (has :one-ref)))
+    (has :one-ref) {:key :grammar-test/every-node-references-a-leaf}))
 
 (defstructure ^:value PVal
   "A value fixture."
@@ -47,7 +48,7 @@
   "A species fixture: one slot of its own, one inherited."
   {:own [:? :string]}
   (sub PGenus)
-  (law "no bad own" {:offenders [?x] :where [[?x :val/own "bad"]]}))
+  (law "no bad own" {:key :grammar-test/no-bad-own :offenders [?x] :where [[?x :val/own "bad"]]}))
 
 (PLeaf ^{:name "l"} p-leaf)
 (PSpecies ^{:name "s"} p-species {:own "o" :shared "sh"})
@@ -70,14 +71,16 @@
                :set-ref [:set PLeaf]
                :title   :string
                :mode    [:enum "a" "b"]}
-              (law "no bad title"
-                {:offenders [?n]
-                 :where [[?n :val/title "bad"]]})
               (law "every node references a leaf"
-                (has :one-ref)))
+                (has :one-ref) {:key :grammar-test/every-node-references-a-leaf})
+              (law "no bad title"
+                {:key :grammar-test/no-bad-title
+                 :offenders [?n]
+                 :where [[?n :val/title "bad"]]}))
            f)
         "the rendered form IS the authored form (raw laws unquoted — the parsed
-         form; combinator laws render their authored combinator back)")))
+         form; combinator laws render their authored combinator back), each law with its key,
+         in key order: a law's identity is its key, so its authored position is no part of it")))
 
 (deftest a-species-round-trips-as-what-was-authored
   (let [db (reflected)
@@ -86,7 +89,7 @@
               "A species fixture: one slot of its own, one inherited."
               {:own [:? :string]}
               (sub PGenus)
-              (law "no bad own" {:offenders [?x] :where [[?x :val/own "bad"]]}))
+              (law "no bad own" {:key :grammar-test/no-bad-own :offenders [?x] :where [[?x :val/own "bad"]]}))
            f)
         "its OWN slot and the genus it named — not :shared, which it inherits and which would
          make the render a form nobody wrote")))

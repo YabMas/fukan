@@ -36,14 +36,14 @@
 
 (defstructure RoutineAudit
   "Fixture: a law scoped to the genus, flagging every member."
-  (law "routine-flag" {:scope ::Routine :offenders [?c] :where []}))
+  (law "routine-flag" {:key :refinement-test/routine-flag :scope ::Routine :offenders [?c] :where []}))
 
 ;; a DERIVED species: its body would derive Other's instance too, and the genus confines it
 (defstructure Flagged
   "Fixture species, derived membership: the flagged Routines."
   (eq [[?e :val/sig "flag"]])
   (sub Routine)
-  (law "flagged-flag" {:offenders [?f] :where []}))
+  (law "flagged-flag" {:key :refinement-test/flagged-flag :offenders [?f] :where []}))
 
 (Routine ^{:name "bare"}  bare-callable {:sig "b"})
 (Op       ^{:name "op"}    an-op         {:sig "flag" :note "n"})

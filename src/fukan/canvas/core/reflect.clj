@@ -47,9 +47,11 @@
 ;; ── the meta-grammar ─────────────────────────────────────────────────────────
 
 (defstructure Law
-  "A registered law, reified. `:query` recaps the :where; the full datalog
-   ({:offenders :where :rules}) rides as the `:form` payload."
-  {:desc  :string
+  "A registered law, reified. `:key` is the law's identity (its key without the colon, the suffix
+   of its id); `:query` recaps the :where; the full datalog ({:offenders :where :rules}) rides as
+   the `:form` payload."
+  {:key   :string
+   :desc  :string
    :scope [:? :string]
    :query [{:payload :form} :string]}
   ;; OWNERSHIP — the reflector's self-check. A Law has no independent existence: it is asserted BY a
@@ -57,7 +59,8 @@
   ;; orphan Law is a defect of THIS reflection, not a modelling mistake — which is why it lives here on
   ;; the reified type (self-scoped to `:fukan.canvas.core.reflect/Law`), not as a design law on a portrait.
   (law "every reified Law is owned by an asserting Structure"
-    (matched-by :law)))
+    (matched-by :law)
+    {:key :reflect/law-unowned}))
 
 (defstructure Structure
   "A registered defstructure, reified into the graph it defines. Slots are
@@ -77,7 +80,8 @@
   ;; wildcard is not an authored Structure, so it is exempt (:unless its tag is ":Any"). A missing
   ;; Vocabulary is a defect of THIS reflection — hence here, self-scoped to `:fukan.canvas.core.reflect/Structure`.
   (law "every reified Structure is defined in a Vocabulary"
-    (matched-by :child :from Vocabulary :unless {:tag ":Any"})))
+    (matched-by :child :from Vocabulary :unless {:tag ":Any"})
+    {:key :reflect/structure-in-no-vocabulary}))
 
 (defstructure Vocabulary
   "One grammar namespace reified as a PRESENTATION FRAGMENT: the Structures (sorts) it defines, the Relation
@@ -195,6 +199,18 @@
                        n)))]
       (if (= nxt nss) nss (recur nxt)))))
 
+(defn- key-text
+  "A law's key as it is written without its colon — `:fabric/support-cyclic` →
+   `\"fabric/support-cyclic\"` — the text its id and its `:key` slot carry."
+  [k]
+  (subs (str k) 1))
+
+(defn- law-id
+  "The `:entity/id` of the law keyed `k` on the structure whose id is `sid`:
+   `<sid>#law/<key without its colon>`. A law's identity is its key, so the id names no position."
+  [sid k]
+  (str sid "#law/" (key-text k)))
+
 (defn- reflect-structure
   "One sdef → {:nodes … :rels …} for its Structure node, Law children, slot edges,
    the genus it names, and any Schema value targets."
@@ -254,19 +270,23 @@
                       {:rel/id   (str sid "|sub")
                        :rel/from [:entity/id sid] :rel/kind :sub
                        :rel/to   [:entity/id (structure-id sub)]})
+        ;; a law is identified by its KEY, never its position: adding, removing or reordering a
+        ;; structure's laws renames none, so whatever traces or cites a law by id keeps it.
+        ;; `register-structure!` has refused a law without a key and two sharing one.
         law-bits
-        (map-indexed
-         (fn [i law]
-           {:node (cond-> {:entity/id (str sid "#law/" i) :structure/of ::Law
+        (map
+         (fn [law]
+           {:node (cond-> {:entity/id (law-id sid (:key law)) :structure/of ::Law
+                           :val/key   (key-text (:key law))
                            :val/desc  (:desc law)
                            :val/query (pr-str (:where law))
                            ;; :src = the authored combinator form, when the law was
                            ;; authored through one (the print-dual renders it back)
                            :val/form  (select-keys law [:offenders :where :rules :src])}
                     (:scope law) (assoc :val/scope (str (:scope law))))
-            :rel  {:rel/id   (str sid "|law|" i)
+            :rel  {:rel/id   (str sid "|law|" (key-text (:key law)))
                    :rel/from [:entity/id sid] :rel/kind :law
-                   :rel/to   [:entity/id (str sid "#law/" i)]}})
+                   :rel/to   [:entity/id (law-id sid (:key law))]}})
          laws)]
     {:any? (boolean (some :any? slot-bits))
      :nodes (into [node] (concat (mapcat (comp :nodes :emitted) slot-bits)
