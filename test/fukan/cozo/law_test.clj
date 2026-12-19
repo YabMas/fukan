@@ -218,14 +218,14 @@
   (let [cdb (pipeline/build-model "src")]
     (try
       (let [buckets   (#'query/buckets-of cdb)
-            plan      (#'law/shared-plan buckets)
+            plan      (#'law/shared-plan buckets (#'law/all-laws))
             views     (binding [query/*attr-buckets* buckets]
                         (::query/inline (query/vocab-index)))
             rname     #'query/rname
             strip     (fn [rs] (set (map #(dissoc % :ms) rs)))]
         (is (seq plan) "fukan's own laws share relations")
         (is (not-any? #(contains? views (rname %)) plan) "and no view is among them")
-        (is (= (strip (binding [query/*held* nil] (#'law/evaluate-laws cdb buckets)))
-               (strip (#'law/run-laws cdb buckets)))
+        (is (= (strip (binding [query/*held* nil] (#'law/evaluate-laws cdb buckets (#'law/all-laws))))
+               (strip (#'law/run-laws cdb buckets (#'law/all-laws))))
             "every law decides the same, held or not"))
       (finally (db/close cdb)))))

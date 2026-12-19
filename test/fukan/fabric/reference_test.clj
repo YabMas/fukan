@@ -9,7 +9,8 @@
             [clojure.test :refer [deftest is testing]]
             [fukan.cozo.law :as law]
             [fukan.fabric.support :as f]
-            [fukan.fabric.reference-model :as rm]))
+            [fukan.fabric.reference-model :as rm]
+            [fukan.fabric.reference-model.clean]))
 
 (def ^:private nss '[fukan.fabric.reference-model])
 
@@ -160,6 +161,44 @@
       (is (= 1 (count (filter #(= "loyalty" (:name %)) (:units r))))))
     (testing "something is due, so the verb answers 1"
       (is (false? ((requiring-resolve 'fukan.fabric.liveness/quiet?) r))))))
+
+(deftest the-reading-reports-the-fabric-s-laws
+  (let [report (requiring-resolve 'fukan.fabric.liveness/report)
+        quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
+        r      (report (db) {:code? true})]
+    (testing "every fabric law the model breaks is a row, its offenders named — the same two `check`
+              finds, read over the model the reading holds"
+      (is (= #{[:fabric/support-cyclic #{["cyc-a"] ["cyc-b"]}]
+               [:fabric/composition-form #{["j-cyc-b"]}]}
+             (set (for [l (:laws r)] [(:key l) (set (:offenders l))]))))
+      (is (every? #(and (:structure %) (string? (:law %)) (seq (:vars %))) (:laws r)))
+      (is (= {:laws 2 :laws-undecided 0} (select-keys (:counts r) [:laws :laws-undecided]))))
+    (testing "only the fabric tier's laws: no row is of a structure another tier declares"
+      (is (every? #(str/starts-with? (namespace (:structure %)) "fukan.fabric") (:laws r))))
+    (testing "a broken law is a reading, never a refusal: with nothing due and nothing flagged the
+              verb answers 0 whatever `:laws` holds"
+      (is (seq (:laws r)))
+      (is (true? (quiet? (assoc r :nodes [] :flags {})))))
+    (testing "the text says it"
+      (is (str/includes? ((requiring-resolve 'fukan.fabric.liveness/text) r) "law broken")))))
+
+(deftest a-model-breaking-no-fabric-law-reads-no-laws
+  (let [r ((requiring-resolve 'fukan.fabric.liveness/report)
+           (f/build '[fukan.fabric.reference-model.clean] []) {:code? false})]
+    (is (seq (:nodes r)) "the model has claims to read")
+    (is (= [] (:laws r)))
+    (is (= {:laws 0 :laws-undecided 0} (select-keys (:counts r) [:laws :laws-undecided])))))
+
+(deftest a-law-not-decided-is-said-and-the-reading-answers
+  (let [report (requiring-resolve 'fukan.fabric.liveness/report)
+        r      (binding [law/*law-budget-ms* 0] (report (db) {:code? true}))
+        undecided (filter :undecided (:laws r))]
+    (testing "a law that outran its budget is a row naming the law and why, never a throw"
+      (is (seq undecided))
+      (is (every? #(and (:structure %) (:law %) (= :over-budget (:undecided %)) (:reason %)) undecided))
+      (is (= (count undecided) (get-in r [:counts :laws-undecided]))))
+    (testing "and the rest of the reading is there"
+      (is (seq (:nodes r))))))
 
 (deftest form-signs
   (let [signs (requiring-resolve 'fukan.fabric.liveness/form-signs)]

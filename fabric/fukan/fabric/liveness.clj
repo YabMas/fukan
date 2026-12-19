@@ -11,6 +11,7 @@
       :decisions [{:decision :question :status :due :revisit} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
                :unresolved :unallocated :accepted-relies :retired :unfit-requirements}
+      :laws   [{:structure :law :key :vars :offenders} …]   ; the fabric's laws this model breaks — `laws`
       :counts {…}
       :at-stake {…}}   ; only when a change is asked about (`:changed`) — `at-stake`
 
@@ -46,12 +47,22 @@
    that state no fit (`:unfit-requirements`), relies met only by acceptance (`:accepted-relies`),
    and what only superseded decisions introduced (`:retired`). An unformed claim carries the MECHANICAL SIGNS a form judge
    would look at — several sentences, clauses joined by a conjunction — computed from its text,
-   never a verdict."
+   never a verdict.
+
+   `:laws` is a reading too: every law of a structure the fabric tier declares (`fukan.fabric.*`),
+   evaluated over this model — the design, the code, the ledger, the facts and what the producers
+   minted (generic instances, the players roles found) — which `check`, reading the design and
+   the code alone, never sees. A row names a law this model breaks and its offenders (`:vars`
+   says which column is which); a law that could not be decided is a row with `:undecided` — how
+   (`:compile`, `:evaluate`, `:over-budget`, `:error`) — and `:reason`. Never a refusal: it does
+   not move the verb's exit code (`quiet?`). `:counts` carries `:laws` (laws broken) and
+   `:laws-undecided`."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.cozo.db :as db]
+            [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
             [fukan.model.pipeline :as pipeline]
@@ -621,6 +632,52 @@
   [db changed]
   (db/timed :at-stake #(cq/with-held db strata (fn [] (at-stake* db changed)))))
 
+(defn- fabric-tier?
+  "Whether the structure tagged `tag` is declared by the fabric tier — its namespace is
+   `fukan.fabric` or one under it. The tier is selected by who declares a structure, never by any
+   kind a canvas uses."
+  [tag]
+  (let [n (str (namespace tag))]
+    (or (= "fukan.fabric" n) (str/starts-with? n "fukan.fabric."))))
+
+(defn ^{:malli/schema [:=> [:cat :any] [:vector :map]]}
+  laws
+  "The fabric's laws over `db` — `:laws`' rows: each law of a structure the fabric tier declares
+   that this model breaks, `{:structure :law :key :vars :offenders}`, its offender rows named as
+   `check`'s findings name them (`law/offender-label`'s naming, read in one batch) and sorted by
+   what is printed; and each one that could not be decided, `{:structure :law :key :undecided
+   :reason}`. A law that held is no row. Sorted by structure, then law.
+
+   Never throws: an undecided law is a row, and should deciding the tier fail as a whole, that is
+   one row saying so — the reading answers either way."
+  [db]
+  (try
+    (let [results (law/structural-where db fabric-tier?)
+          ;; every offender eid named in one batch (`cq/entities`): a query per offender would grow
+          ;; with the model
+          ents    (cq/entities db (filter int? (mapcat #(mapcat identity (:offenders %)) results)))
+          label   (fn [x] (if (int? x)
+                            (let [e (get ents x)] (or (:entity/name e) (:entity/id e) (str x)))
+                            (str x)))]
+      (->> (for [r results
+                :let [base (cond-> {:structure (:structure r) :law (:law r)} (:key r) (assoc :key (:key r)))]
+                :when (some r [:offenders :unsupported :over-budget])]
+            (cond
+              (:over-budget r) (assoc base :undecided :over-budget
+                                      :reason (str "outran the " law/*law-budget-ms* "ms per-law budget"))
+              (:unsupported r) (assoc base :undecided (:stage r) :reason (:reason r))
+              :else (assoc base
+                           :vars (mapv str (:vars r))
+                           :offenders (->> (:offenders r)
+                                           (mapv #(mapv label %))
+                                           (sort-by vec)
+                                           vec))))
+          (sort-by (juxt (comp str :structure) :law))
+          vec))
+    (catch Exception e
+      [{:structure nil :law "the fabric tier's laws" :undecided :error
+        :reason (or (ex-message e) (str (class e)))}])))
+
 (defn ^{:malli/schema [:=> [:cat :any :map] :map]}
   report
   "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code —
@@ -630,12 +687,18 @@
    from this reading traces what it read at this revision."
   [db {:keys [changed] :as opts}]
   (db/timed :reading #(cq/with-held db strata
-                        (fn [] (cond-> (reading db opts)
-                                 changed (assoc :at-stake (at-stake* db changed)))))))
+                        (fn [] (let [broken (laws db)]
+                                 (cond-> (-> (reading db opts)
+                                             (assoc :laws broken)
+                                             (update :counts assoc
+                                                     :laws (count (remove :undecided broken))
+                                                     :laws-undecided (count (filter :undecided broken))))
+                                   changed (assoc :at-stake (at-stake* db changed))))))))
 
 (defn ^{:malli/schema [:=> [:cat :map] :boolean]}
   quiet?
-  "Nothing is due and no flag is raised — the verb's exit 0."
+  "Nothing is due and no flag is raised — the verb's exit 0. `:laws` is a reading and moves
+   nothing here."
   [{:keys [nodes flags]}]
   (and (not-any? #(#{:due :unread} (:status %)) nodes)
        (every? empty? (vals flags))))
@@ -674,7 +737,7 @@
 (defn ^{:malli/schema [:=> [:cat :map] :string]}
   text
   "The answer as lines a person reads."
-  [{:keys [nodes units decisions flags counts code? at-stake]}]
+  [{:keys [nodes units decisions flags counts code? at-stake] broken :laws}]
   (str/join
    "\n"
    (concat
@@ -701,5 +764,12 @@
            (when (:reoriented u) " reoriented")))
     (for [[k v] flags :when (seq v)]
       (format "  flag %s: %d" (name k) (count v)))
+    (for [{:keys [structure law offenders undecided reason]} broken]
+      (if undecided
+        (str "  law undecided (" (name undecided) ") " structure " — " law (when reason (str ": " reason)))
+        (str "  law broken " structure " — " law ": " (count offenders) " offending"
+             (when (seq offenders)
+               (str " (" (str/join ", " (map #(str/join " ⊗ " %) (take 3 offenders)))
+                    (when (< 3 (count offenders)) ", …") ")")))))
     (when-not code? ["  (built without --src: claims about code have nothing to read)"])
     (when at-stake (stake-text at-stake)))))

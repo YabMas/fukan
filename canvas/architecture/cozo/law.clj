@@ -27,6 +27,12 @@
      :performs  [:state :throws]
      :delegates [cquery/compiled-generation cquery/buckets-of kstructure/all-structures
                  cquery/vocab-index ktyping/value-valid? db/q]})
+  (Operation structural-where
+    "check-structural's roll-call over the laws of the structures whose tag a selection admits, and only those — what a reading that owns a tier of the vocabulary runs over its own model. Never throws on an undecided law: it comes back :unsupported or :over-budget for the caller to say. Not memoized: a selection is a function, which no key can name."
+    {:signature [:=> [:catn [:cdb db/CozoDb] [:select :any]] :any]
+     :performs  [:state :throws]
+     :delegates [cquery/buckets-of kstructure/all-structures
+                 cquery/vocab-index ktyping/value-valid? db/q]})
   (Operation check
     "Run every law over the Cozo db and return its VIOLATIONS — the drift list (the violation-only view of check-structural). THE check: it evaluates the laws the kernel defines. Fails closed when any law is unsupported, because an unevaluated constraint cannot establish satisfaction."
     {:signature  [:=> [:catn [:cdb db/CozoDb]] :any]
