@@ -242,7 +242,7 @@ language.
    enclosing form owns them. Admission's clauses move in. A law refuses bracketed citations, so a
    docstring carries no weight.
 5. **The declaring language converges.** Lexicon moves into the repository as the declaring
-   layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is taken. `defstructure` is re-expressed in Lexicon
+   layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is implemented. `defstructure` is re-expressed in Lexicon
    or compiled from it. The fabric's species are re-declared in it (small by then).
 6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
    graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
@@ -264,14 +264,25 @@ argument linking the parts; a rule copied per owner → a clause on a role, or a
 the system" → evidence, a workstream deliverable, or a Decision's rationale. Test selection, the
 testing arc's consumer, starts gating only once step 3's reading has proven out against full runs.
 
-## 10. Open
+## 10. Decided
 
-- Attribute scope (§3). fukan authors slots locally but stores them globally and unqualified
-  (`:val/<slot>`, `:rel/kind`). `canvas/levels.clj` had to rename `:plane` to `:produced-on` to
-  dodge a collision with the kernel's `:val/plane`. Candidate: author locally, mean the attribute
-  qualified by its declaring sort (`:task/done?`, Lexicon's own entity convention); species
-  inherit their genus's attributes, and an attribute shared across unrelated sorts lives on a role.
-  Check against the reason fukan went local.
+- **Attribute scope (§3), 2026-12-19.** Authored locally, meant qualified. A slot is written
+  bare inside its structure, and it means the attribute qualified by the sort that declares it
+  (`:task/done?`, Lexicon's entity convention), so the stored attribute is global and unique and
+  no structure can collide with another or with the kernel (the `:plane`/`:produced-on` rename
+  goes away). A species inherits its genus's attributes under the genus's qualifier. An attribute
+  that unrelated sorts share is declared once on a role and means the role's qualified attribute
+  wherever a player uses it. This keeps what fukan's local authoring buys, short forms and no
+  repeated prefixes, and takes Lexicon's attribute as the unit of meaning. Step 5 implements it.
+- **Docstrings carry no weight, 2026-12-19.** A docstring is presentation. It is left out of
+  every digest, so rewording one asks nothing to be judged again, and step 4's law refuses a
+  bracketed citation in one. What a docstring promised moves into a clause, a law or a Decision.
+- **A law's identity is its key, 2026-12-19.** A law is identified by its `:key`, not its position
+  in its structure, so adding, removing or reordering laws renames none.
+
+## 11. Open
+
+
 - How a model declares which elements it takes as given: Lexicon's actor, generalized?
 - Whether the causal/biddable/lexical refinement earns its place.
 - Whether `:enacts` → `Realizes` is the first concrete cross-layer step.
