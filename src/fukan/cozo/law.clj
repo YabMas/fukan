@@ -49,11 +49,16 @@
     (str/join "\n" (concat rule-lines
                            [(str "?[" (str/join ", " (map query/cvar offenders)) "] := " body)]))))
 
+(defn- laws-where
+  "`[tag law]` for every law of a structure whose tag `select` admits, from the live registry."
+  [select]
+  (for [sdef (structure/all-structures) :when (select (:tag sdef)), law (structure/laws-of sdef)]
+    [(:tag sdef) law]))
+
 (defn- all-laws
   "`[tag law]` for every law `check` would run — the same set, from the live registry."
   []
-  (for [sdef (structure/all-structures), law (structure/laws-of sdef)]
-    [(:tag sdef) law]))
+  (laws-where (constantly true)))
 
 ;; ── the type-check hybrid: Cozo finds the leaf, Clojure runs malli ────────────
 (defn- value-check-law
@@ -182,10 +187,10 @@
 (defn- shared-plan
   "The relations two or more laws' programs derive (`query/shared-relations`), in the order they
    are held. A law that does not compile plans nothing; it is refused again when it is decided."
-  [buckets]
+  [buckets laws]
   (binding [query/*attr-buckets* buckets]
     (let [index    (query/vocab-index)
-          programs (for [[_ law] (all-laws)
+          programs (for [[_ law] laws
                          :when (not (value-check-law law))
                          :let  [p (try (compile-law law index) (catch clojure.lang.ExceptionInfo _ nil))]
                          :when p]
@@ -197,13 +202,19 @@
    what `query/*held*` is then bound to. Each hold is bounded like a law (`bounded`): a held
    derivation is work a law would otherwise do inside its own budget, and must not escape it. A
    relation that overruns, or that the engine refuses to derive on its own, is left unheld — the
-   laws reaching it derive it as they did, and are judged (over budget, refused) where they do."
+   laws reaching it derive it as they did, and are judged (over budget, refused) where they do.
+
+   Starts from what is already held (`query/*held*`), and holds nothing again, so laws decided
+   inside a reading that holds its own relations (`query/with-held`) read those rather than
+   deriving them again."
   [cdb plan]
   (reduce (fn [held sym]
-            (let [r (try (bounded #(binding [query/*held* held] (query/hold! cdb [sym])))
-                         (catch clojure.lang.ExceptionInfo _ ::refused))]
+            (let [r (if (contains? held (#'query/rname sym))
+                      held
+                      (try (bounded #(binding [query/*held* held] (query/hold! cdb [sym])))
+                           (catch clojure.lang.ExceptionInfo _ ::refused)))]
               (if (map? r) r held)))
-          {} plan))
+          (or query/*held* {}) plan))
 
 (declare evaluate-laws)
 
@@ -214,13 +225,14 @@
    The relations two or more laws would each derive are held first (`shared-plan`), so each is
    derived once for the run: the laws are independent programs, and Cozo keeps nothing between
    programs. Holding changes what deciding a law costs, never its verdict."
-  [cdb buckets]
-  (let [plan    (shared-plan buckets)
+  [cdb buckets laws]
+  (let [plan    (shared-plan buckets laws)
         held    (hold-plan! cdb plan)]
     (try
       (binding [query/*held* held]
-        (evaluate-laws cdb buckets))
-      (finally (query/release! cdb held)))))
+        (evaluate-laws cdb buckets laws))
+      ;; only what this run held: what was held before it is its holder's to release
+      (finally (query/release! cdb (apply dissoc held (keys query/*held*)))))))
 
 (defn- evaluate-laws
   "Decide every law over `cdb`, each compiled against the relations `query/*held*` names.
@@ -232,7 +244,7 @@
 
    Each law's wall clock rides its result as `:ms`, so the memo keeps the COLD cost of a law next to
    its verdict and a cached run can say what deciding it cost (`record-laws!`)."
-  [cdb buckets]
+  [cdb buckets laws]
   (let [index   (binding [query/*attr-buckets* buckets] (query/vocab-index))
         fired   (fn [tag law rows]
                   (cond-> {:structure tag :law (:desc law) :vars (vec (:offenders law))}
@@ -261,7 +273,7 @@
                                     (= rows ::over-budget) {:structure tag :law (:desc law) :over-budget true}
                                     :else                  (fired tag law rows))
                             (seq scans) (assoc :scans scans)))))))]
-    (vec (for [[tag law] (all-laws)
+    (vec (for [[tag law] laws
                :let [t0     (System/nanoTime)
                      result (decide tag law)]]
            (assoc result :ms (Math/round (/ (- (System/nanoTime) t0) 1e6)))))))
@@ -290,8 +302,22 @@
         fresh? (volatile! false)
         results (db/cached structural-cache k
                            (fn [] (vreset! fresh? true)
-                             (db/timed :laws #(run-laws cdb (query/buckets-of cdb)))))]
+                             (db/timed :laws #(run-laws cdb (query/buckets-of cdb) (all-laws)))))]
     (record-laws! results (not @fresh?))
+    results))
+
+(defn ^{:malli/schema [:=> [:cat :CozoDb :any] :any]}
+  structural-where
+  "`check-structural`'s roll-call over the laws of the structures whose tag `select` admits, and
+   only those — what a reading that owns a tier of the vocabulary runs over its own model. The
+   same results, the same budget and the same stats (`:laws`, the `:laws` phase); it never throws
+   on an undecided law, which comes back `:unsupported` or `:over-budget` for the caller to say.
+
+   Not memoized: a selection is a function, which no key can name, and the readings that use it
+   decide one model once."
+  [cdb select]
+  (let [results (db/timed :laws #(run-laws cdb (query/buckets-of cdb) (vec (laws-where select))))]
+    (record-laws! results false)
     results))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb] :any]}
