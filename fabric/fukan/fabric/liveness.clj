@@ -7,7 +7,7 @@
 
      {:nodes  [{:node :name :kind :species :level :status :root-cause :why} …]   ; every wanted or moot node
       :units  [{:unit :name :activated :exposed :reoriented} …]
-      :generics [{:generic :holder :doc :instances :formed :compound} …]
+      :generics [{:generic :holder :doc :instances :source :formed :compound} …]
       :decisions [{:decision :question :status :due :revisit} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
                :unresolved :unallocated :accepted-relies :retired :unfit-requirements}
@@ -464,11 +464,14 @@
                                  :status   (if (superseded d) :superseded :standing)
                                  :due      (contains? decision-due d)
                                  :revisit  (vec (sort (map (comp :id ident) (revisit d))))})))
-     ;; every generic: what holds it, how many instances its selection made, and its form
+     ;; every generic: what holds it, how many instances its selection made, its form and
+     ;; whether its instances are computed or judged
      :generics (vec (sort-by :generic
                              (for [[g h] generics]
                                (cond-> {:generic (:id (ident g)) :holder (:id (ident h))
-                                        :doc (:entity/doc (ent g)) :instances (get per-generic g 0)}
+                                        :doc (:entity/doc (ent g)) :instances (get per-generic g 0)
+                                        ;; computed (a rule answers each instance) or judged
+                                        :source (:val/source (ent g))}
                                  (generic-formed g)   (assoc :formed true)
                                  (generic-compound g) (assoc :compound true)))))
      ;; every role with a description: how many players it has, and how many of them its
