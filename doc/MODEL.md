@@ -51,11 +51,13 @@ list, `{:f X}` → record).
 
 ## Laws and `check`
 
-A law is a datalog constraint: `(law "desc" {:offenders [?x] :where […]})` — one
+A law is a datalog constraint: `(law "desc" {:key :ns/name :offenders [?x] :where […]})` — one
 unquoted map (declaration forms never quote). `(structure/check db)` runs every
 registered structure's laws and returns violations (the offending bindings with
-the law's description; a `:key` makes a law addressable by worklist readers, which
-throw on an unknown key). If any registered law cannot be compiled or evaluated,
+the law's description and key). The `:key` is required and is the law's identity: one key names
+one law across the registry, worklist readers address a law by it (and throw on an unknown key),
+and the reflected Law's id is `<structure id>#law/<key>`, so no law is renamed when its siblings
+are added, removed or reordered. If any registered law cannot be compiled or evaluated,
 `check` throws instead of silently treating that constraint as satisfied.
 
 - **Self-scoping.** By default a law is scoped to instances of its own structure
@@ -72,7 +74,7 @@ throw on an unknown key). If any registered law cannot be compiled or evaluated,
   navigation.
 - **Combinators.** The recurring law shapes — `(matched-by R …)`, `(has R …)`,
   `(has-any …)`, `(target R {k v})`, `(at-most-one R)` — are authored as
-  `(law "desc" (combinator …))` and expand to datalog emitting `not-join` directly
+  `(law "desc" (combinator …) {:key :ns/name})` and expand to datalog emitting `not-join` directly
   (the Cozo query compiler lowers stratified negation correctly); the authored form
   rides the law as `:src` and round-trips through the print-dual.
 - **Measures.** An inline `(measure ?out (agg ?var) body…)` clause aggregates

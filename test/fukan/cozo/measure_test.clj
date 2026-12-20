@@ -159,7 +159,8 @@
   "measure-test: a container whose law caps its content via an inline measure"
   {:holds [:* MtThing]}
   (law "an MtCrate holds at most 2 things"
-    {:offenders [?c]
+    {:key :measure-test/an-mtcrate-holds-at-most-2
+     :offenders [?c]
      :where [(measure ?k (count ?x)
                [?r :rel/from ?c] [?r :rel/kind :holds] [?r :rel/to ?x])
              [(> ?k 2)]]}))

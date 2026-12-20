@@ -37,7 +37,8 @@
    :marks  [:* IMark]
    :shape  [:? Schema]}
   (law "no node may be titled \"bad\""
-    {:offenders [?n]
+    {:key :instance-test/no-node-may-be-titled-bad
+     :offenders [?n]
      :where [[?n :val/title "bad"]]}))
 
 (ITarget t-a)

@@ -110,7 +110,11 @@
                        targets    (mapv (fn [[_ _ _ _ t]] (target-expr db t)) rows)]
                    [(keyword l) (slot-expr (keyword k) props targets)]))))))
 
-(defn- laws-of [db s]
+(defn- laws-of
+  "The laws structure `s` asserts, in KEY order: a law's identity is its key (its id is
+   `<structure id>#law/<key>`), so its position among its structure's laws is no part of what it
+   is, and the render orders them by the one thing that is."
+  [db s]
   (->> (cq/q '[:find ?l ?id :in $ ?s
                :where [?r :rel/from ?s] [?r :rel/kind :law] [?r :rel/to ?l]
                       [?l :entity/id ?id]] db s)
@@ -118,6 +122,7 @@
        (mapv (fn [[l _]]
                (let [e (cq/entity db l)]
                  (merge {:desc (:val/desc e)
+                         :key  (keyword (:val/key e))
                          :scope (some-> (:val/scope e) edn/read-string)}
                         (payload-form (:val/form e))))))))
 
@@ -142,11 +147,11 @@
 
 ;; ── the data form (round-trip) ────────────────────────────────────────────────
 
-(defn- law-form [{:keys [desc scope rules offenders where src]}]
+(defn- law-form [{:keys [desc key scope rules offenders where src]}]
   (if src
-    (list 'law desc src)   ; authored through a combinator — render the combinator back
+    (list 'law desc src {:key key})   ; authored through a combinator — render the combinator back
     (list 'law desc
-          (cond-> (array-map)
+          (cond-> (array-map :key key)
             scope (assoc :scope scope)
             rules (assoc :rules rules)
             true  (assoc :offenders offenders :where where)))))

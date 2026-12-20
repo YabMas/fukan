@@ -16,7 +16,8 @@
    the vocab-derived rules (→ exercises check's auto-injection)."
   {:links [:* RuleThing]}
   (law "no rule-thing may be named \"forbidden\""
-    {:scope :global
+    {:key :rules-test/no-rule-thing-may-be-named
+     :scope :global
      :offenders [?s]
      :where [(RuleThing ?s) (named ?s "forbidden")]}))
 

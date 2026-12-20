@@ -21,27 +21,27 @@
 ;; (`.fukan/config.edn`).
 [{:name  "nido/check"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["check" "--src" "src" "--spec-dirs" "canvas"]}
  {:name  "nido/elements"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["elements" "--src" "src" "--spec-dirs" "canvas"]}
  {:name  "nido/describe-bands"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas" "--select" "[(Band ?n)]"]}
  {:name  "nido/describe"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas"]}
  {:name  "nido/liveness"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["liveness" "--spec-dirs" "canvas" "--src" "src"
           "--ledger" "{{private}}/nido/ledger.edn"
@@ -49,6 +49,6 @@
           "--facts" "workstream={{private}}/nido/workstream.facts.edn"]}
  {:name  "nido/liveness-base"
   :repo  "~/Code/nido"
-  :rev   "d52302a4d1ac1eee9fdf699a6f3763d03029adf5"
+  :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
   :paths ["src" "canvas" "deps.edn"]
   :args  ["liveness" "--spec-dirs" "canvas" "--src" "src" "--ledger" "{{bench}}/empty.ledger.edn"]}]

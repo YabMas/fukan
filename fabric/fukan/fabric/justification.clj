@@ -129,8 +129,6 @@
              [(supports+ ?p ?t) (supports ?p ?m) (supports+ ?m ?t)]]
      :where [(supports+ ?c ?c)]})
 
-  ;; after L6, not beside the other L5 rows: a law's identity is its position (`…#law/<n>`), so a
-  ;; new one goes last and every earlier law keeps the identity the ledger traces it at
   (law "L5 — a discharge argues a rely of its owner from one or more guarantees, each owned by an element the rely reads or a part of one, never by the owner"
     {:key :fabric/discharge-form
      :offenders [?j]

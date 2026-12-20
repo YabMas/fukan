@@ -144,7 +144,7 @@
   "Fixture: one law that fires for a node carrying the flag."
   {:flagged [:? :boolean]}
   (law "nothing is flagged"
-    {:offenders [?x] :where [(is ?x ::MemoThing) [?x :val/flagged true]]}))
+    {:key :law-test/nothing-is-flagged :offenders [?x] :where [(is ?x ::MemoThing) [?x :val/flagged true]]}))
 
 (defn- memo-db
   "A db holding one unflagged MemoThing — green, and writable in place."

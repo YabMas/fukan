@@ -23,7 +23,7 @@
 (defstructure Kind
   "Test fixture sharing the short name `Kind` with fukan.common.vocab.code.kind/Kind."
   {:note [:? :string]}
-  (law "local-kind-flag" {:offenders [?k] :where []}))
+  (law "local-kind-flag" {:key :namespacing-test/local-kind-flag :offenders [?k] :where []}))
 
 (Kind ^{:name "local"} local-kind)
 (code/Kind ^{:name "fromlib"} lib-kind)
@@ -34,7 +34,8 @@
 (defstructure KindAudit
   "Fixture: a global law over the ns-precisely pinned local Kind."
   (law "is-pins-local-kind"
-    {:scope :global
+    {:key :namespacing-test/is-pins-local-kind
+     :scope :global
      :offenders [?k]
      :where [(is ?k Kind)]}))
 
@@ -106,7 +107,7 @@
 ;; their namespace.
 (defstructure TaggedAudit
   "Fixture: a law scoped to one namespace's derived Tagged."
-  (law "alpha-tagged-flag" {:scope :probe.alpha/Tagged :offenders [?e] :where []}))
+  (law "alpha-tagged-flag" {:key :namespacing-test/alpha-tagged-flag :scope :probe.alpha/Tagged :offenders [?e] :where []}))
 
 (deftest is-pins-a-derived-sort-ns-precisely
   (testing "(is ?e Tagged) answers ONE namespace's Tagged where the short-name rule answers both"

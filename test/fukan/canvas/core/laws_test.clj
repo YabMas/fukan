@@ -21,7 +21,8 @@
   "matched-by subject: every flagged doc must be approved by a Reviewer."
   {:flag [:? :boolean]}
   (law "every flagged doc is approved by a reviewer"
-    (matched-by :approves :from LReviewer :when {:flag true})))
+    (matched-by :approves :from LReviewer :when {:flag true})
+    {:key :laws-test/every-flagged-doc-is-approved-by}))
 
 (defstructure LReviewer "Its approvals count."     {:approves [:* LDoc]})
 (defstructure LBot      "Its approvals do NOT."    {:approves [:* LDoc]})
@@ -30,23 +31,25 @@
   "has subject: a \"ref\"-kinded instance must carry :names."
   {:kind  :string
    :names [:? LDoc]}
-  (law "a ref names a target" (has :names :when {:kind "ref"})))
+  (law "a ref names a target" (has :names :when {:kind "ref"})
+    {:key :laws-test/a-ref-names-a-target}))
 
 (defstructure LProj
   "has-any subject: maps or wraps — never neither."
   {:maps  [:* LDoc]
    :wraps [:? LProj]}
-  (law "a proj maps or wraps" (has-any :maps :wraps)))
+  (law "a proj maps or wraps" (has-any :maps :wraps) {:key :laws-test/a-proj-maps-or-wraps}))
 
 (defstructure LSrc "target-condition target." {:polarity :string})
 (defstructure LLift
   "target subject: may only lift code-up sources."
   {:lifts LSrc}
-  (law "lifts only code-up" (target :lifts {:polarity "code-up"})))
+  (law "lifts only code-up" (target :lifts {:polarity "code-up"})
+    {:key :laws-test/lifts-only-code-up}))
 
 (defstructure LOwned
   "at-most-one subject: a unique owner."
-  (law "at most one owner" (at-most-one :owns)))
+  (law "at most one owner" (at-most-one :owns) {:key :laws-test/at-most-one-owner}))
 (defstructure LOwner "owner" {:owns [:* LOwned]})
 
 ;; ── matched-by ────────────────────────────────────────────────────────────────
@@ -168,7 +171,8 @@
    synthetic one (exempt by :tag)."
   {:tag [:? :string]}
   (law "every member is grouped except the synthetic"
-    (matched-by :holds-member :from LGroup :unless {:tag "synthetic"})))
+    (matched-by :holds-member :from LGroup :unless {:tag "synthetic"})
+    {:key :laws-test/every-member-is-grouped-except-the}))
 (defstructure LGroup "groups members" {:holds-member [:* LMember]})
 
 (LMember ^{:name "loose"} em-loose)                        ; not held → offends
@@ -204,11 +208,48 @@
 (deftest unknown-combinator-is-rejected-at-expansion
   (let [msg (try (let [_ (macroexpand
                           '(fukan.canvas.core.structure/defstructure BadComb "d"
-                             (law "nope" (frobnicate :x))))]
+                             (law "nope" (frobnicate :x) {:key :laws-test/nope})))]
                    "no throw")
                  (catch Throwable e
                    (loop [t e] (if-let [c (ex-cause t)] (recur c) (ex-message t)))))]
     (is (re-find #"unknown law combinator" msg))))
+
+(defn- expansion-error
+  "The innermost message a `defstructure` form throws while expanding, or \"no throw\"."
+  [form]
+  (try (let [_ (macroexpand form)] "no throw")
+       (catch Throwable e
+         (loop [t e] (if-let [c (ex-cause t)] (recur c) (ex-message t))))))
+
+(deftest a-law-without-a-key-is-refused-at-declaration
+  (testing "a law is identified by its key, so one with none is refused naming the law"
+    (is (re-find #"law \"keyless\" needs a keyword :key"
+                 (expansion-error '(fukan.canvas.core.structure/defstructure KeylessMap "d"
+                                     (law "keyless" {:offenders [?x] :where [[?x :val/a 1]]})))))
+    (is (re-find #"law \"keyless\" needs a keyword :key"
+                 (expansion-error '(fukan.canvas.core.structure/defstructure KeylessComb "d"
+                                     (law "keyless" (has :r))))))
+    (is (re-find #"law \"stringly\" needs a keyword :key"
+                 (expansion-error '(fukan.canvas.core.structure/defstructure StringKey "d"
+                                     (law "stringly" {:key "k" :offenders [?x] :where [[?x :val/a 1]]})))))))
+
+(deftest a-law-key-names-one-law
+  (let [law (fn [d k] {:desc d :key k :offenders '[?x] :where '[[?x :val/never true]]})]
+    (testing "two laws of one structure sharing a key are refused, naming both"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                            #"declares 2 laws keyed :laws-test/twice — .*\"one\", \"two\""
+            (s/register-structure! {:tag ::TwiceKeyed :doc "d" :slots []
+                                    :laws [(law "one" :laws-test/twice) (law "two" :laws-test/twice)]})))
+      (is (nil? (s/structure-by-tag ::TwiceKeyed)) "and nothing is registered"))
+    (testing "a key another structure's law holds is refused, naming the holder"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo
+                            #"is keyed :laws-test/every-flagged-doc-is-approved-by, which .*LDoc's law"
+            (s/register-structure! {:tag ::Elsewhere :doc "d" :slots []
+                                    :laws [(law "twin" (:key (first (:laws (s/structure-by-tag ::LDoc)))))]})))
+      (is (nil? (s/structure-by-tag ::Elsewhere))))
+    (testing "re-registering a structure (a REPL reload) keeps its own keys"
+      (let [sdef (s/structure-by-tag ::LDoc)]
+        (is (= ::LDoc (s/register-structure! sdef)))))))
 
 (deftest combinator-laws-keep-their-authored-src
   (testing "the authored combinator form survives parsing (the print-dual renders it)"
@@ -440,14 +481,16 @@
 (defstructure IsAudit
   "is-fixture: a global law over the ns-precise sort — every IsThing carries t."
   (law "every IsThing has t"
-    {:scope :global
+    {:key :laws-test/every-isthing-has-t
+     :scope :global
      :offenders [?x]
      :where [(is ?x IsThing) (not-join [?x] [?x :val/t ?v])]}))
 (defstructure IsSelf
   "is-fixture: a SELF-reference — the law names the structure being defined."
   {:next [:? IsSelf]}
   (law "no self-next"
-    {:offenders [?x]
+    {:key :laws-test/no-self-next
+     :offenders [?x]
      :where [(is ?x IsSelf) [?r :rel/from ?x] [?r :rel/kind :next] [?r :rel/to ?x]]}))
 (s/defrelation :is-genus "is-fixture: a bare relation element — NOT a sort")
 
@@ -488,7 +531,7 @@
   (testing "an unresolvable sort symbol throws at declaration, naming the sort"
     (let [msg (try (let [_ (macroexpand
                             '(fukan.canvas.core.structure/defstructure IsBad "d"
-                               (law "nope" {:offenders [?x] :where [(is ?x NoSuchSort)]})))]
+                               (law "nope" {:key :laws-test/nope :offenders [?x] :where [(is ?x NoSuchSort)]})))]
                      "no throw")
                    (catch Throwable e
                      (loop [t e] (if-let [c (ex-cause t)] (recur c) (ex-message t)))))]

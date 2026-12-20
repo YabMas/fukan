@@ -61,6 +61,36 @@
   []
   @generation)
 
+(defn- check-law-keys!
+  "Refuse `sdef` unless every law it declares carries a keyword `:key` that no other law holds —
+   neither another of its own nor one a different registered structure declares. A law's identity
+   is its key — the reflected Law's id is `<structure id>#law/<key>` — so adding, removing or
+   reordering a structure's laws renames none of them, and a reader that traces or cites a law
+   keeps its id. The key is also how a worklist reader addresses a law (`fukan.cozo.law/violations-of`)
+   across the whole registry, so one key names one law anywhere. Re-registering the same tag (a
+   REPL reload) replaces its laws, so its own earlier keys are no conflict."
+  [sdef]
+  (doseq [law (:laws sdef)]
+    (when-not (keyword? (:key law))
+      (throw (ex-info (str "law " (pr-str (:desc law)) " on " (:tag sdef) " needs a keyword :key — "
+                           "a law is identified by its key, e.g. (law \"desc\" {:key :my/law-name "
+                           ":offenders [?x] :where […]}) or (law \"desc\" (has :r) {:key :my/law-name})")
+                      {:structure (:tag sdef) :law (:desc law) :key (:key law)}))))
+  (doseq [[k ls] (group-by :key (:laws sdef)) :when (> (count ls) 1)]
+    (throw (ex-info (str (:tag sdef) " declares " (count ls) " laws keyed " k " — a law is "
+                         "identified by its key, so each key names one law: "
+                         (str/join ", " (map (comp pr-str :desc) ls)))
+                    {:structure (:tag sdef) :key k :laws (mapv :desc ls)})))
+  (let [held (into {} (for [[tag other] @structures :when (not= tag (:tag sdef))
+                            law (:laws other)]
+                        [(:key law) [tag (:desc law)]]))]
+    (doseq [law (:laws sdef)]
+      (when-let [[tag desc] (held (:key law))]
+        (throw (ex-info (str "law " (pr-str (:desc law)) " on " (:tag sdef) " is keyed " (:key law)
+                             ", which " tag "'s law " (pr-str desc) " already holds — a key names "
+                             "one law across every structure, so give one of them another")
+                        {:structure (:tag sdef) :key (:key law) :held-by tag}))))))
+
 (defn ^:export register-structure!
   "Register `sdef` under its tag. A structure's tag is QUALIFIED (identity = defining ns + name),
    so structures sharing a short name coexist. A RELATION element's tag is UNQUALIFIED — its
@@ -70,6 +100,7 @@
    at declaration — the registry is the only place the first declaration still exists to compare
    against. Same-namespace re-registration (a REPL reload) replaces as before."
   [sdef]
+  (check-law-keys! sdef)
   (when-not (namespace (:tag sdef))
     (when-let [prior (get @structures (:tag sdef))]
       (when (not= (:ns prior) (:ns sdef))
@@ -1129,8 +1160,12 @@
                             :match '~match :map '~rmap :ns (str *ns*)}))))
 
 (defn- parse-law
-  "(law \"desc\" {:offenders [?vars] :where [clauses] :rules [rules]? :scope <tag|:global>? :key k?})
-   — or `(law \"desc\" (combinator …) {:key k}?)`, expanded by `combinator-law`.
+  "(law \"desc\" {:key k :offenders [?vars] :where [clauses] :rules [rules]? :scope <tag|:global>?})
+   — or `(law \"desc\" (combinator …) {:key k})`, expanded by `combinator-law`.
+
+   `:key` is required, a keyword: it is the law's identity (its reflected id is
+   `<structure id>#law/<key>`), so a law keeps its id however its structure's laws are added to,
+   removed or reordered.
 
    The body is ONE map, unquoted — the declaration cell every other form uses; datalog
    inside a declaration form is data by position, so it is never quoted (quotes are for
@@ -1143,21 +1178,23 @@
   [form]
   (let [[_ desc & body] form]
     (if (and (seq? (first body)) (symbol? (ffirst body)))
-      ;; a combinator law: the combinator form, optionally followed by an options map holding
-      ;; :key (the one law-level option a combinator can't express — worklist readers address
-      ;; the law by it).
+      ;; a combinator law: the combinator form followed by an options map holding :key (the one
+      ;; law-level option a combinator can't express — the law's identity).
       (let [law  (combinator-law desc (first body))
             opts (second body)]
         (when (or (> (count body) 2) (and (some? opts) (not (map? opts))))
           (throw (ex-info (str "law " (pr-str desc) ": a combinator law takes the combinator form "
-                               "and an optional options map: (law \"desc\" (has :r) {:key :k})")
+                               "and an options map holding its key: (law \"desc\" (has :r) {:key :k})")
                           {:form form})))
         (doseq [k (keys opts)]
           (when-not (= k :key)
             (throw (ex-info (str "law " (pr-str desc) ": a combinator's options map takes only :key, got " k)
                             {:form form :key k}))))
-        (cond-> (update law :where resolve-sorts)
-          (:key opts) (assoc :key (:key opts))))
+        (when-not (keyword? (:key opts))
+          (throw (ex-info (str "law " (pr-str desc) " needs a keyword :key — a law is identified by "
+                               "its key: (law \"desc\" (has :r) {:key :my/law-name})")
+                          {:form form :key (:key opts)})))
+        (assoc (update law :where resolve-sorts) :key (:key opts)))
       (let [m (first body)]
         (when (keyword? m)
           (throw (ex-info (str "law " (pr-str desc) ": the kwargs body is retired — one unquoted map: "
@@ -1172,6 +1209,10 @@
             (throw (ex-info (str "law " (pr-str desc) ": unknown law option " k
                                  " — allowed: :offenders :where :rules :scope :key")
                             {:form form :key k}))))
+        (when-not (keyword? (:key m))
+          (throw (ex-info (str "law " (pr-str desc) " needs a keyword :key — a law is identified by "
+                               "its key: (law \"desc\" {:key :my/law-name :offenders [?x] :where […]})")
+                          {:form form :key (:key m)})))
         {:desc      desc
          :key       (:key m)
          :offenders (unquote-lit (:offenders m))
@@ -1261,7 +1302,7 @@
      (defstructure Function \"...\"
        {:takes [:* Type]
         :gives Type}
-       (law \"...\" {:offenders [?f] :where [...] :rules [...]?}))
+       (law \"...\" {:key :my/law :offenders [?f] :where [...] :rules [...]?}))
 
    Instantiate an ENTITY with the generated macro — the surface mirrors defstructure:
    a name symbol (the var AND the entity name; `^{:name \"…\"}` meta overrides), an
