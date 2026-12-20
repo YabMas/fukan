@@ -141,6 +141,18 @@ structure substrate **is** the model (no separate model-map).
   verb's `:declaration` IS the stored `:digest/self` (the old printed-form digest is gone).
   `model->cozo` REFUSES, before writing anything, a relation end naming no node and two distinct
   non-value roots sharing an `:entity/id` — both used to load silently.
+  DOCSTRINGS CARRY NO WEIGHT (2026-12-20, doc/STACK.md §10): `node-digest` leaves `:entity/doc`
+  out, except on a node of a STATEMENT sort — `(defstructure ^:statement …)` and its species
+  (`substrate/statement-sorts`; the fabric's Claim, Generic and Justification), whose docstring IS
+  what it says. Where a node's digest leaves a docstring out, the build also stores
+  `:digest/with-doc` (the digest as it was before, `{:doc? true}`), read by the single-bodied
+  `(digest-with-doc ?n ?d)`; the fabric reads a record traced at either as current
+  (`fabric-digest-current`), so no recorded judgement went stale when docstrings left digests.
+  CLAUSES ON ELEMENTS (step 4): a slot marked `{:enclosing :fill}` makes a NESTED instance of its
+  sort ENCLOSED — owned by the instance whose form it is written in, which fills that slot (and
+  `{:enclosing :default}` slots left unwritten, as `[enclosing]`) — never routed into a slot of its
+  container (`expand-instance`). Notation only: the same facts as the form written at top level
+  with those slots stated; the container's content and digest do not move.
 - `canvas/ingestion/canvas_source.clj` — ingestion: discover the instance specs under the
   configured spec-dirs (`*spec-dirs*`, default `["canvas"]`) and assemble their instance vars into
   one structure db (the `fukan.common` grammar itself loads by *require*, not discovery);

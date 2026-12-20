@@ -42,6 +42,10 @@
   (cond
     (symbol? t)  (str "exactly one " t)
     (keyword? t) (str "exactly one " t)
+    ;; the default cardinality with options: `[{:enclosing :fill} Any]` is exactly one Any
+    (and (vector? t) (map? (first t)))
+    (str "exactly one " (names (drop-props t)))
+
     (vector? t)
     (let [[q & more] t
           more (drop-props more)]

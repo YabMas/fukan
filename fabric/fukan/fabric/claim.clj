@@ -72,12 +72,12 @@
   [?c ?c]
   [[?c :fabric/never-computed true]])
 
-(defstructure Claim
+(defstructure ^:statement Claim
   "A predicate applied to an element: its docstring is the statement, `:owner` the element
    answering for it, `:reads` what a verdict may read, `:kind` and `:source` how it is meant and
    how it is answered."
-  {:owner       [:? Any]
-   :reads       [:+ Any]
+  {:owner       [:? {:enclosing :fill} Any]
+   :reads       [:+ {:enclosing :default} Any]
    :kind        [:? [:enum "guarantee" "assumption"]]
    :source      [:enum "computed" "judged"]
    :perspective [:* Any]

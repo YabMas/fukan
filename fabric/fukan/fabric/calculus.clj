@@ -49,10 +49,20 @@
 
 ;; ── validity: a record is good until something in its trace moves ────────────
 
+(defrelation :fabric-digest-current
+  "`?d` is a digest the node `?n` has now: its own, or — for a node whose own digest leaves its
+   docstring out — its digest WITH the docstring, which a record traced before docstrings left
+   digests names (doc/STACK.md §10). That one covers strictly more than the node's own, so a
+   record traced at it read exactly what the node holds now: it is as current as one traced at
+   the node's own digest, and nothing need be judged again because docstrings stopped counting."
+  [?n ?d]
+  [(digest ?n ?d)]
+  [(digest-with-doc ?n ?d)])
+
 (defrelation :fabric-trace-current
-  "The node named `?i` exists and still has the digest `?d`."
+  "The node named `?i` exists and still has the digest `?d` (`fabric-digest-current`)."
   [?i ?d]
-  [(identity ?n ?i) (digest ?n ?d)])
+  [(identity ?n ?i) (fabric-digest-current ?n ?d)])
 
 (defrelation :fabric-stale
   "Some entry of the evidence `?e`'s trace names a node that is gone or has moved."
@@ -116,13 +126,14 @@
 (defrelation :fabric-accepted
   "`accepted(x)` — a person accepted `?x` at the digest it has now."
   [?x]
-  [(is ?a Acceptance) [?a :val/of ?i] [?a :val/read ?d] (identity ?x ?i) (digest ?x ?d)])
+  [(is ?a Acceptance) [?a :val/of ?i] [?a :val/read ?d] (identity ?x ?i) (fabric-digest-current ?x ?d)])
 
 (defrelation :fabric-accepted-ob
   "`accepted(ω)` — accepted at the digests its link and claim have now."
   [?l ?c]
   [(is ?a Acceptance) [?a :val/of-link ?li] [?a :val/of-claim ?ci] [?a :val/read-link ?dl]
-   [?a :val/read-claim ?dc] (identity ?l ?li) (digest ?l ?dl) (identity ?c ?ci) (digest ?c ?dc)])
+   [?a :val/read-claim ?dc] (identity ?l ?li) (fabric-digest-current ?l ?dl) (identity ?c ?ci)
+   (fabric-digest-current ?c ?dc)])
 
 (defrelation :fabric-cleared
   "`cleared(ρ)` — the rebuttal `?r` was accepted, or newer evidence on it fails."

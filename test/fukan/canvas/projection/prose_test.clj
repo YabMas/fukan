@@ -15,7 +15,9 @@
   (testing "a union names every member"
     (is (= "any number of Module, Operation or Kind" (prose/type-phrase '[:* Module Operation Kind]))))
   (testing "authoring options are not part of the rule"
-    (is (= "at most one :string (optional)" (prose/type-phrase '[:? {:payload :q} :string]))))
+    (is (= "at most one :string (optional)" (prose/type-phrase '[:? {:payload :q} :string])))
+    (is (= "exactly one Any" (prose/type-phrase '[{:enclosing :fill} Any]))
+        "nor at the default cardinality, which leads with them"))
   (testing "a refined scalar stays a malli form — paraphrasing the type dialect here would put
             a second, worse type language in the projection layer"
     (is (= "a value matching [:enum \"a\" \"b\"]" (prose/type-phrase [:enum "a" "b"])))))

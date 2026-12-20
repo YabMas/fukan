@@ -3,9 +3,9 @@
   {:exit 1,
    :answer "631f38f6bc6b2e8b",
    :queries 782,
-   :rows 158533,
+   :rows 158565,
    :held 28,
-   :held-rows 71115,
+   :held-rows 71116,
    :laws {"fired" 1, "held" 355},
    :scans
    {"held_corresponds" 2,
@@ -49,13 +49,16 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
    :queries 14181,
-   :rows 150122,
+   :rows 153092,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -98,13 +101,16 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
    :queries 256,
-   :rows 99650,
+   :rows 99703,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -147,13 +153,16 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
  "nido/elements"
  {:counters
   {:exit 0,
-   :answer "0c40d63264b205ea",
+   :answer "48f8d352b831372a",
    :queries 163,
-   :rows 235336,
+   :rows 238278,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -196,15 +205,18 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "61a1dedaf44d4106",
+   :answer "e834646cb0fc40b1",
    :queries 582,
-   :rows 182774,
+   :rows 183246,
    :held 32,
-   :held-rows 64945,
+   :held-rows 64946,
    :laws {"fired" 5, "held" 158},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -245,15 +257,18 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "b64287ee59dd184b",
+   :answer "1342f5a41c28f3c9",
    :queries 579,
-   :rows 182176,
+   :rows 182645,
    :held 32,
-   :held-rows 64855,
+   :held-rows 64856,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -280,4 +295,7 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]}}
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]}}

@@ -29,6 +29,20 @@
 (defn ^{:malli/schema [:=> [:cat :any] :boolean]}
   ref? [x] (instance? Ref x))
 
+(defonce ^{:fukan/state "the statement sorts: which sorts' docstrings are content"} statement-sorts
+  ;; The tags of the sorts declared `^:statement` (and their species): a node of one of them has
+  ;; its docstring AS its content — a claim's statement is its docstring — so its digest counts
+  ;; the doc. Every other node's docstring is presentation and no digest counts it
+  ;; (`fukan.canvas.core.assemble/node-digest`). Written by `register-structure!`, one layer up;
+  ;; held here so the assembler, which sits below the structure registry, can read it.
+  (atom #{}))
+
+(defn ^{:malli/schema [:=> [:cat :any] :boolean]}
+  statement-sort?
+  "Whether `tag` is a statement sort: its instances' docstrings are their content."
+  [tag]
+  (contains? @statement-sorts tag))
+
 (def stratum-attr
   "The PROVENANCE attribute — the design/fact stratum marker. The BUILD stamps it on every
    non-value node arriving through the extraction plug-point (`fukan.cozo.build/model->cozo`

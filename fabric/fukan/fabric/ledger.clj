@@ -140,6 +140,76 @@
   (spit (io/file file) (str (pr-str record) "\n") :append true)
   nil)
 
+;; ── carrying records across a rename ─────────────────────────────────────────
+
+(def carry-separator
+  "Joins a carried record's id to the original's: `<original id>~<rename digest>`."
+  "~")
+
+(defn- rename-id
+  "`id` read through `renames` (`{old new}`), an obligation's link and claim each on their own."
+  [renames id]
+  (if-let [[l c] (split-obligation id)]
+    (obligation-id (get renames l l) (get renames c c))
+    (get renames id id)))
+
+(defn- ids-named
+  "Every identity record `r` names: its subject, aim or what it accepts, and its trace's entries."
+  [r]
+  (mapcat #(or (split-obligation %) [%])
+          (concat (keep r [:subject :aim :of]) (map first (:trace r)))))
+
+(defn- redigest
+  "`digest`, as the node `id` names it, read through `moved` (`{id {digest-before digest-now}}`):
+   an obligation's halves each on their own."
+  [moved id digest]
+  (if-let [[l c] (split-obligation id)]
+    (let [[dl dc] (or (split-obligation digest) [digest digest])]
+      (obligation-id (get-in moved [l dl] dl) (get-in moved [c dc] dc)))
+    (get-in moved [id digest] digest)))
+
+(defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string :string]
+                            [:? [:map-of :string [:map-of :string :string]]]]
+                       [:vector :map]]}
+  carried
+  "A COPY of each of `records` that a RENAME touches — `renames` (`{old new}`), for nodes that
+   moved: their declarations now written somewhere that gives them other ids, and nothing else
+   about them changed. The copy names the new ids wherever the record named the old (subject, aim,
+   what it accepts, its trace's entries) and is otherwise the record: the same verdict, `:by` and
+   `:at`. It is not a new judgement or a new acceptance — nobody acted again — and its `:id` says
+   whose copy it is: `<original id>~<digest of what was carried>`, so carrying the same records the
+   same way twice gives the same ids, which a ledger's writer skips.
+
+   A rename moves more than the renamed node's id: a node RELATING to it — an argument resting on
+   a claim that moved, a link cancelling one — counts its relations' targets by id, so its digest
+   moves too, its content otherwise the same. `moved` (`{id {digest-before digest-now}}`,
+   `fukan.fabric.liveness/moved-digests`) says, for each such node, which digest it had before the
+   rename — read with its targets' old ids — and which it has now; a record traced at the one is
+   copied traced at the other, and a record that names no renamed id but traces such a node is
+   carried too. Every other digest is the original's.
+
+   Whether a copy is current is the reading's to decide, as for any record. A node that moved
+   without changing has the digests it had; one that changed as it moved is stale under the copy
+   as under the original."
+  ([records renames] (carried records renames {}))
+  ([records renames moved]
+   (vec (for [r records
+              :let [applied (into (sorted-map) (filter (fn [[o _]] (some #{o} (ids-named r)))) renames)
+                    rn      (partial rename-id renames)
+                    rd      (fn [i d] (redigest moved (rn i) d))
+                    trace   (some->> (:trace r) (mapv (fn [[i d]] [(rn i) (rd i d)])))
+                    read    (when (:of r) (rd (:of r) (:read r)))]
+              :when (or (seq applied) (not= trace (:trace r)) (not= read (:read r)))
+              :let [tag (subs (.formatHex (java.util.HexFormat/of)
+                                          (.digest (java.security.MessageDigest/getInstance "SHA-256")
+                                                   (.getBytes (pr-str [applied trace read]) "UTF-8")))
+                              0 12)]]
+          (cond-> (assoc r :id (str (:id r) carry-separator tag))
+            (:subject r) (update :subject rn)
+            (:aim r)     (update :aim rn)
+            (:of r)      (assoc :of (rn (:of r)) :read read)
+            (:trace r)   (assoc :trace trace))))))
+
 ;; ── the fact sorts ───────────────────────────────────────────────────────────
 
 (defstructure ^:value TraceEntry
@@ -232,8 +302,8 @@
         [] false))]))
 
 (defn- moved-entry
-  "`[entry half]` for the first entry of `trace` with a node `current` (`{identity digest}`) holds
-   at another digest — `half` that node's `[identity digest]` as the entry names it, an obligation's
+  "`[entry half]` for the first entry of `trace` with a node `current` (`{identity #{digest}}`, the
+   digests it is current at) holds at none of them — `half` that node's `[identity digest]` as the entry names it, an obligation's
    link and claim read on their own — or nil."
   [trace current]
   (first (for [[id d :as entry] trace
@@ -241,12 +311,13 @@
                                  (let [[dl dc] (or (split-obligation d) [d d])] [[l dl] [c dc]])
                                  [[id d]])
                :let [now (get current i)]
-               :when (and now (not= now dd))]
+               :when (and now (not (contains? now dd)))]
            [entry half])))
 
-(defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string :string]] :map]}
+(defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string [:set :string]]] :map]}
   trimmed
-  "`records` with each evidence that `current` (`{identity digest}`, of a model holding no ledger)
+  "`records` with each evidence that `current` (`{identity #{digest}}`, the digests each node of a
+   model holding no ledger is current at — `fabric-digest-current`)
    shows stale cut down to the one trace entry that shows it: `{:records :relied}`, `:relied` the
    `[identity digest]` of each node such an entry names at a digest it no longer has — stale is
    SOME entry not current, so that entry decides it alone. Every other record is as it was, and so

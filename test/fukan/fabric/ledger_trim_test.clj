@@ -34,7 +34,7 @@
      {:id "a-assumes" :of (i 'part-assumes) :read (f/digest db (i 'part-assumes)) :by "test" :at (f/at 10)}]))
 
 (defn- digests [db] (into {} (for [s '[goal-met part-holds whole-holds aside-holds part-assumes j-whole]]
-                               [(i s) (f/digest db (i s))])))
+                               [(i s) #{(f/digest db (i s))}])))
 
 (defn- answers
   [db]
@@ -80,7 +80,7 @@
   (let [ob     (str "l" ledger/obligation-separator "c")
         record {:id "e-ob" :subject "s" :aspect :truth :verdict :holds :by "test" :at (f/at 1)
                 :trace [["s" "ds"] [ob (str "dl" ledger/obligation-separator "dc")] ["x" "dx"]]}
-        {[kept] :records relied :relied} (ledger/trimmed [record] {"s" "ds" "l" "dl" "c" "moved" "x" "dx"})]
+        {[kept] :records relied :relied} (ledger/trimmed [record] {"s" #{"ds"} "l" #{"dl"} "c" #{"moved"} "x" #{"dx"}})]
     (is (= [[ob (str "dl" ledger/obligation-separator "dc")]] (:trace kept)))
     (is (= [["c" "dc"]] relied))))
 

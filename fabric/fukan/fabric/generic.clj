@@ -45,11 +45,11 @@
             [fukan.fabric.produced :as produced]
             [fukan.fabric.facts :as facts]))
 
-(defstructure Generic
+(defstructure ^:statement Generic
   "One statement for every element its selection chooses: the docstring is the statement,
    `:owner` the element holding it, `:kind` and `:source` what its instances are, `:select` the
    selection binding `?n`."
-  {:owner  Any
+  {:owner  [{:enclosing :fill} Any]
    :kind   [:enum "guarantee" "assumption"]
    :source [:enum "computed" "judged"]
    :select [:? {:form true} :any]}

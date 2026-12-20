@@ -4,6 +4,7 @@
    DECIDE. These pin that separation at the place it is easiest to lose — the render, which
    runs for the first time exactly when a check first goes red."
   (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :refer [defstructure]]
             [fukan.canvas.projection.instance :as inst]
@@ -638,3 +639,21 @@
 (deftest a-flags-value-is-never-read-as-a-verb
   (is (= [["--src" "check"] [["view" "--root" "check"] ["describe"]]]
          (#'cli/split-questions ["--src" "check" "view" "--root" "check" "describe"]))))
+
+(deftest retrace-carries-the-records-naming-what-moved
+  (let [f   (java.io.File/createTempFile "fukan-retrace" ".edn")
+        rec (fn [id subject trace] {:id id :subject subject :aspect :truth :verdict :holds :by "judge"
+                                    :at #inst "2026-12-20T00:00:00Z" :trace trace})]
+    (try
+      (spit f (str (pr-str (rec "e1" "a.b/c" [["a.b/c" "d1"] ["a.b/m" "d2"]])) "\n"
+                   (pr-str (rec "e2" "x.y/z" [["x.y/z" "d3"]])) "\n"))
+      (let [{:keys [code out]} (#'cli/run ["retrace" "--ledger" (str f) "--rename" "a.b/c=a.m/c"])
+            carried (mapv edn/read-string (str/split-lines out))]
+        (is (= 0 code))
+        (is (= 1 (count carried)) "only the record naming what moved")
+        (is (= "a.m/c" (:subject (first carried))))
+        (is (= [["a.m/c" "d1"] ["a.b/m" "d2"]] (:trace (first carried))) "its digests are the original's")
+        (is (str/starts-with? (:id (first carried)) "e1~") "its id names the record it copies"))
+      (testing "without a rename it is refused, never answered empty"
+        (is (= 2 (:code (#'cli/run ["retrace" "--ledger" (str f)])))))
+      (finally (.delete f)))))

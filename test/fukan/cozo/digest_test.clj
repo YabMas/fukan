@@ -21,11 +21,27 @@
 (Part wheel "Turns." {})
 (Part car "Holds wheels." {:holds [wheel]})
 
+(defstructure ^:statement Saying
+  "Something said of a part: its docstring is what it says."
+  {:of Part})
+
+(defstructure Hearsay
+  "A kind of saying — a statement sort's species is one too."
+  {}
+  (sub Saying))
+
+(Saying turns "The wheel turns." {:of wheel})
+(Hearsay rumbles "The car rumbles." {:of car})
+
 (def ^:private digest-of-id
   '[:find [?d ...] :in $ % ?id :where (identity ?n ?id) (digest ?n ?d)])
 
 (defn- digest-of [db id]
   (first (cq/q digest-of-id db (s/vocab-rules) id)))
+
+(defn- digest-with-doc-of [db id]
+  (first (cq/q '[:find [?d ...] :in $ % ?id :where (identity ?n ?id) (digest-with-doc ?n ?d)]
+               db (s/vocab-rules) id)))
 
 (defn- authored-model []
   (build/model->cozo ['fukan.cozo.digest-test] {:roots []}))
@@ -35,8 +51,12 @@
 
 (deftest a-recorded-digest-is-the-one-the-build-stores
   (testing "an authored node"
-    (is (= "e43059ed865a6c945b5a4406d48b1f607c97f946af2d91d4573b5cda896eb7a7"
+    (is (= "4f7e45b937b575304b8f2b6d44d660dd511d5584f5bba2d00cbdf16f7f931350"
            (digest-of (authored-model) "fukan.cozo.digest-test/car"))))
+  (testing "an authored node's digest with its docstring is the digest it had before docstrings left
+            digests — what a record traced then names"
+    (is (= "e43059ed865a6c945b5a4406d48b1f607c97f946af2d91d4573b5cda896eb7a7"
+           (digest-with-doc-of (authored-model) "fukan.cozo.digest-test/car"))))
   (testing "an extracted function"
     (is (= "7559d76f21ad09c905b5ea57bf4db3db7e177660b21e8ef81c9ea9cd9a739435"
            (digest-of (extracted-model) "sample/beta")))))
@@ -53,8 +73,11 @@
   (let [db1 (authored-model)
         db2 (with-redefs [wheel (assoc @#'wheel :doc "Turns, quietly.")]
               (build/model->cozo ['fukan.cozo.digest-test] {:roots []}))]
-    (is (not= (digest-of db1 "fukan.cozo.digest-test/wheel") (digest-of db2 "fukan.cozo.digest-test/wheel"))
-        "rewording a doc moves that node's digest")
+    (is (= (digest-of db1 "fukan.cozo.digest-test/wheel") (digest-of db2 "fukan.cozo.digest-test/wheel"))
+        "rewording a docstring moves no digest: a docstring is presentation")
+    (is (not= (digest-with-doc-of db1 "fukan.cozo.digest-test/wheel")
+              (digest-with-doc-of db2 "fukan.cozo.digest-test/wheel"))
+        "but it moves the digest with the docstring, so a record traced at the old one is stale")
     (is (= (digest-of db1 "fukan.cozo.digest-test/car") (digest-of db2 "fukan.cozo.digest-test/car"))
         "and not the digest of a node that only references it")))
 
@@ -229,3 +252,15 @@
       (is (= before (digest body)) "the function's and the namespace's digests stand")
       (is (not= (before "gen/f") (get (digest (str/replace body "inc" "dec")) "gen/f"))
           "and a change to what it does still moves it"))))
+
+(deftest a-statement-sorts-docstring-is-its-content
+  (let [db1 (authored-model)
+        db2 (with-redefs [turns   (assoc @#'turns :doc "The wheel turns, quietly.")
+                          rumbles (assoc @#'rumbles :doc "The car rumbles, loudly.")]
+              (build/model->cozo ['fukan.cozo.digest-test] {:roots []}))]
+    (testing "rewording a statement moves its digest: what it says is what it is"
+      (is (not= (digest-of db1 "fukan.cozo.digest-test/turns") (digest-of db2 "fukan.cozo.digest-test/turns")))
+      (is (not= (digest-of db1 "fukan.cozo.digest-test/rumbles") (digest-of db2 "fukan.cozo.digest-test/rumbles"))
+          "and a statement sort's species is a statement sort"))
+    (testing "a statement node stores no second digest: its own already counts its docstring"
+      (is (nil? (digest-with-doc-of db1 "fukan.cozo.digest-test/turns"))))))

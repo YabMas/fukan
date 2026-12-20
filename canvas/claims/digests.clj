@@ -31,7 +31,9 @@
 (Claim digest-moves-with-own-content
   "A node's :digest/self moves when an attribute it holds or one of its own outgoing relations
    moves, and does not move when only a node it references changes, since a target counts by its
-   id; a ^:value target's id is its content key, so a value's content counts."
+   id; a ^:value target's id is its content key, so a value's content counts. Its docstring counts
+   only where its sort is a statement sort, whose docstring is what it says: any other docstring
+   is presentation, and rewording one moves no digest."
   {:about [assemble/node-digest] :evidence "round"})
 
 (Claim digest-is-not-authored-content

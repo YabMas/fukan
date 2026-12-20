@@ -14,6 +14,8 @@
      liveness   which claims are live, due or moot? — the fabric's calculus over a ledger
      domain     what does the domain declare, and how much of it does the code speak? — the
                 Lexicon readings, as data
+     retrace    what did the ledger say of what has since MOVED? — its records copied to the
+                new ids, ready to append
 
    and three for LOOKING at the declaration rather than judging against it:
 
@@ -37,6 +39,8 @@
                                             [--changed <id>[,<id>…]] [--format edn|text]
      clojure -M:fukan -m fukan.cli explore [--spec-dirs canvas] [--port 7410] [--plane domain]
      clojure -M:fukan -m fukan.cli domain --src src[,path…] [--spec-dirs canvas] [--format edn|text]
+     clojure -M:fukan -m fukan.cli retrace [--spec-dirs canvas] --ledger <file>[,<file>…]
+                                           --rename <old id>=<new id>[,…]
 
    Several questions of one model are one invocation. `--src` and `--spec-dirs` name the MODEL, so
    they come once, before the first verb; every other flag shapes the question whose verb it
@@ -94,6 +98,18 @@
    whatever it finds, and a project declaring no vocabulary answers the same keys, empty. Only a
    `--src` naming nothing that exists is refused — undecidable, since an empty answer would then
    read as `declares no domain` when nothing had looked.
+
+   `retrace` carries a ledger across a RENAME: a node whose declaration moved — a clause written
+   into its owner's form, an element moved to another file — has another id, and every record
+   naming the old one would read as about nothing. Given `--ledger` and `--rename <old>=<new>`, it
+   prints a copy of each record naming an old id, naming the new one instead, in the ledger's own
+   format, for the caller to append (`fukan.fabric.ledger/carried`). A copy is not a new verdict
+   or acceptance, and its id names the record it copies; whether it is current is the reading's
+   to say, as for any record. A node that RELATES to one that moved — an argument resting on a
+   claim — has another digest too, its content otherwise the same, so the declaration under
+   `--spec-dirs` is read for what each such node's digest was before the rename, and a record
+   traced at that is copied traced at what it is now. It reads no code and no ledger into a model,
+   and answers 0.
 
    `selection` prints what `--select` may say — the clause forms, the attributes, sorts and
    relations of THIS model, and worked selections built from them, each one run before it was
@@ -193,7 +209,7 @@
   {:src "--src" :spec-dirs "--spec-dirs" :format "--format" :select "--select" :port "--port"
    :nest "--nest" :link "--link" :open "--open" :unplaced "--unplaced" :root "--root"
    :out "--out" :explorer "--explorer" :plane "--plane" :ledger "--ledger" :facts "--facts"
-   :changed "--changed" :stats "--stats"})
+   :changed "--changed" :stats "--stats" :rename "--rename"})
 
 (def ^:private view-parameters
   "The flags of `view` that are a graph request's parameters, under the names the explorer's
@@ -220,7 +236,9 @@
    ;; the fabric's reading: `--src` is optional, `--ledger` names the records it reads
    "liveness"  #{:src :spec-dirs :format :ledger :facts :changed}
    ;; the Lexicon readings: the code under `--src` is what speaks the vocabulary, so it is read
-   "domain"    #{:src :spec-dirs :format}})
+   "domain"    #{:src :spec-dirs :format}
+   ;; a ledger read through renames: no model, so neither the code nor the declaration
+   "retrace"   #{:spec-dirs :ledger :rename}})
 
 (def ^:private model-flags
   "The flags that name the MODEL rather than shape a question about it — given once, before the
@@ -275,6 +293,14 @@
         "--stats"     (recur more (assoc out :stats value))
         ;; repeatable, and comma-separated: every file named is read
         "--ledger"    (recur more (update out :ledger (fnil into []) (.split ^String value ",")))
+        ;; repeatable, and comma-separated: `<old id>=<new id>`
+        "--rename"    (recur more (update out :rename (fnil into [])
+                                          (for [pair (.split ^String value ",")]
+                                            (let [[o n] (.split ^String pair "=" 2)]
+                                              (if (and (seq o) (seq n))
+                                                [o n]
+                                                (throw (ex-info (str "`--rename` takes <old id>=<new id>, not "
+                                                                     (pr-str pair)) {:flag flag})))))))
         ;; repeatable, and comma-separated: the ids of the elements a change touched
         "--changed"   (recur more (update out :changed (fnil into []) (.split ^String value ",")))
         ;; repeatable: `<plane>=<file>`, every file named put on its plane
@@ -522,8 +548,10 @@
 
    The digest is the `:digest/self` the build stored for the element — the SHA-256 of its own
    content (`assemble/node-digest`) — so it moves exactly when what was declared about the element
-   moves: its doc, a slot value, a member added to a module, a changed signature (a signature is a
-   value, counted by its content). It does not move when only an element it names changes. It is
+   moves: a slot value, a member added to a module, a changed signature (a signature is a
+   value, counted by its content) — and, for a statement sort's instance, its docstring, which is its
+   statement; any other element's docstring is presentation and moves nothing. It does not move
+   when only an element it names changes. It is
    what lets a consumer holding its own record about an element tell that element changed without
    reading the model.
 
@@ -736,6 +764,26 @@
                         (str (text answer) "\n")
                         (edn answer)))})))
 
+(defn- retrace-verb
+  "The records of the ledger `--ledger` names that name an id `--rename` renames, carried to the
+   new ids (`fukan.fabric.ledger/carried`): one record to a line, in the ledger's own format, ready
+   to append. Copies, not new acts — see `carried`. Reads no model: whether a copy is current is
+   the reading's to say, as for any record."
+  [{:keys [ledger rename spec-dirs]}]
+  (when (empty? ledger)
+    (throw (ex-info "`retrace` needs `--ledger <file>` — the records it carries" {:flag "--ledger"})))
+  (when (empty? rename)
+    (throw (ex-info "`retrace` needs `--rename <old id>=<new id>` — what moved" {:flag "--rename"})))
+  (let [read-ledger (requiring-resolve 'fukan.fabric.ledger/read-ledger)
+        carried     (requiring-resolve 'fukan.fabric.ledger/carried)
+        moved       (binding [*out* *err*]
+                      ((requiring-resolve 'fukan.fabric.liveness/moved-digests)
+                       {:spec-dirs spec-dirs} (into {} rename)))
+        out         (carried (read-ledger ledger) (into {} rename) moved)]
+    {:ok true
+     :out (binding [*print-namespace-maps* false *print-length* nil *print-level* nil]
+            (apply str (map #(str (pr-str %) "\n") out)))}))
+
 (defn- with-stats-to
   "Call `(f)`, and when `file` names one, write what the run cost there as EDN (`db/with-stats`,
    with the verb, the `:total` phase, and the run's `:code`) — whatever the run answered,
@@ -827,6 +875,9 @@
 
     (= "liveness" verb)
     (liveness-verb opts)
+
+    (= "retrace" verb)
+    (retrace-verb opts)
 
     ;; a reading, not a verdict: `:ok` whatever it finds
     (= "domain" verb)
