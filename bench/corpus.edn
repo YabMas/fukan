@@ -17,38 +17,42 @@
 ;; briefing asks. Move :rev to nido's main now and then, re-accepting: a stale tree fires laws the
 ;; consumer has long since repaired, and the corpus then costs what no consumer pays.
 ;;
+;; nido's code has two source roots, src/ and its dock library's libraries/dock/src, read together as
+;; nido's own check reads them (its fukan.edn's :extra-src): read without the second, the Module
+;; it declares for the dock frame is reported unrealized.
+;;
 ;; brian is not here yet: it declares no canvas, and its model runs on an older fukan
 ;; (`.fukan/config.edn`).
 [{:name  "nido/check"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
-  :args  ["check" "--src" "src" "--spec-dirs" "canvas"]}
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
+  :args  ["check" "--src" "src,libraries/dock/src" "--spec-dirs" "canvas"]}
  {:name  "nido/elements"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
-  :args  ["elements" "--src" "src" "--spec-dirs" "canvas"]}
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
+  :args  ["elements" "--src" "src,libraries/dock/src" "--spec-dirs" "canvas"]}
  {:name  "nido/describe-bands"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas" "--select" "[(Band ?n)]"]}
  {:name  "nido/describe"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
   :args  ["describe" "--spec-dirs" "canvas"]}
  {:name  "nido/liveness"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
-  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src"
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
+  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src,libraries/dock/src"
           "--ledger" "{{private}}/nido/ledger.edn"
           "--facts" "intent={{private}}/nido/intent.facts.edn"
           "--facts" "workstream={{private}}/nido/workstream.facts.edn"]}
  {:name  "nido/liveness-base"
   :repo  "~/Code/nido"
   :rev   "8e1ff37b6a0371253ff30b47360c0a64cace1866"
-  :paths ["src" "canvas" "deps.edn"]
-  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src" "--ledger" "{{bench}}/empty.ledger.edn"]}]
+  :paths ["src" "libraries/dock/src" "canvas" "deps.edn"]
+  :args  ["liveness" "--spec-dirs" "canvas" "--src" "src,libraries/dock/src" "--ledger" "{{bench}}/empty.ledger.edn"]}]

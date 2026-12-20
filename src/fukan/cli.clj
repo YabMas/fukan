@@ -26,10 +26,10 @@
    Usage:
      clojure -M:fukan -m fukan.cli describe [--spec-dirs canvas] [--format index|prose|forms]
                                             [--select '[(Band ?n)]']
-     clojure -M:fukan -m fukan.cli check --src src [--spec-dirs canvas] [--format edn|text]
-     clojure -M:fukan -m fukan.cli report --src src [--spec-dirs canvas]
+     clojure -M:fukan -m fukan.cli check --src src[,path…] [--spec-dirs canvas] [--format edn|text]
+     clojure -M:fukan -m fukan.cli report --src src[,path…] [--spec-dirs canvas]
                                           [--format count|edn|text] [--select '[(Band ?n)]']
-     clojure -M:fukan -m fukan.cli elements --src src [--spec-dirs canvas] [--select '[(Module ?n)]']
+     clojure -M:fukan -m fukan.cli elements --src src[,path…] [--spec-dirs canvas] [--select '[(Module ?n)]']
      clojure -M:fukan -m fukan.cli view --nest child [--link may-depend] [--select '[(Band ?n)]']
                                         [--open '[[\"id\"]]'] [--unplaced 1] [--root id]
                                         [--plane domain] [--spec-dirs canvas] [--out view.png]
@@ -449,6 +449,13 @@
                     (for [{:keys [structure law in total]} laws]
                       (format "  %4d/%-4d %s  [%s]" in total law (name structure))))))
 
+(defn- src-roots
+  "`--src` as the build takes it: one source root, or — given several, comma-separated, as
+   `liveness` and `domain` take them — a vector of them."
+  [src]
+  (let [ps (str/split (str src) #",")]
+    (if (next ps) (vec ps) src)))
+
 (def ^:dynamic ^:private *builds*
   "`[spec-dirs src]` → the model built for it, for an invocation's questions to share. Bound by
    `run` for each invocation, and nil outside one. The operation scope: it lives for one
@@ -478,7 +485,7 @@
   ;; extractor's warning) goes to stderr, or a consumer parsing stdout reads prose where it
   ;; expected data.
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db         (built src #(infra-model/load-model src))
+    (let [db         (built src #(infra-model/load-model (src-roots src)))
           violations (law/check db)]
       (if (= :text format)
         {:ok (empty? violations) :db db :raw violations}
@@ -494,7 +501,7 @@
    incomparable, which is the one property a countdown needs."
   [{:keys [src spec-dirs select]}]
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db         (built src #(infra-model/load-model src))
+    (let [db         (built src #(infra-model/load-model (src-roots src)))
           violations (law/check db)
           focus      (when select (lens/focus-nodes db select))
           in-scope   (vec (for [v violations
@@ -528,11 +535,16 @@
   (keyword (str/replace (str t) #"^:" "")))
 
 (defn- source-file
-  "The file under `src` that the namespace `ns-name` is read from, or nil when no such file exists.
-   Never a path that is not there: a consumer reads this file, and a guessed one reads nothing."
+  "The file under `src` (one root, or several comma-separated) that the namespace `ns-name` is read
+   from, or nil when no such file exists. Never a path that is not there: a consumer reads this
+   file, and a guessed one reads nothing."
   [src ns-name]
-  (let [base (str src "/" (-> ns-name (str/replace "-" "_") (str/replace "." "/")))]
-    (some #(let [f (str base %)] (when (.isFile (java.io.File. f)) f)) [".clj" ".cljc" ".cljs"])))
+  (let [rel (-> ns-name (str/replace "-" "_") (str/replace "." "/"))]
+    (first (for [root (str/split (str src) #",")
+                 ext  [".clj" ".cljc" ".cljs"]
+                 :let [f (str root "/" rel ext)]
+                 :when (.isFile (java.io.File. f))]
+             f))))
 
 (defn ^{:malli/schema [:=> [:cat :any :map] :any]}
   element-rows
@@ -613,12 +625,12 @@
   ;; A source root that is not there builds the DESIGN alone, which is right for `describe` and
   ;; wrong here: every element would come back unpaired, and an absent `:ns` would read as `pairs
   ;; with nothing` when nothing had looked. Refused as undecidable instead.
-  (when-not (.isDirectory (java.io.File. (str src)))
-    (throw (ex-info (str "no source root at " src " — elements lists what the code pairs with, "
+  (when-let [gone (first (remove #(.isDirectory (java.io.File. ^String %)) (str/split (str src) #",")))]
+    (throw (ex-info (str "no source root at " gone " — elements lists what the code pairs with, "
                          "and there is no code to read")
                     {:src src})))
   (binding [canvas-source/*spec-dirs* spec-dirs, *out* *err*]
-    (let [db (built src #(infra-model/load-model src))]
+    (let [db (built src #(infra-model/load-model (src-roots src)))]
       {:elements (element-rows db {:src src :focus (when select (lens/focus-nodes db select))})})))
 
 (def ^:private readable-side

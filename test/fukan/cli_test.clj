@@ -657,3 +657,17 @@
       (testing "without a rename it is refused, never answered empty"
         (is (= 2 (:code (#'cli/run ["retrace" "--ledger" (str f)])))))
       (finally (.delete f)))))
+
+(deftest a-source-root-may-be-several
+  (let [a (.toFile (java.nio.file.Files/createTempDirectory "fukan-root-a" (make-array java.nio.file.attribute.FileAttribute 0)))
+        b (.toFile (java.nio.file.Files/createTempDirectory "fukan-root-b" (make-array java.nio.file.attribute.FileAttribute 0)))
+        f (java.io.File. b "lib/frame.clj")]
+    (try
+      (.mkdirs (.getParentFile f))
+      (spit f "(ns lib.frame)")
+      (testing "a namespace's file is found under whichever root holds it"
+        (is (= (str f) (#'cli/source-file (str a "," b) "lib.frame"))))
+      (testing "the build is handed every root"
+        (is (= [(str a) (str b)] (#'cli/src-roots (str a "," b))))
+        (is (= "src" (#'cli/src-roots "src")) "one root stays one"))
+      (finally (.delete f) (.delete (.getParentFile f)) (.delete a) (.delete b)))))

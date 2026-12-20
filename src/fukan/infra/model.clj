@@ -188,9 +188,9 @@
   (when-let [old (:cozo @state)] (cozo-db/close old))
   (reset! state {:cozo cozo :src src}))
 
-(defn ^{:malli/schema [:=> [:cat :Path] :StructureDb]} load-model
-  "Build (or reload) the model for `src` — the native Cozo build (canvas design + the code
-   extracted from `src`, on one graph). `build-model` requires every canvas namespace first, so
+(defn ^{:malli/schema [:=> [:cat [:or :Path [:vector :Path]]] :StructureDb]} load-model
+  "Build (or reload) the model for `src` — one source root, or several as a vector — the native
+   Cozo build (canvas design + the code extracted from `src`, on one graph). `build-model` requires every canvas namespace first, so
    the instance-var scan + the extraction facts are available."
   [src]
   (let [model (pipeline/build-model src)]

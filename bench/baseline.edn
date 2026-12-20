@@ -1,12 +1,12 @@
 {"nido/check"
  {:counters
-  {:exit 1,
-   :answer "631f38f6bc6b2e8b",
-   :queries 782,
-   :rows 158565,
+  {:exit 0,
+   :answer "6215d87fcc49224a",
+   :queries 779,
+   :rows 158632,
    :held 28,
-   :held-rows 71116,
-   :laws {"fired" 1, "held" 355},
+   :held-rows 71176,
+   :laws {"held" 356},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -52,7 +52,10 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -104,7 +107,10 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -156,13 +162,16 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/elements"
  {:counters
   {:exit 0,
-   :answer "48f8d352b831372a",
+   :answer "ccd07f177c9cfc9b",
    :queries 163,
-   :rows 238278,
+   :rows 238385,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -208,15 +217,18 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "e834646cb0fc40b1",
+   :answer "745aa6b840023dd7",
    :queries 582,
-   :rows 183246,
+   :rows 183335,
    :held 32,
-   :held-rows 64946,
+   :held-rows 64991,
    :laws {"fired" 5, "held" 158},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -260,15 +272,18 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]},
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "1342f5a41c28f3c9",
+   :answer "4dd651a5b8e40a1e",
    :queries 579,
-   :rows 182645,
+   :rows 182734,
    :held 32,
-   :held-rows 64856,
+   :held-rows 64901,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -298,4 +313,7 @@
     "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
    {:fukan "137666828565",
     :reason
-    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}]}}
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]}}
