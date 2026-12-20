@@ -48,6 +48,10 @@
 (Operation ref?
   "Whether a value is a Ref — the reference-by-id an extracted feeder wires cross-references with, resolved by the assembler."
   {:signature [:=> [:catn [:x :any]] :boolean]})
+(Operation statement-sort?
+  "Whether a sort is a statement sort — declared ^:statement, or a species of one — whose
+   instances' docstrings are their content, counted in their digests."
+  {:signature [:=> [:cat :any] :boolean]})
 (Operation stamp-stratum
   "Stamp an InstanceValue tree as fact-stratum — provenance on it and every nested non-value instance; ^:value nodes are stratum-free."
   {:signature [:=> [:catn [:iv :any]] :any]})
@@ -55,5 +59,5 @@
 (Module core-substrate
   "The node substrate the grammar sits on — node identity + value-node construction + the empty db.
    A leaf: depends on nothing; everything above adopts its `StructureDb` and builds on its primitives."
-  {:child [value-content-key var-id var-simple-name instance-value? ref? stamp-stratum
+  {:child [value-content-key var-id var-simple-name instance-value? ref? stamp-stratum statement-sort?
            Node Relation InstanceValue Ref StructureDb Eid]})

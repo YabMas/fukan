@@ -1,12 +1,12 @@
 {"nido/check"
  {:counters
-  {:exit 1,
-   :answer "631f38f6bc6b2e8b",
-   :queries 782,
-   :rows 158533,
+  {:exit 0,
+   :answer "6215d87fcc49224a",
+   :queries 779,
+   :rows 158632,
    :held 28,
-   :held-rows 71115,
-   :laws {"fired" 1, "held" 355},
+   :held-rows 71176,
+   :laws {"held" 356},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -49,13 +49,19 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
    :queries 14181,
-   :rows 150122,
+   :rows 153092,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -98,13 +104,19 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
    :queries 256,
-   :rows 99650,
+   :rows 99703,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -147,13 +159,19 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/elements"
  {:counters
   {:exit 0,
-   :answer "0c40d63264b205ea",
+   :answer "ccd07f177c9cfc9b",
    :queries 163,
-   :rows 235336,
+   :rows 238385,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -196,15 +214,21 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "61a1dedaf44d4106",
+   :answer "745aa6b840023dd7",
    :queries 582,
-   :rows 182774,
+   :rows 183335,
    :held 32,
-   :held-rows 64945,
+   :held-rows 64991,
    :laws {"fired" 5, "held" 158},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -245,15 +269,21 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "b64287ee59dd184b",
+   :answer "4dd651a5b8e40a1e",
    :queries 579,
-   :rows 182176,
+   :rows 182734,
    :held 32,
-   :held-rows 64855,
+   :held-rows 64901,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -280,4 +310,10 @@
     "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
    {:fukan "34c8f971917c",
     :reason
-    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]}}
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}
+   {:fukan "137666828565",
+    :reason
+    "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
+   {:fukan "b5e55208924e",
+    :reason
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]}}

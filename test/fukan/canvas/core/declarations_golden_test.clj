@@ -571,7 +571,9 @@
 ;; 2026-12-13 (a part elements play): `Role` joins the structural primitives beside `Grouping`.
 ;; Terms 301→305: its kind rule, the `plays` slot rule and the two rules of its closure. Laws
 ;; unchanged — `:plays` targets `Any`, which generates no type check.
-(def ^:private golden-terms {:count 305 :hash -2028861897})
+;; 2026-12-20 (docstrings carry no weight): terms 305→306, the substrate rule
+;; `(digest-with-doc ?n ?d)` — one body over the stored `:digest/with-doc`.
+(def ^:private golden-terms {:count 306 :hash -1091939510})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether

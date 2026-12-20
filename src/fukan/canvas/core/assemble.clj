@@ -68,6 +68,14 @@
    description reads it as something an author wrote."
   :digest/self)
 
+(def ^:private with-doc-attr
+  "Where a node's digest WITH its docstring is stored, for a node whose own digest leaves the
+   docstring out and that has one — the digest every node had before docstrings left digests
+   (`node-digest`'s `:doc?`). A record traced at it was traced at this node's whole content, doc
+   included, so it is current exactly as one traced at `:digest/self` is; the fabric reads it so
+   (`fabric-digest-current`), and records age onto `:digest/self` as they are written again."
+  :digest/with-doc)
+
 ;; ── the content digest: the one function that says what a node's content is ──
 
 (defn- canonical-value
@@ -105,37 +113,66 @@
       (put! sb a) (put! sb kind) (put! sb text))
     (.toString sb)))
 
-(defn ^{:malli/schema [:=> [:cat :map [:vector :map]] :string]}
+(defn- doc-counts?
+  "Whether `node`'s docstring is part of its content: it is when its sort is a statement sort,
+   whose docstring IS what it says (`substrate/statement-sort?`)."
+  [node]
+  (s/statement-sort? (:structure/of node)))
+
+(defn ^{:malli/schema [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean]]]] :string]}
   node-digest
   "The SHA-256, as lowercase hex, of one node's CONTENT: every attribute `node` holds except its
-   `:entity/id` and its own `:digest/self` (a `:digest/source` counts), and its outgoing `rels`,
-   each counted once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from`.
+   `:entity/id`, its own `:digest/self` and `:digest/with-doc` (a `:digest/source` counts) and —
+   unless its sort is a statement sort — its `:entity/doc`, and its outgoing `rels`, each counted
+   once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from`.
+
+   A DOCSTRING CARRIES NO WEIGHT (doc/STACK.md §10): it is presentation, so rewording one moves no
+   digest and asks nothing to be judged again. A statement sort's docstring is the exception
+   because it is not presentation — a claim's docstring is its statement. `{:doc? true}` counts
+   the docstring whatever the sort: the digest as it was before docstrings left digests, which the
+   build stores beside the digest where the two differ (`with-doc-attr`).
 
    A relation's target counts by its id, so a node's digest moves with what it holds and not
    with what the nodes it points at hold — except that a `^:value` target's id IS its content.
    Taken over the substrate's encoding (`canonical-value`), so the digest stored at build is the
    one a reader recomputes from the stored datoms. The one function that computes a node's
    digest."
-  [node rels]
+  ([node rels] (node-digest node rels {}))
+  ([node rels {:keys [doc?]}]
   (let [sb (StringBuilder.)]
-    (put! sb (canonical-attrs node #{:entity/id digest-attr} false))
+    (put! sb (canonical-attrs node (cond-> #{:entity/id digest-attr with-doc-attr}
+                                     (not (or doc? (doc-counts? node))) (conj :entity/doc))
+                              false))
     (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from} true)
                          (vals (into {} (map (juxt :rel/id identity)) rels))))]
       (put! sb r))
     (.formatHex (java.util.HexFormat/of)
                 (.digest (java.security.MessageDigest/getInstance "SHA-256")
-                         (.getBytes (.toString sb) "UTF-8")))))
+                         (.getBytes (.toString sb) "UTF-8"))))))
+
+(defn ^{:malli/schema [:=> [:cat :map [:vector :map]] :map]}
+  stamped
+  "`node` carrying its `:digest/self` (`node-digest` over it and its outgoing `rels`) and, where
+   that leaves a docstring out, its `:digest/with-doc` too — always computed here, a digest the
+   map arrived with replaced, never trusted."
+  [node rels]
+  (let [n (dissoc node digest-attr with-doc-attr)
+        d (node-digest n rels)]
+    (cond-> (assoc n digest-attr d)
+      (and (:entity/doc n) (not (doc-counts? n)))
+      (assoc with-doc-attr (node-digest n rels {:doc? true})))))
 
 (defn- stamp-digests
-  "Every node map in `nodes` carrying `:digest/self` — `node-digest` over the map and its outgoing
-   relations among `rels`, always computed here (a `:digest/self` the map arrived with is
+  "Every node map in `nodes` carrying `:digest/self` (and `:digest/with-doc`, `stamped`) — over the
+   map and its outgoing relations among `rels`, always computed here (a `:digest/self` the map arrived with is
    replaced, never trusted), taken once per id: the maps one id is emitted as (a `^:value` met many
    times, the inline children it carries) are one node's, and are merged into one."
   [nodes rels]
   (let [out (group-by (comp second :rel/from) rels)
         by-id (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
-        digest (memoize (fn [id] (node-digest (by-id id) (get out id []))))]
-    (mapv #(assoc % digest-attr (digest (:entity/id %))) nodes)))
+        digests (memoize (fn [id] (select-keys (stamped (by-id id) (get out id []))
+                                               [digest-attr with-doc-attr])))]
+    (mapv #(merge (dissoc % digest-attr with-doc-attr) (digests (:entity/id %))) nodes)))
 
 (defn ^{:malli/schema [:=> [:cat [:vector :any]] :any]}
   emit-instances

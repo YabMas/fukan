@@ -109,6 +109,7 @@
                              (:ns sdef) " would silently shadow it. Rename one of the two.")
                         {:tag (:tag sdef) :declared-by (:ns prior) :redeclared-by (:ns sdef)})))))
   (swap! structures assoc (:tag sdef) sdef)
+  (swap! sub/statement-sorts (if (:statement? sdef) conj disj) (:tag sdef))
   (swap! generation inc)
   (:tag sdef))
 (defn ^{:malli/schema [:=> [:cat] [:vector :any]]}
@@ -737,6 +738,39 @@
             {:tag tag :sym sym :duplicate dup :count n})))
   syms)
 
+(defn- enclosing-slots
+  "The slots of `sdef` an ENCLOSING instance answers, by mode: `{:enclosing :fill}` (the enclosing
+   instance fills it) and `{:enclosing :default}` (it is `[enclosing]` unless written)."
+  [sdef mode]
+  (filter #(= mode (:enclosing %)) (:slots sdef)))
+
+(defn- enclosed?
+  "Whether an instance of `sdef` nested in another's form is OWNED by that one rather than held by
+   it: its sort has a slot the enclosing instance fills. Such an instance is never routed into a
+   slot of its container — it names the container, the container does not name it — so nesting it
+   adds no relation from the container, and the container's content (and digest) is unchanged."
+  [sdef]
+  (boolean (seq (enclosing-slots sdef :fill))))
+
+(defn- with-enclosing
+  "The authored slots map `m` of an instance of `tag` nested in the form of the instance `parent`:
+   each slot the enclosing instance fills set to `parent` — refused where the form writes it too,
+   since two owners would be one too many — and each slot it defaults set to `[parent]` where the
+   form writes none."
+  [tag sdef sym parent m]
+  (as-> m m
+    (reduce (fn [m {:keys [rel]}]
+              (when (contains? m rel)
+                (throw (ex-info (str (clojure.core/name tag) " " sym ": nested in `" parent "`, whose "
+                                     "form it is declared in, so `" parent "` is its " (clojure.core/name rel)
+                                     " — it may not also write " rel ". Drop " rel ", or declare it "
+                                     "outside the form.")
+                                {:tag tag :sym sym :enclosing parent :slot rel})))
+              (assoc m rel parent))
+            m (enclosing-slots sdef :fill))
+    (reduce (fn [m {:keys [rel]}] (if (contains? m rel) m (assoc m rel [parent])))
+            m (enclosing-slots sdef :default))))
+
 (declare expand-instance)
 
 (defn ^:export expand-instance
@@ -750,9 +784,17 @@
 
    `form-meta` is the reader metadata of the form being expanded — its `:line` is what lets a
    name collision be told from a re-load. Absent (a programmatic expansion), the collision
-   check is skipped rather than guessed at."
-  ([tag args] (expand-instance tag args nil))
-  ([tag args form-meta]
+   check is skipped rather than guessed at.
+
+   A nested instance whose sort has a slot marked `{:enclosing :fill}` is ENCLOSED rather than
+   held: `enclosing`, the symbol of the instance whose form it is written in, fills that slot (and
+   any `{:enclosing :default}` slot the form leaves unwritten, as `[enclosing]`), and it is routed
+   into no slot of the container. It elaborates to exactly the facts the same form written at top
+   level with those slots stated would — notation, not meaning; only its id, which names the
+   namespace it is written in, says where."
+  ([tag args] (expand-instance tag args nil nil))
+  ([tag args form-meta] (expand-instance tag args form-meta nil))
+  ([tag args form-meta enclosing]
   (let [sym   (first args)
         more  (rest args)
         doc   (when (string? (first more)) (first more))
@@ -771,14 +813,17 @@
                                      " name \"doc\"? {slot → value}? nested…)` — got "
                                      (pr-str (vec cls)))
                                 {:tag tag :sym sym :body (vec cls)})))
-        m     (apply-syntax sdef (syntax-input sdef cls))
+        m     (cond->> (apply-syntax sdef (syntax-input sdef cls))
+                (and enclosing (enclosed? sdef)) (with-enclosing tag sdef sym enclosing))
         line  (:line form-meta)
         _     (claim-instance-name! tag sym line)
-        kids  (mapv (fn [nf] (assoc (expand-instance (resolve-struct-tag (first nf)) (rest nf)
-                                                     (meta nf))
-                                    :private? (boolean (:private (meta (second nf)))))) nests)
+        kids  (mapv (fn [nf] (let [ktag (resolve-struct-tag (first nf))]
+                               (assoc (expand-instance ktag (rest nf) (meta nf) sym)
+                                      :private? (boolean (:private (meta (second nf))))
+                                      :enclosed? (enclosed? (structure-by-tag ktag)))))
+                    nests)
         syms  (claim-distinct-names! tag sym (conj (vec (mapcat :syms kids)) sym))
-        routed (->> kids
+        routed (->> (remove :enclosed? kids)
                     (group-by #(route-slot sdef %))
                     (map (fn [[rel ks]] (cons (symbol (name rel)) (map :sym ks)))))
         clauses (concat (map->clauses tag sdef m) routed)
@@ -786,7 +831,9 @@
     ;; forward-declare the nested syms so they may cross-reference each other (and the parent
     ;; reference them) in any authoring order — `(var X)` captures the var; its value is read
     ;; later, at assemble time, once every def has run.
-    {:defs (concat (when (seq kids) [(cons 'declare (map :sym kids))])
+    {:defs (concat (when (seq kids)
+                     ;; an enclosed kid names this instance before its `def` runs
+                     [(cons 'declare (cond-> (mapv :sym kids) (some :enclosed? kids) (conj sym)))])
                    (mapcat :defs kids)
                    [(list 'def (cond-> sym line (vary-meta assoc instance-line-key line)) value)])
      :sym sym :tag tag :syms syms})))
@@ -853,7 +900,9 @@
      :mode  [:enum \"a\" \"b\"]            a refined scalar, cardinality one
 
    A quantifier takes malli's props position for slot options: `[:? {:payload :q} :string]`;
-   for the default card, lead with the props map: `[{:payload :q} :string]`.
+   for the default card, lead with the props map: `[{:payload :q} :string]`. `{:enclosing :fill}`
+   marks the slot an ENCLOSING instance fills when an instance of this sort is written inside
+   another's form, and `{:enclosing :default}` one it defaults to `[enclosing]` (`expand-instance`).
    The target form: a SYMBOL resolves to a structure tag (a ref-slot; `Any` is the
    wildcard). A KEYWORD or VECTOR is a TYPE FORM (a value-slot): stored verbatim and
    never interpreted by the kernel — the generated law checks values through the
@@ -1314,6 +1363,10 @@
    Entity instances always require the name symbol. Only `^:value` structures are
    anonymous, content-identified expressions: `(Effect :io)`, `(Schema {:kind …})`.
 
+   `^:statement` on the name marks a STATEMENT sort, whose docstring is what its instances SAY: it
+   counts in their digests, where every other docstring is presentation and counts in none
+   (`fukan.canvas.core.assemble/node-digest`). A species of a statement sort is one too.
+
    `(sub Genus)` declares that this sort is a KIND OF another: it inherits the genus's slots,
    answers the genus's membership rule, and may add slots and laws of its own. What it may declare
    follows from its own membership. With the tag stored on its instances (the default) it is an
@@ -1354,6 +1407,10 @@
   (let [value?  (boolean (:value (meta sname)))
         tag     (keyword (str (ns-name *ns*)) (name sname))   ; identity = defining ns + name
         sub     (declared-genus sname body)
+        ;; a STATEMENT sort's docstring is what its instances say, so it is their content: marked
+        ;; `^:statement`, or a species of a statement sort
+        statement? (or (boolean (:statement (meta sname)))
+                       (boolean (some-> sub structure-by-tag :statement?)))
         own     (mapv (fn [[rel v]] (parse-slot-entry rel v)) (or (first (filter map? body)) {}))
         ;; the walk that resolves the inheritance is also the one that refuses a cycle
         inherited (when sub (inherited-slots tag sub))
@@ -1412,6 +1469,7 @@
         sdef   (cond-> {:tag tag :doc docstring :slots slots :laws laws :value? value?
                         :eq eq}
                  atom? (assoc :literal-atom? true)
+                 statement? (assoc :statement? true)
                  sub   (assoc :sub sub :authored-slots own))]
     `(do
        (register-structure! (cond-> '~sdef

@@ -12,16 +12,21 @@
 (Module ^{:name "assemble"} assemble-faculty
   "Walk instance-bearing roots into the engine-neutral {:nodes :rels} datom-maps the build writes."
   (Operation node-digest
-    "The SHA-256 of one node's content: every attribute its node map holds except its id and its
-     own :digest/self (a :digest/source counts), and its
-     outgoing relations, each counted once per :rel/id, by every attribute each holds except :rel/id
-     and :rel/from, the relations sorted by those attributes. The one function that computes a
-     node's digest."
-    {:signature [:=> [:catn [:node :map] [:rels [:vector :map]]] :string]})
+    "The SHA-256 of one node's content: every attribute its node map holds except its id, its own
+     :digest/self and :digest/with-doc (a :digest/source counts) and — unless its sort is a
+     statement sort, or :doc? asks for it — its docstring, and its outgoing relations, each counted
+     once per :rel/id, by every attribute each holds except :rel/id and :rel/from, the relations
+     sorted by those attributes. The one function that computes a node's digest."
+    {:signature [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean]]]] :string]})
+  (Operation stamped
+    "A node map carrying its :digest/self and, where that leaves a docstring out, its
+     :digest/with-doc — both computed by node-digest, any the map arrived with replaced."
+    {:signature [:=> [:cat :map [:vector :map]] :map]
+     :delegates [node-digest]})
   (Operation emit-instances
     "Walk [id InstanceValue] roots into {:nodes :rels} maps — what the native Cozo build (and the
      grammar reflector / malli dialect) assemble from. Every node map it emits carries its
      :digest/self."
     {:signature [:=> [:catn [:id+ivs [:vector :any]]] :any]
      :performs  [:throws]
-     :delegates [substrate/value-content-key substrate/var-id node-digest]}))   ; stamps value / var identity and the digest on each node
+     :delegates [substrate/value-content-key substrate/var-id stamped]}))   ; stamps value / var identity and the digest on each node

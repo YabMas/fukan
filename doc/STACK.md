@@ -277,11 +277,20 @@ testing arc's consumer, starts gating only once step 3's reading has proven out 
 - **Docstrings carry no weight, 2026-12-19.** A docstring is presentation. It is left out of
   every digest, so rewording one asks nothing to be judged again, and step 4's law refuses a
   bracketed citation in one. What a docstring promised moves into a clause, a law or a Decision.
+  **Except a statement's, 2026-12-20:** where the docstring IS the statement (a Claim and its
+  species, a Generic, a Justification: a `^:statement` sort), it is the statement's content, so it
+  stays in that digest, and rewording a claim asks for it to be judged again. A record traced before
+  docstrings left digests stays current while the node is unchanged: the build keeps each node's
+  digest with its docstring beside its own, and the fabric reads a trace at either as current.
 - **A law's identity is its key, 2026-12-19.** A law is identified by its `:key`, not its position
   in its structure, so adding, removing or reordering laws renames none.
 
 ## 11. Open
 
+- Code docstrings are outside the model (the extractor reads no docstring, and a function's digest
+  already leaves its docstring out), so step 4's citation law cannot see a claim cited in one.
+  nido's `src` held 149 such citations, in 40 files, on 2026-12-20. Whether anything should refuse
+  them, and what, is open.
 
 - How a model declares which elements it takes as given: Lexicon's actor, generalized?
 - Whether the causal/biddable/lexical refinement earns its place.

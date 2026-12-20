@@ -17,7 +17,7 @@
   "The model lifecycle — load / get / refresh the held Model from a source path. The held Model is
    the native Cozo build; `get-model` returns it."
   (Operation load-model    "Build (or reload) the held Model from a src path — the native Cozo build, closing the prior db."
-    {:signature  [:=> [:catn [:src extraction/Path]] substrate/StructureDb]
+    {:signature  [:=> [:catn [:src [:or extraction/Path [:vector extraction/Path]]]] substrate/StructureDb]
      :performs   [:io :require :state :throws]
      :delegates  [pipeline/build-model cozo-query/q cozo-db/close]})  ; build the cozo model; cq/q reads the count; close the prior
   (Operation get-model     "The current held Model (the Cozo substrate), or none."

@@ -41,7 +41,7 @@
             [fukan.fabric.claim :refer [Claim]]
             [fukan.fabric.realizes]))
 
-(defstructure Justification
+(defstructure ^:statement Justification
   "An argument: its `:target` follows from its `:premises`, in the `:form` of one authored origin.
    The docstring states the argument; `:owner` answers for it."
   {:owner       Any

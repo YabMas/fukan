@@ -239,7 +239,7 @@ alle[e] := *t_bool[e, _, _]
                           {} (remove #(exist (second (:rel/from %))) rels))   ; a reused node's edges are held already
         rel-eid  (zipmap (keys rel-by-id) (map #(+ base (count new-ids) %) (range)))
         ref->eid (fn [v] (if (and (vector? v) (= :entity/id (first v))) (node-eid (second v)) v))
-        stamped  (fn [id] (assoc (by-id id) :digest/self (assemble/node-digest (by-id id) (get out id []))))]
+        stamped  (fn [id] (assemble/stamped (by-id id) (get out id [])))]
     (mirror/insert-datoms
      cdb
      (concat (for [id new-ids, [a v] (stamped id) :when (some? v)] [(new-eid id) a v])

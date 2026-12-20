@@ -20,7 +20,9 @@
    `(identity ?n ?id)` reads a node's stable `:entity/id` and `(digest ?n ?d)` the `:digest/self`
    the build stored for it — the SHA-256 of its own content (`assemble/node-digest`), which for an
    extracted function or namespace covers its `:digest/source` too, so one stored value answers
-   whether a node moved.
+   whether a node moved. `(digest-with-doc ?n ?d)` reads the digest WITH its docstring, which the
+   build stores only for a node whose own digest leaves a docstring out
+   (`assemble/node-digest`) — what a record traced before docstrings left digests names.
 
    Every rule here is ONE body over stored attributes, so the query compiler inlines each at its
    call site rather than emitting a rule (a rule is a view, and a view has no key).
@@ -34,4 +36,5 @@
     [(plane ?n ?p) [?n :val/plane ?p]]
     [(identity ?n ?id) [?n :entity/id ?id]]
     [(digest ?n ?d) [?n :digest/self ?d]]
+    [(digest-with-doc ?n ?d) [?n :digest/with-doc ?d]]
     [(design ?n) [?n :structure/of ?_k] (not [?n :val/extracted true])]])
