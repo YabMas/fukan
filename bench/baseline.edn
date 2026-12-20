@@ -1,12 +1,12 @@
 {"nido/check"
  {:counters
-  {:exit 0,
-   :answer "6215d87fcc49224a",
-   :queries 654,
-   :rows 117788,
+  {:exit 1,
+   :answer "631f38f6bc6b2e8b",
+   :queries 782,
+   :rows 158533,
    :held 28,
-   :held-rows 66130,
-   :laws {"held" 350},
+   :held-rows 71115,
+   :laws {"fired" 1, "held" 355},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -46,13 +46,16 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]},
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
  "nido/describe"
  {:counters
   {:exit 0,
-   :answer "79b89f532334b318",
-   :queries 13207,
-   :rows 108591,
+   :answer "deb7f253aa8443d3",
+   :queries 14181,
+   :rows 150122,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -92,13 +95,16 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]},
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
-   :answer "01d41ca30467aeac",
-   :queries 140,
-   :rows 62838,
+   :answer "97a9078bb7c936cc",
+   :queries 256,
+   :rows 99650,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -138,13 +144,16 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]},
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
  "nido/elements"
  {:counters
   {:exit 0,
-   :answer "50bd3429ca849c2b",
-   :queries 46,
-   :rows 188212,
+   :answer "0c40d63264b205ea",
+   :queries 163,
+   :rows 235336,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -184,16 +193,19 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]},
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "befef8d5f68e6250",
-   :queries 457,
-   :rows 137837,
+   :answer "61a1dedaf44d4106",
+   :queries 582,
+   :rows 182774,
    :held 32,
-   :held-rows 59591,
-   :laws {"fired" 3, "held" 160},
+   :held-rows 64945,
+   :laws {"fired" 5, "held" 158},
    :scans {"held_fabric_resolves" 1}},
   :accepted
   [{:fukan "22d2adcf0683",
@@ -230,15 +242,18 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]},
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "67af18439924d32e",
-   :queries 454,
-   :rows 137360,
+   :answer "b64287ee59dd184b",
+   :queries 579,
+   :rows 182176,
    :held 32,
-   :held-rows 59465,
+   :held-rows 64855,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -262,4 +277,7 @@
     "A premise of an argument for a wanted claim or obligation is wanted (fabric-wanted gains two premise rules, gated on the premise having an owner). On the pinned nido tree no node, status, count or flag moves — it holds no owned premise of a wanted argument that was moot; nido/liveness and liveness-base answers move by one :digests entry alone, relation:fabric-wanted (its new rules and docstring). Queries, rows and held rows are unchanged; nido/check's answer is unchanged."}
    {:fukan "510dc68670ef",
     :reason
-    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}]}}
+    "liveness now decides the fabric tier's laws over its model (:laws): one query per fabric law (163) and the relations those laws share held once (14 more, on top of the reading's strata); the answer gains :laws and two counts. nido/liveness fires 3 fabric laws on its workstream ledger (L2 off-the-ladder link, its obligation, 5 fulfilments)."}
+   {:fukan "34c8f971917c",
+    :reason
+    "law ids are their keys (#101); nido corpus moved to 8e1ff37b, whose laws carry keys"}]}}
