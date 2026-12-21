@@ -55,7 +55,10 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -110,7 +113,10 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -165,7 +171,10 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -220,13 +229,16 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "745aa6b840023dd7",
-   :queries 582,
-   :rows 183335,
+   :answer "e850ca224d38f848",
+   :queries 584,
+   :rows 187503,
    :held 32,
    :held-rows 64991,
    :laws {"fired" 5, "held" 158},
@@ -275,13 +287,16 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]},
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "4dd651a5b8e40a1e",
-   :queries 579,
-   :rows 182734,
+   :answer "e64115f98309d345",
+   :queries 581,
+   :rows 186895,
    :held 32,
    :held-rows 64901,
    :laws {"held" 163},
@@ -316,4 +331,7 @@
     "docstrings leave design digests (STACK §10): elements and liveness answers move with every documented element's digest; rows rise by the :digest/with-doc datom the build stores beside each such digest, and one held row by the fabric-digest-current relation's reflection; queries unchanged everywhere, and the liveness statuses over nido's ledgers are identical"}
    {:fukan "b5e55208924e",
     :reason
-    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}]}}
+    "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
+   {:fukan "3deaaadc7be2",
+    :reason
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]}}
