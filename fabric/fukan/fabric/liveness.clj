@@ -288,6 +288,19 @@
                 (q db '[:find ?i ?d :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-claim-reads ?c ?n)
                         [?n :entity/id ?i] [?n :digest/self ?d]]))))
 
+(defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
+  digests-with-doc
+  "`{identity digest}` of each node `digests` names whose digest WITH its docstring differs from its
+   own — the digest a record traced before docstrings left digests names, which the fabric reads as
+   current as the node's own (`fabric-digest-current`). Only those nodes, so the answer stays
+   small: a node absent here is current at its `digests` value alone."
+  [db]
+  (into {}
+        (concat (q db '[:find ?i ?d :in $ % :where [?n :digest/with-doc ?d] [?n :entity/id ?i]
+                        (not [?n :val/plane "code"])])
+                (q db '[:find ?i ?d :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-claim-reads ?c ?n)
+                        [?n :digest/with-doc ?d] [?n :entity/id ?i]]))))
+
 (defn- reading
   "`report`'s answer, read with the calculus held."
   [db {:keys [code?]}]
@@ -542,7 +555,10 @@
      :digests (merge (digests db)
                      ;; the code a footprint holds, so a harness can trace it at this revision
                      (into {} (for [x (distinct (mapcat val prints)) :let [d (digest-of x)] :when d]
-                                [(id-of x) d])))}))
+                                [(id-of x) d])))
+     ;; a trace at one of these is as current as one at `:digests`: what a harness comparing a
+     ;; record's trace with this reading reads beside it
+     :digests-with-doc (digests-with-doc db)}))
 
 ;; ── what a change puts at stake (doc/STACK.md §8) ───────────────────────────
 ;; Changed element → claims at stake → the arguments resting on them → what those arguments serve →
@@ -729,6 +745,9 @@
   "The liveness answer for `db`. `opts` carries `:code?` — whether the model was built with code —
    and, when a change is asked about, `:changed`, the ids of the elements it changed: the answer
    then carries `:at-stake` (`at-stake`).
+   `:digests-with-doc` is, for each such node whose digest with its docstring differs, that digest
+   (`digests-with-doc`): a record traced at it is current too, so a harness that compares a trace
+   with this reading itself accepts either.
    `:digests` is every nameable node's current digest (`digests`), so a harness writing a record
    from this reading traces what it read at this revision."
   [db {:keys [changed] :as opts}]

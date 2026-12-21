@@ -291,3 +291,19 @@
       (testing "without it, the argument's own digest moved and its verdict is stale"
         (let [db (f/build nss (ledger/carried [ev] renames))]
           (is (not (contains? (f/names db :holds) "stands-so-still"))))))))
+
+(deftest the-reading-names-the-digest-with-the-docstring
+  ;; a harness comparing a record's trace with the reading itself, rather than through the
+  ;; calculus, must accept what the calculus accepts
+  (let [ns-sym 'fukan.fabric.clause-test.reading
+        nss    (eval-in! ns-sym doc-forms)
+        i      #(str ns-sym "/" %)
+        db     (f/build nss [])
+        r      (liveness/report db {:code? false})]
+    (is (= (with-doc-digest db (i "place")) (get-in r [:digests-with-doc (i "place")]))
+        "an element with a docstring: its digest with it")
+    (is (not= (get-in r [:digests (i "place")]) (get-in r [:digests-with-doc (i "place")])))
+    (is (not (contains? (:digests-with-doc r) (i "stands")))
+        "a statement's own digest counts its docstring already: nothing beside it")
+    (is (every? (set (keys (:digests r))) (keys (:digests-with-doc r)))
+        "only nodes the reading names a digest for")))

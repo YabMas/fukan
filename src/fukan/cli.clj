@@ -81,7 +81,9 @@
    flags. `--src` is optional and has no default here: without it the model holds no code, and a
    claim that reads code is reported unread rather than due. Being due is normal, and so it answers
    1 when anything is due or a flag is raised — and 2, as everywhere, when it could not decide.
-   The answer carries `:digests`, the current digest of every node a ledger record can name, so a
+   The answer carries `:digests-with-doc` beside `:digests`: for each node whose digest with its
+   docstring differs from its own, that digest, at which a record traced before docstrings left
+   digests is current too. The answer carries `:digests`, the current digest of every node a ledger record can name, so a
    harness writes its traces from the same reading. `--facts <plane>=<file>` (repeatable) puts the
    nodes a facts file describes on that plane
    (`fukan.fabric.facts`): what the fabric reads that lives in neither the canvas nor the code, such
