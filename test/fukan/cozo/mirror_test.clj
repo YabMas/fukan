@@ -75,3 +75,17 @@
         (mirror/insert-datoms cdb (rows n))
         (is (= (whole (* 2 n)) (held cdb)))
         (finally (db/close cdb))))))
+
+(deftest what-arrives-at-a-node-is-kept-with-its-datoms
+  (let [arrivals #(set (db/q % "?[to, kind, r] := *r_to[to, kind, r]"))
+        rel      (fn [r from kind to] [[r :rel/from from] [r :rel/kind kind] [r :rel/to to]])
+        cdb      (mirror/load-datoms (concat (rel 10 1 :calls 2) (rel 11 3 :child 2)))]
+    (is (= #{[2 "calls" 10] [2 "child" 11]} (arrivals cdb)))
+    (testing "an insert adds its own"
+      (mirror/insert-datoms cdb (rel 12 1 :calls 3))
+      (is (= #{[2 "calls" 10] [2 "child" 11] [3 "calls" 12]} (arrivals cdb))))
+    (testing "a relation whose datoms come in two writes arrives once both are there"
+      (mirror/insert-datoms cdb [[13 :rel/to 4]])
+      (is (= 3 (count (arrivals cdb))))
+      (mirror/insert-datoms cdb [[13 :rel/kind :child]])
+      (is (contains? (arrivals cdb) [4 "child" 13])))))

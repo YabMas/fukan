@@ -272,3 +272,25 @@
       (is (empty? unrealized)
           (str "every modelled Operation should map to a same-named extracted function; "
                "unrealized (drift): " unrealized)))))
+
+(deftest a-tree-read-by-several-runs-reads-as-one
+  (testing "a large tree is split over several clj-kondo runs. The facts are those of one run: calls
+            across the split resolve, and a dispatch value spelled `::k` does not depend on which
+            thread read its file"
+    (let [dir (.toFile (java.nio.file.Files/createTempDirectory
+                        "fukan-shares" (make-array java.nio.file.attribute.FileAttribute 0)))
+          n   (* 4 @#'tc/min-share)]
+      (try
+        (dotimes [i n]
+          (spit (java.io.File. dir (str "f" i ".clj"))
+                (str "(ns split.f" i " (:require [split.f" (mod (inc i) n) " :as next]))\n"
+                     "(defmulti kind :type)\n(defmethod kind ::own [x] (next/go x))\n"
+                     "(defn go [x] (next/kind x))\n")))
+        (let [read-as (fn [k] (with-redefs [tc/max-shares k] (tc/extract-roots [(str dir)])))
+              one     (read-as 1)
+              several (read-as 4)]
+          (is (= n (count (filter #(= :fukan.common.extraction.clojure.module/Ns (:tag (second %)))
+                                  (:roots several)))))
+          (is (= (into {} (:roots one)) (into {} (:roots several))))
+          (is (= (dissoc one :roots) (dissoc several :roots))))
+        (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))

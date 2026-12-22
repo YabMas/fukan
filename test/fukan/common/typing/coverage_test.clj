@@ -25,6 +25,7 @@
             [fukan.common.vocab.code.kind :refer [Kind]]
             ;; Kind's ownership law names Module by tag; without it `check` cannot decide
             [fukan.common.vocab.code.module]
+            [fukan.common.vocab.code.operation :refer [Operation]]
             [clojure.walk :as walk]))
 
 (defstructure Typed
@@ -289,11 +290,23 @@
 ;; ── references and the law over them ─────────────────────────────────────────────────────────
 
 (Kind Claim)
+(Operation lookup)
 
 (defn- unresolved [forms]
   (let [db (build/instances->cozo
             (into [["Claim" @#'Claim]] (map-indexed holder forms)))]
     (set (map first (law/violation-rows db :typing/reference-unresolved)))))
+
+(deftest a-reference-is-owed-a-type-only-where-types-or-operations-are-modelled
+  (let [refs     (map-indexed holder [[:maybe :Missing]])
+        dangling (fn [instances]
+                   (set (map first (law/violation-rows (build/instances->cozo (vec instances))
+                                                       :typing/reference-unresolved))))]
+    (testing "a model of neither undertook nothing about the names a signature carries"
+      (is (= #{} (dangling refs))))
+    (testing "one named type, or one operation, and every name is owed one"
+      (is (= #{"Missing"} (dangling (cons ["Claim" @#'Claim] refs))))
+      (is (= #{"Missing"} (dangling (cons ["lookup" @#'lookup] refs)))))))
 
 (deftest a-builtin-is-not-a-reference
   (testing "the symptom this file exists for: no malli type is reported as an unmodelled name"

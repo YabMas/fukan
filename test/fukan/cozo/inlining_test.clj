@@ -233,3 +233,17 @@
           (str "the negation must follow what binds ?t; got: " rule))
       (is (< (.indexOf rule "'rel/from', b]") (.indexOf rule "'rel/to', t]"))
           (str "…and ?t must be reached from the bound end of the hop, not scanned; got: " rule)))))
+
+(deftest a-hop-backwards-is-one-seek
+  (testing "a relation reached from its target reads the arrivals of that kind alone, wherever the
+            target was bound: by a clause before it, or as a value"
+    (let [rows #(binding [cq/*attr-buckets* (cq/buckets-of (db))]
+                  (second (cq/compile-body % nil (cq/vocab-index) '[?a])))]
+      (is (re-find #"\*r_to\[t, 'calls', r\]"
+                   (rows '[[?t :entity/name "x"] [?r :rel/to ?t] [?r :rel/kind :calls] [?r :rel/from ?a]])))
+      (is (re-find #"\*r_to\[7, 'calls', r\]"
+                   (rows '[[?r :rel/to 7] [?r :rel/kind :calls] [?r :rel/from ?a]])))
+      (testing "and one whose target nothing has bound is left as written, where the kind's own index serves"
+        (is (not (re-find #"r_to" (rows '[[?r :rel/kind :calls] [?r :rel/to ?t] [?r :rel/from ?a]])))))
+      (testing "nor is a kind that is itself a question"
+        (is (not (re-find #"r_to" (rows '[[?t :entity/name "x"] [?r :rel/to ?t] [?r :rel/kind ?k] [?r :rel/from ?a]]))))))))

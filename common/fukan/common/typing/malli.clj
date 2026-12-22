@@ -580,11 +580,19 @@
   ;; there the law reads "every string that is a Schema…", which is nothing, and it goes quietly
   ;; vacuous rather than failing. So the sort is pinned on `?sch` in the body instead, where it
   ;; belongs. Changing which var an offender list leads with can silently switch a law off.
+  ;; GATED on the project modelling at this altitude, as Band's coverage law is gated on a band: a
+  ;; named type or an Operation, since an Operation's signature is where a design names types and one
+  ;; written with none declared is what this law is for. A project that declares only where its
+  ;; namespaces sit has signatures too, the ones extraction read, and undertook nothing about the
+  ;; types they name: on brian, 791 findings beside a region model that says nothing of types.
   (law "every type-reference resolves to a modelled named type"
     {:scope :global
      :key :typing/reference-unresolved
      :offenders [?nm]
-     :where [(is ?sch ::Schema) [?sch :val/kind "ref"] [?sch :val/ref ?nm]
+     :rules [[(types-modelled ?x) (is ?x ::NamedType)]
+             [(types-modelled ?x) (is ?x :fukan.common.vocab.code.operation/Operation)]]
+     :where [(types-modelled ?_x)
+             (is ?sch ::Schema) [?sch :val/kind "ref"] [?sch :val/ref ?nm]
              (not-join [?nm] [?k :entity/name ?nm] (is ?k ::NamedType))]}))
 
 ;; ── what it MEANS for two schemas to say the same thing ─────────────────────────────────────

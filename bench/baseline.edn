@@ -2,8 +2,8 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 779,
-   :rows 158632,
+   :queries 788,
+   :rows 158641,
    :held 28,
    :held-rows 71176,
    :laws {"held" 356},
@@ -58,13 +58,19 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2ae231513056",
+    :reason
+    "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
+   {:fukan "06d0ae53e74e",
+    :reason
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
-   :queries 14181,
-   :rows 153092,
+   :queries 14189,
+   :rows 153100,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -116,13 +122,19 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2ae231513056",
+    :reason
+    "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
+   {:fukan "06d0ae53e74e",
+    :reason
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
-   :queries 256,
-   :rows 99703,
+   :queries 264,
+   :rows 99711,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -174,13 +186,19 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2ae231513056",
+    :reason
+    "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
+   {:fukan "06d0ae53e74e",
+    :reason
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "ccd07f177c9cfc9b",
-   :queries 163,
-   :rows 238385,
+   :queries 172,
+   :rows 238394,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -232,7 +250,13 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2ae231513056",
+    :reason
+    "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
+   {:fukan "06d0ae53e74e",
+    :reason
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -294,9 +318,9 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "e64115f98309d345",
-   :queries 581,
-   :rows 186895,
+   :answer "76bc1da7901e7c4d",
+   :queries 590,
+   :rows 186904,
    :held 32,
    :held-rows 64901,
    :laws {"held" 163},
@@ -334,4 +358,10 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]}}
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2ae231513056",
+    :reason
+    "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
+   {:fukan "06d0ae53e74e",
+    :reason
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]}}

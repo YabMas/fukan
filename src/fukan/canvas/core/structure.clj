@@ -1610,7 +1610,13 @@
    whose only stored tag is its own. The OWNER stays a literal triple, and always can: a generated
    law's owner is the sort that declared the slot, which has a concrete tag by construction —
    which is what keeps the law engine's scalar type-check hybrid, and it alone pattern-matches
-   that triple back out, working untouched."
+   that triple back out, working untouched.
+
+   A clause list with nothing bound opens on the KIND: Cozo joins in written order, and the kind is
+   the literal, so it is an index seek where `:rel/from` with both ends free reads every relation in
+   the model. One law per slot of the whole vocabulary pays that, whether or not the project holds
+   the sort: on brian (127k relations) 145 ms each, 13 s of a check. A `not-join` is such a list: it
+   compiles to a helper no caller's binding reaches."
   [tag {:keys [rel card target alts]}]
   (let [tn (name tag) rn (name rel)
         ;; built only when it is wanted: the wildcard names no sort, so there is nothing to ask
@@ -1619,7 +1625,7 @@
                      {:desc (str tn "." rn " target must be a "
                                  (if alts (str/join "|" (map name alts)) (name target)))
                       :offenders '[?x ?t]
-                      :where (into [['?r :rel/from '?x] ['?r :rel/kind rel] ['?r :rel/to '?t]
+                      :where (into [['?r :rel/kind rel] ['?r :rel/from '?x] ['?r :rel/to '?t]
                                     ['?x :structure/of tag]]
                                    (for [a (or alts [target])]
                                      (list 'not (pin-clause a '?t))))})
@@ -1628,7 +1634,7 @@
                     :offenders '[?x]
                     :where [['?x :structure/of tag]
                             (list 'not-join ['?x]
-                                  ['?r :rel/from '?x] ['?r :rel/kind rel])]})
+                                  ['?r :rel/kind rel] ['?r :rel/from '?x])]})
         several-law (fn [verb]
                       {:desc (str tn "." rn " " verb " (found several)")
                        :offenders '[?x]

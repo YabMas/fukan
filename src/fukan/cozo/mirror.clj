@@ -13,7 +13,8 @@
    Each relation also carries a secondary `(a, v)` index, and the primary key is why: keying on
    the whole triple orders a relation by `e`, so the one access pattern the query compiler emits
    most — bind an attribute and a value, leave the entity free — is the one the key cannot serve.
-   See `load-datoms`."
+   See `load-datoms`. One derived relation stands beside them, for the pattern no index of theirs
+   serves: `arrivals`."
   (:require [fukan.cozo.db :as db]))
 
 (defn- attr->str
@@ -48,6 +49,13 @@
    :str  {:name "t_str"  :type "String"}
    :bool {:name "t_bool" :type "Bool"}})
 
+(def arrivals
+  "What arrives at a node, by kind: one row per relation, keyed on its target, then its kind. The
+   EAV relations hold a relation as three datoms, and no index of theirs spans two, so a hop taken
+   backwards read everything arriving at the target to keep the kind it wanted. Derived from them
+   and written with them, so it never says more or less than they do."
+  {:name "r_to" :columns "{to: Int, kind: String, r: Int}"})
+
 (def ^:private put-batch
   "How many rows one `:put` carries. The rows of one query cross to Cozo as one JSON string,
    and the native memory spent taking it in stays resident after, so a whole bucket in one string
@@ -59,6 +67,20 @@
   [cdb name rows]
   (doseq [batch (partition-all put-batch rows)]
     (db/q cdb (str "?[e, a, v] <- $rows :put " name " {e, a, v}") {:rows (vec batch)})))
+
+(defn- put-arrivals!
+  "Add to `arrivals` the relations whose datoms are in `buckets`. A relation's datoms are written
+   together, so a batch says all it needs to; one that carries half of a relation is answered from
+   what is stored, the other half being there or not yet."
+  [cdb buckets]
+  (let [valued  (fn [bucket attr] (into {} (for [[e a v] (get buckets bucket) :when (= a attr)] [e v])))
+        targets (valued :int "rel/to")
+        kinds   (valued :str "rel/kind")
+        put     (str ":put " (:name arrivals) " {to, kind, r}")]
+    (if (= (set (keys targets)) (set (keys kinds)))
+      (doseq [batch (partition-all put-batch (for [[r to] targets] [to (kinds r) r]))]
+        (db/q cdb (str "?[to, kind, r] <- $rows " put) {:rows (vec batch)}))
+      (db/q cdb (str "?[to, kind, r] := *t_int[r, 'rel/to', to], *t_str[r, 'rel/kind', kind] " put)))))
 
 (defn- datoms->buckets
   "Group `[e a v]` triples into `{:int #{[e a v]…} :str #{…} :bool #{…}}` by value
@@ -87,6 +109,8 @@
       ;; so the bulk `:put` is not maintaining it row by row, and built for a bucket that loads
       ;; empty too, because `insert-datoms` may fill it later.
       (db/q cdb (str "::index create " name ":av {a, v}")))
+    (db/q cdb (str ":create " (:name arrivals) " " (:columns arrivals)))
+    (put-arrivals! cdb buckets)
     cdb))
 
 (defn ^{:malli/schema [:=> [:cat :CozoDb :any] :CozoDb]}
@@ -98,6 +122,7 @@
   (let [buckets (datoms->buckets triples)]
     (doseq [[bucket {:keys [name]}] relations]
       (put-rows! cdb name (get buckets bucket)))
+    (put-arrivals! cdb buckets)
     ;; the handle is the same handle, so whatever is kept over its contents must be told
     (db/wrote! cdb))
   cdb)
