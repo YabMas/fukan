@@ -603,7 +603,10 @@
 ;; 2026-12-15 (a role may describe its players): `Role` gained `:derive`, a selection describing
 ;; players over the design and the code. Laws 131→132, the slot's generated type check; terms
 ;; unchanged (a scalar slot emits no rule — `plays`, declared bare to open its head, emits the same).
-(def ^:private golden-laws  {:count 132 :hash 82776192})
+;; 2026-12-22 (a generated law opens on the relation's kind): counts unchanged; the hash moves on
+;; every slot's target-type and found-none law, the same clauses with `:rel/kind` written first, and
+;; on `:typing/reference-unresolved`, now gated on a modelled type or operation.
+(def ^:private golden-laws  {:count 132 :hash 1114109977})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

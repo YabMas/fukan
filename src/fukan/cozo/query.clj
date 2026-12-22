@@ -16,7 +16,8 @@
   (:require [clojure.string :as str]
             [clojure.walk :as walk]
             [fukan.canvas.core.structure :as structure]
-            [fukan.cozo.db :as db]))
+            [fukan.cozo.db :as db]
+            [fukan.cozo.mirror :as mirror]))
 
 ;; ── term + name helpers ───────────────────────────────────────────────────────
 (defn- dvar? [t] (and (symbol? t) (str/starts-with? (name t) "?")))
@@ -434,10 +435,38 @@
       [(str nm "[" (str/join ", " (map cterm (rest c))) "]") nil #{nm} (rest c)])
     (throw (ex-info (str "unsupported clause: " (pr-str c)) {:clause c}))))
 
+(defn- arrivals
+  "`clauses` with each hop taken BACKWARDS to a relation read by one key: where `[?r :rel/to ?t]`
+   meets a `?t` already bound and a `?r` that is not, and `[?r :rel/kind k]` stands beside it, the two
+   become one `(arrival ?t k ?r)`, a seek on `mirror/arrivals`. Taken separately the first reads every
+   relation arriving at `?t` and the second throws most away, and a node's fan-in is not even: a
+   function's callers arrive at it as its one container does. Forwards needs none of this, since what
+   leaves a node is bounded by what its author wrote."
+  [clauses]
+  (let [datom?  (fn [c a] (and (= :datom (clause-kind c)) (= a (nth c 1)) (dvar? (nth c 0))))
+        kind-of (into {} (for [c clauses :when (and (datom? c :rel/kind) (not (dvar? (nth c 2))))]
+                           [(nth c 0) c]))]
+    (loop [[c & more :as pending] clauses, bound #{}, spent #{}, out []]
+      (cond
+        (empty? pending) out
+        (spent c)        (recur more bound spent out)
+        :else
+        (let [r    (when (datom? c :rel/to) (nth c 0))
+              kind (when (and r (not (bound r)) (or (bound (nth c 2)) (not (dvar? (nth c 2)))))
+                     (kind-of r))]
+          (recur more (into bound (bound-by c)) (cond-> spent kind (conj kind))
+                 (conj out (if kind (list 'arrival (nth c 2) (nth kind 2) r) c))))))))
+
+(defn- compile-arrival
+  "An `(arrival ?t k ?r)` (`arrivals`) as `compile-clause` answers a clause."
+  [[_ t k r]]
+  [(str "*" (:name mirror/arrivals) "[" (cterm t) ", " (cterm k) ", " (cterm r) "]") nil #{}])
+
 (defn- compile-clauses
   "Compile a seq of where-clauses → `[joined-body extra-rule-lines refs]` (PURE — refs/extras unioned)."
   [clauses]
-  (let [rs (mapv compile-clause clauses)]
+  (let [rs (mapv #(if (and (seq? %) (= 'arrival (first %))) (compile-arrival %) (compile-clause %))
+                 (arrivals clauses))]
     [(str/join ", " (map first rs))
      (mapcat second rs)
      (reduce into #{} (map #(nth % 2) rs))]))

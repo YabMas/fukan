@@ -20,6 +20,7 @@
    the `fukan.model.extraction` plug-point; the composition root registers `extract-roots` as the fact
    extractor. clj-kondo is the wheel we don't reinvent."
   (:require [clj-kondo.core :as kondo]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.tools.reader :as reader]
             [clojure.tools.reader.reader-types :as reader-types]
@@ -28,9 +29,68 @@
             [fukan.common.extraction.clojure.module :as clj-module]
             [fukan.common.extraction.clojure.operation :as clj-operation]))
 
+(def ^:private max-shares
+  "How many clj-kondo runs one extraction is split into, given the processors for them. On brian
+   (2017 files) one run takes 25 s, eight 4.7 s and sixteen 3.9 s."
+  8)
+
+(def ^:private min-share
+  "The fewest files worth a clj-kondo run of their own."
+  32)
+
+(defn- source-files
+  "Every file under the directory `dir` that clj-kondo reads when handed the directory: the
+   extensions it lints, but not what a library exports as clj-kondo configuration."
+  [^java.io.File dir]
+  (filter (fn [^java.io.File f]
+            (and (re-find #"\.(clj|cljs|cljc|cljd|edn)$" (.getName f))
+                 (not (str/includes? (.getPath f) "clj-kondo.exports"))
+                 (.isFile f)))
+          (file-seq dir)))
+
+(defn- shares
+  "`paths` as the `:lint` lists of the clj-kondo runs to make over them. Directories are opened into
+   their files and dealt out largest first, so the runs finish together; a file or a jar is left as
+   given. One share, `paths` untouched, when there is too little to split."
+  [paths]
+  (let [{dirs true others false} (group-by #(.isDirectory (io/file %)) paths)
+        files (sort-by (fn [^java.io.File f] [(- (.length f)) (.getPath f)])
+                       (distinct (mapcat #(source-files (io/file %)) dirs)))
+        n     (min max-shares (.availableProcessors (Runtime/getRuntime))
+                   (quot (count files) min-share))]
+    (if (< n 2)
+      [(vec paths)]
+      (let [dealt (reduce (fn [acc [i ^java.io.File f]] (update acc (mod i n) conj (.getPath f)))
+                          (vec (repeat n [])) (map-indexed vector files))]
+        (update dealt 0 into others)))))
+
+(defn- run-shares
+  "`run` over every share at once, the results in order. Each runs under this thread's bindings:
+   clj-kondo reads an auto-resolved keyword against `*ns*`, so a dispatch value spelled `::k` would
+   otherwise come back under whatever namespace a pool thread happens to be in."
+  [run shares]
+  (if (= 1 (count shares))
+    [(run (first shares))]
+    (let [pool (java.util.concurrent.Executors/newFixedThreadPool (count shares))]
+      (try
+        (->> shares
+             (mapv (fn [share] (.submit pool ^Callable (bound-fn [] (run share)))))
+             (mapv (fn [^java.util.concurrent.Future f]
+                     (try (.get f)
+                          (catch java.util.concurrent.ExecutionException e (throw (ex-cause e)))))))
+        (finally (.shutdownNow pool))))))
+
 (defn- analyze
   "Run clj-kondo over `paths` and return its `:analysis` — namespace + var
-   definitions. Reads source (and writes clj-kondo's cache); deterministic output.
+   definitions. Reads source and writes nothing; deterministic output.
+
+   A large tree is read by several runs side by side (`shares`), because one run, clj-kondo's own
+   `:parallel` included, spends most of its time on one core. What a run knows only from having read
+   the file on the OTHER end of a usage — the arities and the macro flag of the var it names — is
+   then missing for a usage that crosses runs. Nothing here reads those: which var a usage names
+   comes from its own file's `ns` form. With clj-kondo's cache on they would come from the cache, and
+   the runs would contend for its lock, so it is off; a source-only run also overwrites the entries
+   a project's lint wrote there with its dependencies' configuration.
 
    Throws when clj-kondo could not PARSE a file. Its analysis simply omits a file it cannot read, so
    without this the file's namespace and every function in it vanished from the model with nothing
@@ -41,20 +101,24 @@
    `:syntax` findings only. Any other finding clj-kondo raises — at whatever level a project's own
    configuration sets it — is lint about code it DID read, and none of it costs the model a node."
   [paths]
-  (let [{:keys [analysis findings]}
-        (kondo/run! {:lint (vec paths)
-                     ;; `malli.experimental/defn` is a macro clj-kondo does not know defines a
-                     ;; var: unless a project's own configuration says so, every function written
-                     ;; with it is missing from the analysis. Said here, it never depends on that.
-                     :config {:lint-as '{malli.experimental/defn schema.core/defn}
-                              ;; the two interop readings are for effect classification
-                              ;; alone: a construction or an instance method call is not a var
-                              ;; usage, and a process start is often written as one
-                              :output {:analysis {:var-definitions      {:meta true}
-                                                  :var-usages           true
-                                                  :java-class-usages    true
-                                                  :instance-invocations true}}}})
-        unreadable (filter #(= :syntax (:type %)) findings)]
+  (let [run        (fn [share]
+                     (kondo/run!
+                      {:lint share
+                       :cache false
+                       ;; `malli.experimental/defn` is a macro clj-kondo does not know defines a
+                       ;; var: unless a project's own configuration says so, every function written
+                       ;; with it is missing from the analysis. Said here, it never depends on that.
+                       :config {:lint-as '{malli.experimental/defn schema.core/defn}
+                                ;; the two interop readings are for effect classification
+                                ;; alone: a construction or an instance method call is not a var
+                                ;; usage, and a process start is often written as one
+                                :output {:analysis {:var-definitions      {:meta true}
+                                                    :var-usages           true
+                                                    :java-class-usages    true
+                                                    :instance-invocations true}}}}))
+        results    (run-shares run (shares paths))
+        analysis   (apply merge-with into (map #(update-vals (:analysis %) vec) results))
+        unreadable (filter #(= :syntax (:type %)) (mapcat :findings results))]
     (when (seq unreadable)
       (throw (ex-info (str "extraction could not read "
                            (count (distinct (map :filename unreadable))) " file(s): "
