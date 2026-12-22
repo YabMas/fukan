@@ -13,7 +13,7 @@
             [fukan.common.vocab.code.operation :refer [Operation]]
             [fukan.common.vocab.code.kind :refer [Kind]]))
 
-(defstructure Claim
+(defstructure ^:statement Claim
   "One statement about the declared design, about the elements it names. Its instance name is
    its id — the id a design record carries for it — and its docstring is its statement.
    `:evidence` says what checks it: a round's judgement, named tests, or a named law.

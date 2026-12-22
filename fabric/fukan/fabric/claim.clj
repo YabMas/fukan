@@ -38,11 +38,24 @@
    vocabulary adds a body for each claim its rules decide, by a derived relation feeding one of
    them — `(defrelation :x \"…\" (:sub :fabric-computed-holds) [?c ?c] […])`. A computed claim no body
    answers is neither held nor failed."
-  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
+  (:require [clojure.string :as str]
+            [fukan.canvas.core.structure :refer [defstructure defrelation]]
             [fukan.common.vocab.grouping]
+            [fukan.cozo.query :as cq]
             [fukan.fabric.level]
             [fukan.fabric.produced]
             [fukan.fabric.generic :refer [Generic]]))
+
+(def bracket-cite
+  "The text a citation in brackets takes, as a regex: a lowercase name of two characters or more
+   between square brackets. A malli form (`[:map`), a datalog clause (`[?n …]`), a one-letter
+   vector and anything holding a space or a slash are none."
+  "\\[[a-z][a-z0-9!?*-]*[a-z0-9!?*]\\]")
+
+;; `(fabric-bracket-cite ?s)` in a law: whether the text `?s` holds a citation in brackets
+(cq/register-predicate-port! 'fabric-bracket-cite
+                             (fn [[s]] [(str "regex_matches(" s ", '" (str/replace bracket-cite "\\" "\\\\") "')") #{}])
+                             {})
 
 (defrelation :fabric-computed-holds
   "`(fabric-computed-holds ?c ?c)` — a rule over the current model answers the computed claim `?c`:
@@ -155,7 +168,16 @@
   (law "L-low — a claim whose reads all lie at or below one element strictly inside its owner's interior is owned by that element"
     {:key :fabric/lower-owner
      :offenders [?c ?e]
-     :where [(is ?c ::Claim) (fabric-lower-owner ?c ?e)]}))
+     :where [(is ?c ::Claim) (fabric-lower-owner ?c ?e)]})
+
+  (law "a docstring carries no weight — no authored element's docstring cites a claim in brackets; what must hold is a clause, a law or a Decision"
+    {:scope :global
+     :key :fabric/docstring-cites
+     :offenders [?n]
+     ;; a digest with its docstring beside its own is stored for exactly the nodes whose docstring is
+     ;; no part of their content, so a statement of any vocabulary is left out without naming one: a
+     ;; citation there is a premise left unsaid — a reading's to list (`:cited-premises`)
+     :where [(design ?n) (digest-with-doc ?n ?w) [?n :entity/doc ?d] [(fabric-bracket-cite ?d)]]}))
 
 ;; ── statement types: the species of `Claim` (doc/STACK.md §4) ────────────────
 

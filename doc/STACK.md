@@ -239,8 +239,10 @@ language.
    selection reading: "what a change to this element puts at stake". Look-back after two weeks of
    workstreams in the area.
 4. **Clauses on elements (fukan canvas).** Clauses are declared inside element forms, and the
-   enclosing form owns them. Admission's clauses move in. A law refuses bracketed citations, so a
-   docstring carries no weight.
+   enclosing form owns them. Admission's clauses move in. A law (`:fabric/docstring-cites`)
+   refuses a claim cited in brackets in an element's docstring, so a docstring carries no weight. A
+   claim citing another in its own text is a premise no argument states: the liveness reading lists
+   it (`:cited-premises`), and it becomes an argument area by area. Look-back about 2027-01-05.
 5. **The declaring language converges.** Lexicon moves into the repository as the declaring
    layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is implemented. `defstructure` is re-expressed in Lexicon
    or compiled from it. The fabric's species are re-declared in it (small by then).
