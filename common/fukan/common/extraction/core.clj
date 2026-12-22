@@ -113,6 +113,7 @@
                                 ;; alone: a construction or an instance method call is not a var
                                 ;; usage, and a process start is often written as one
                                 :output {:analysis {:var-definitions      {:meta true}
+                                                    :namespace-usages     true
                                                     :var-usages           true
                                                     :java-class-usages    true
                                                     :instance-invocations true}}}}))
@@ -359,6 +360,17 @@
        distinct
        (reduce (fn [m [c e]] (update m c (fnil conj []) e)) {})))
 
+(defn- requires
+  "`{namespace [namespace…]}` — what each `ns` form requires among the project's own namespaces
+   `project`, sorted, from clj-kondo's namespace-usages. An alias taken without loading
+   (`:as-alias`) counts: its keywords are still the other namespace's words."
+  [namespace-usages project]
+  (-> (reduce (fn [m {:keys [from to]}]
+                (let [from (str from) to (str to)]
+                  (cond-> m (and (project to) (not= from to)) (update from (fnil conj (sorted-set)) to))))
+              {} namespace-usages)
+      (update-vals vec)))
+
 (defn- satisfiers
   "The satisfier descriptors for every `defmethod` marker in `var-usages`, as `{marker →
    {:id :ns :surface :dispatch}}`. The KEY is the marker usage-map itself, so positional
@@ -553,12 +565,13 @@
    usages, before positional attribution runs) and a method body has no enclosing var. The build
    stamps stratum provenance at the merge (`stamp-stratum`)."
   [paths]
-  (let [{:keys [namespace-definitions var-definitions var-usages
+  (let [{:keys [namespace-definitions namespace-usages var-definitions var-usages
                 java-class-usages instance-invocations]} (analyze paths)
         fn-defs      (filter #(clj-operation/fn-defining (:defined-by %)) var-definitions)
         ops-by-ns    (group-by :ns fn-defs)
         module-names (distinct (concat (map :name namespace-definitions)
                                        (keys ops-by-ns)))
+        required     (requires namespace-usages (into #{} (map str) module-names))
         op-effs      (merge-with into
                                  (clj-effect/op-effects var-usages)
                                  (clj-effect/op-interop-effects java-class-usages instance-invocations
@@ -591,7 +604,7 @@
                                                   id surface dispatch (get calls id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
-                                               (clj-module/extract-module mname (mapv first members))
+                                               (clj-module/extract-module mname (mapv first members) (required (str mname)))
                                                (get-in src-digests [:ns (str mname)]))]
                         :ops    members})]
     {:roots (vec (concat (map :module per-module)

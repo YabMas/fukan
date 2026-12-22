@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 788,
-   :rows 158641,
+   :queries 790,
+   :rows 160025,
    :held 28,
-   :held-rows 71176,
-   :laws {"held" 356},
+   :held-rows 71245,
+   :laws {"held" 357},
    :scans
    {"held_corresponds" 2,
     "held_fabric_resolves" 2,
@@ -64,13 +64,16 @@
     "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
    {:fukan "06d0ae53e74e",
     :reason
-    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
+   {:fukan "931dbd1d49ad",
+    :reason
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
    :queries 14189,
-   :rows 153100,
+   :rows 153105,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -128,13 +131,16 @@
     "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
    {:fukan "06d0ae53e74e",
     :reason
-    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
+   {:fukan "931dbd1d49ad",
+    :reason
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
    :queries 264,
-   :rows 99711,
+   :rows 99716,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -192,13 +198,16 @@
     "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
    {:fukan "06d0ae53e74e",
     :reason
-    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
+   {:fukan "931dbd1d49ad",
+    :reason
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "ccd07f177c9cfc9b",
-   :queries 172,
-   :rows 238394,
+   :queries 173,
+   :rows 241160,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -256,7 +265,10 @@
     "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
    {:fukan "06d0ae53e74e",
     :reason
-    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]},
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
+   {:fukan "931dbd1d49ad",
+    :reason
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -318,11 +330,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "76bc1da7901e7c4d",
-   :queries 590,
-   :rows 186904,
+   :answer "c014d68da9571d85",
+   :queries 591,
+   :rows 186909,
    :held 32,
-   :held-rows 64901,
+   :held-rows 64902,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -364,4 +376,7 @@
     "ns-depends reads owning-ns, a new relation (its four terms, held once); nido/check answers the same; liveness-base answers with that relation's digest added and those of ns-depends, its vocabulary and the reference-unresolved law changed, no other"}
    {:fukan "06d0ae53e74e",
     :reason
-    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}]}}
+    "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
+   {:fukan "931dbd1d49ad",
+    :reason
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]}}
