@@ -108,13 +108,30 @@
     (refuse! file line "evidence whose trace does not hold its subject" {:record r}))
   r)
 
+(defn- sharing
+  "A function answering, for each value it is given, the first equal one it was given."
+  []
+  (let [seen (java.util.HashMap.)]
+    (fn [x] (or (.putIfAbsent seen x x) x))))
+
+(defn- shared
+  "Record `r` with its trace's pairs, and the strings in them, taken through `share`. A trace names
+   everything a judge read, so a ledger repeats few identities and digests very many times: held
+   once each they cost a reading almost nothing, held apart they are most of its heap."
+  [share r]
+  (cond-> r
+    (:subject r) (update :subject share)
+    (:trace r)   (update :trace (partial mapv (fn [pair] (share (mapv share pair)))))))
+
 (defn ^{:malli/schema [:=> [:cat [:sequential :any]] [:vector :map]]}
   read-ledger
   "Every record in `files`, in order, each checked against the format. A malformed line — not
    EDN, not one map, not a record — throws, naming its file and line. Blank lines are skipped. Two
-   records sharing an `:id` throw, naming both places."
+   records sharing an `:id` throw, naming both places. Equal trace entries across the records are
+   one object (`shared`)."
   [files]
-  (let [records (vec (for [f files
+  (let [share   (sharing)
+        records (vec (for [f files
                            [n line] (map-indexed (fn [i l] [(inc i) l])
                                                  (str/split-lines (slurp (io/file f))))
                            :when (not (str/blank? line))]
@@ -124,7 +141,7 @@
                                     (catch Exception e
                                       (refuse! f n (str "not EDN — " (ex-message e)) {})))]
                          (when-not (map? r) (refuse! f n "a ledger line is one map" {}))
-                         (with-meta (check-record! f n r) {:file (str f) :line n}))))]
+                         (with-meta (shared share (check-record! f n r)) {:file (str f) :line n}))))]
     (doseq [[id rs] (group-by :id records) :when (next rs)]
       (throw (ex-info (str "the record id " id " is used twice, at "
                            (str/join " and " (map #(str (:file (meta %)) ":" (:line (meta %))) rs)))
