@@ -335,16 +335,17 @@
 (defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string [:set :string]]] :map]}
   trimmed
   "`records` with each evidence that `current` (`{identity #{digest}}`, the digests each node of a
-   model holding no ledger is current at — `fabric-digest-current`) shows stale cut down to the one
-   trace entry that shows it: `{:records :relied}`, `:relied` the `[identity digest]` of each node
-   such an entry names at a digest it does not have. Stale is SOME entry whose node is gone or has
+   model holding no ledger is current at — `fabric-digest-current`) shows stale left out, or, where
+   its subject is gone, cut down to the one trace entry that shows it: `{:records :relied}`,
+   `:relied` the `[identity digest]` of each node such an entry names at a digest it does not have,
+   whether or not the evidence was kept. Stale is SOME entry whose node is gone or has
    moved, so that entry decides it alone. A model of part of the code holds few of the nodes its
    ledger names, so there most evidence is stale for a node that is gone. Every other record is as
    it was: evidence whose entries are all current or name records of the ledger, which `current`
-   does not hold, and evidence another record names: cut, its own digest moves. A stale record
-   decides nothing else the calculus reads, so only its trace and its own digest change. What it
-   saves is load: evidence a judge gave over code that has moved since keeps nothing of a trace
-   that may hold thousands of entries."
+   does not hold, and evidence another record names: cut, its own digest moves. The calculus
+   reads a stale record in one place alone: as an ORPHAN, when its subject names nothing — which
+   is why only that one is kept. What it saves is load and every pass over the ledger after it: a
+   long-lived ledger is mostly evidence a judge gave over code that has moved since."
   [records current]
   (let [named (into #{} (comp (mapcat (fn [r] (concat (map first (:trace r)) (keep r [:of :aim]))))
                               (mapcat #(or (split-obligation %) [%])))
@@ -352,8 +353,12 @@
         ids   (into #{} (map :id) records)
         cuts  (mapv #(when (and (= :evidence (record-kind %)) (not (named (:id %))))
                        (stale-entry (:trace %) current ids))
-                    records)]
-    {:records (mapv (fn [r [e]] (if e (assoc r :trace [e]) r)) records cuts)
+                    records)
+        ;; its subject still named, or both halves of the obligation it is
+        stands? (fn [r] (every? #(or (contains? current %) (contains? ids %))
+                                (or (split-obligation (:subject r)) [(:subject r)])))]
+    {:records (into [] (keep (fn [[r [e]]] (cond (nil? e) r (stands? r) nil :else (assoc r :trace [e]))))
+                    (map vector records cuts))
      :relied  (vec (distinct (keep second cuts)))}))
 
 (defn ^{:malli/schema [:=> [:cat [:sequential :map]] [:vector :any]]}
