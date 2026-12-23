@@ -24,8 +24,13 @@
    The container is HETEROGENEOUS for the same reason the design Module's is: a namespace holds
    more than one sort of code element. A method belongs to the namespace that writes it, never
    to the one that owns the surface it supplies, and the union is what makes that membership
-   sayable — its generated target-type law being the teeth, not a formality."
-  {:child [:* Fn Method]}
+   sayable — its generated target-type law being the teeth, not a formality.
+
+   `:requires` names the project's namespaces its `ns` form does. `:calls` and `:fulfils` hold only
+   between functions and methods, so a schema, a constant or a table of routes read from another
+   namespace is a dependency nothing else records."
+  {:child    [:* Fn Method]
+   :requires [:* Ns]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
   ;; The law rides `Ns` because `correspond` has no law position of its own: it lowers EXCLUSIVELY
@@ -117,8 +122,9 @@
 
 (s/defrelation :ns-depends
   "Namespace ?a depends on ?b — the extracted DEMAND and SUPPLY graphs at namespace altitude: ?a
-   owns something that CALLS one ?b owns, or something that FULFILS one ?b owns. Intra-project
-   only: extraction resolves both between extracted nodes, so calls into libraries are not edges
+   owns something that CALLS one ?b owns, or something that FULFILS one ?b owns, or ?a REQUIRES
+   ?b, which is what covers a use that is no call: a value read, or anything used from a `def` or
+   the top level. Intra-project only: extraction resolves both between extracted nodes, so calls into libraries are not edges
    here (they surface as `:performs` effects) and neither are methods on a library's multimethod.
 
    Supply is a dependency in the direction that surprises people, which is exactly why it needs
@@ -133,12 +139,14 @@
    SCOUTING instrument — the leaves of an entirely unmodelled codebase are readable before a line
    is authored.
 
-   Two bodies rather than one `or-join`, because they are two independent readings of the same
-   altitude; the union is what a multi-bodied rule already means. Neither needs a sort guard on
+   Three bodies rather than one `or-join`, because they are independent readings of the same
+   altitude; the union is what a multi-bodied rule already means. The first two stay beside the
+   third for a var used by its full name, which needs no require. Neither of them needs a sort guard on
    the member it walks: `contains` reaches a function or a method only from its namespace."
   [?a ?b]
   [(is ?a ::Ns) (contains ?a ?f) (calls ?f ?g)   (contains ?b ?g) (is ?b ::Ns) [(not= ?a ?b)]]
-  [(is ?a ::Ns) (contains ?a ?m) (fulfils ?m ?g) (contains ?b ?g) (is ?b ::Ns) [(not= ?a ?b)]])
+  [(is ?a ::Ns) (contains ?a ?m) (fulfils ?m ?g) (contains ?b ?g) (is ?b ::Ns) [(not= ?a ?b)]]
+  [(is ?a ::Ns) (requires ?a ?b) [(not= ?a ?b)]])
 
 (defn ns-dependencies
   "The complete CODE-side namespace dependency graph as a set of [from to] name pairs."
@@ -190,8 +198,10 @@
 
 (defn extract-module
   "Build an extracted `Ns` InstanceValue named `mname` owning the functions named by `op-ids` (their
-   natural-key ids) via `:child` — `substrate/Ref`s the assembler resolves to the `Fn` roots.
+   natural-key ids) via `:child`, and requiring the namespaces `required` (theirs, which are their
+   names) — `substrate/Ref`s the assembler resolves to the roots.
    Provenance (`:val/extracted`) is stamped by the BUILD at the merge (`substrate/stamp-stratum`), not here."
-  [mname op-ids]
+  [mname op-ids required]
   (sub/->InstanceValue ::Ns (str mname) nil nil
-                       [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}] false))
+                       [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
+                        {:rk :requires :card :many :targets (mapv sub/->Ref required)}] false))

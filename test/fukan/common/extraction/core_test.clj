@@ -176,12 +176,24 @@
             invoked through the surface, never by name, so without a supply clause in `ns-depends`
             this dependency exists in the code and nowhere in the graph.
 
-            The fixture makes the claim exact, and sharply: `poly-ext` calls nothing in `poly`.
-            Its method's body reaches only its own functions, and the trailing top-level form
-            NAMES `poly/area` but is bounded out of the method, so it contributes nothing. The
-            ONE edge below can therefore have come from nothing but the fulfilment."
+            The `:requires` edge the fixture's `ns` form gives is taken out first, so what is left
+            is the fulfilment's: `poly-ext` calls nothing in `poly`. Its method's body reaches
+            only its own functions, and the trailing top-level form NAMES `poly/area` but is
+            bounded out of the method."
     (let [db (apply extract poly-fixture)]
+      (is (= #{["poly-ext" "poly"]}
+             (set (cq/q '[:find ?an ?bn :in $ %
+                          :where (contains ?a ?m) (fulfils ?m ?g) (contains ?b ?g) [(not= ?a ?b)]
+                                 [?a :entity/name ?an] [?b :entity/name ?bn]]
+                        db (s/vocab-rules)))))
       (is (= #{["poly-ext" "poly"]} (clj-module/ns-dependencies db))))))
+
+(deftest a-value-read-is-a-namespace-dependency
+  (testing "a namespace that reads another's constant from a `def` calls nothing in it, and depends
+            on it all the same; a library it requires is no node, so no edge"
+    (let [db (extract "test/fixtures/target/sample.clj" "test/fixtures/target/reads_a_value.clj")]
+      (is (empty? (filter (fn [[from]] (= "doubled" from)) (calls-in db))))
+      (is (= #{["reads-a-value" "sample"]} (clj-module/ns-dependencies db))))))
 
 (deftest a-top-level-form-after-a-method-is-not-attributed-to-it
   (testing "where positional attribution STOPS. A defmethod body call has no enclosing var and the

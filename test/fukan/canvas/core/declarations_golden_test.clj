@@ -573,7 +573,9 @@
 ;; unchanged — `:plays` targets `Any`, which generates no type check.
 ;; 2026-12-20 (docstrings carry no weight): terms 305→306, the substrate rule
 ;; `(digest-with-doc ?n ?d)` — one body over the stored `:digest/with-doc`.
-(def ^:private golden-terms {:count 306 :hash -1091939510})
+;; 2026-12-22 (a namespace depends on what it requires): `Ns` gained `:requires`. Terms 306→310:
+;; the slot rule with its closure pair, and `ns-depends`' third body, which reads it.
+(def ^:private golden-terms {:count 310 :hash 1984037033})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -606,7 +608,9 @@
 ;; 2026-12-22 (a generated law opens on the relation's kind): counts unchanged; the hash moves on
 ;; every slot's target-type and found-none law, the same clauses with `:rel/kind` written first, and
 ;; on `:typing/reference-unresolved`, now gated on a modelled type or operation.
-(def ^:private golden-laws  {:count 132 :hash 1114109977})
+;; 2026-12-22 (a namespace depends on what it requires): laws 132→133, the target-type check of
+;; `Ns :requires`.
+(def ^:private golden-laws  {:count 133 :hash -253675224})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]
