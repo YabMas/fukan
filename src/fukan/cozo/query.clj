@@ -185,6 +185,17 @@
   (swap! port-generation inc)
   nil)
 
+(defn ^{:malli/schema [:=> [:cat :symbol [:vector :symbol] [:vector :string]] :nil]}
+  register-rule!
+  "Register a rule the datalog cannot state because it COMPUTES a value rather than testing one, as
+   the CozoScript `lines` that define it — helper rules, and `r_<sym>` itself. A clause then calls
+   `(sym …)` as it does any relation, and `hold!` can store it. `params` are its columns in key
+   order: lead with what a caller has bound. Vocab calls this at load. Returns nil."
+  [sym params lines]
+  (swap! synthetic-rules assoc (rname sym) {:lines lines :refs #{} :sym sym :arity (count params)})
+  (swap! port-generation inc)
+  nil)
+
 ;; ── name-match: a configured predicate for ordinary Datalog carriers ──────────
 ;; A vocabulary may use `(name-match :strategy ?design-name ?fact-name)` in a named carrier
 ;; `defrelation`. The compiler lowers it to an inline CozoScript filter per this closed table.
@@ -1305,7 +1316,9 @@
    hold can store: none with an aggregate head, which is no set of rows to hold."
   []
   (db/cached arities-cache (compiled-generation)
-             (fn [] (into {} (for [[sym rules] (group-by ffirst (structure/vocab-rules))
+             (fn [] (into (into {} (keep (fn [{:keys [sym arity]}] (when sym [sym arity])))
+                                (vals @synthetic-rules))
+                          (for [[sym rules] (group-by ffirst (structure/vocab-rules))
                              :let  [heads (map (comp rest first) rules)]
                              :when (and (seq (first heads)) (apply = (map count heads))
                                         (every? #(every? dvar? %) heads))]

@@ -150,6 +150,22 @@
   (fn [[a b]] [(str "length(" a ") > length(" b ")") #{}])
   {})
 
+;; `(claimable ?p ?ns)`: prefix ?p claims namespace ?ns, as `segment-prefix?` says: ?p is ?ns's name
+;; or a name above it, with or without the `.` that ends it. It is derived from the names, so a
+;; prefix is LOOKED UP: a name has few names above it, where testing every prefix against every
+;; namespace costs their product (`region-scale-test`).
+;;
+;; The count is there for what it prevents. Cozo pushes a caller's bound ?p into a rule it can
+;; rewrite, and would derive every name again for each prefix; it never rewrites one that
+;; aggregates, so this is derived once and probed by key.
+(cq/register-rule!
+  'claimable '[?p ?ns]
+  ["ns_above[p, ns] := *t_str[ns, 'structure/of', 'fukan.common.extraction.clojure.module/Ns'], *t_str[ns, 'entity/name', p]"
+   "ns_above[p, ns] := ns_above[q, ns], str_includes(q, '.'), p = regex_replace(q, '[.][^.]*$', '')"
+   "claimable_whole[p, ns, count(p)] := ns_above[p, ns]"
+   "claimable_whole[p, ns, count(p)] := ns_above[q, ns], not *t_str[ns, 'entity/name', q], p = concat(q, '.')"
+   "r_claimable[p, ns] := claimable_whole[p, ns, _n]"])
+
 (s/defrelation :interior
   "Membership — an interior child: contained, and HIDDEN. Nothing outside the container's own
    subtree may depend on an interior member or on anything nested in one, whatever the
@@ -240,16 +256,15 @@
   [(reg-within ?fr ?s)])
 
 ;; ── membership ───────────────────────────────────────────────────────────────
-;; Both claim relations filter on a variable their head hides, so the compiler keeps them as rules
-;; and pays each once (`inline-index`); `in-region` filters nothing and folds into its call sites.
+;; `region-claim-outranked` filters on a variable its head hides, so the compiler keeps it as a rule
+;; and pays it once (`inline-index`); `region-claims` is a view, folded in where it is read.
 
 (s/defrelation :region-claims
   "Region ?r claims namespace ?ns through its prefix ?p — ?ns is ?p or lies below it at a `.`
    boundary. A namespace may be claimed by several regions; `in-region` settles which it is in."
   [?ns ?r ?p]
-  [(is ?r ::Region) (prefix ?r ?px) [?px :val/value ?p]
-   (is ?ns :fukan.common.extraction.clojure.module/Ns) (named ?ns ?n)
-   [(fukan.common.vocab.code.region/segment-prefix? ?n ?p)]])
+  [(is ?r ::Region) (prefix ?r ?px) [?px :val/value ?p] (claimable ?p ?ns)
+   (is ?ns :fukan.common.extraction.clojure.module/Ns)])
 
 (s/defrelation :region-claim-outranked
   "The claim prefix ?p makes on namespace ?ns is outranked: a longer prefix claims ?ns too."

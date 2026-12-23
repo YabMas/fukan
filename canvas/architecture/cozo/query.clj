@@ -21,6 +21,9 @@
   (Operation register-predicate-port! "Register a vocab fn-predicate's CozoScript port (sym, builder, synthetic rule defs) into the compiler's atom-backed registry. Vocab calls this at load (the typing-plug-point pattern)."
     {:signature [:=> [:catn [:sym :symbol] [:builder :any] [:synthetic :map]] :nil]
      :performs  [:state]})
+  (Operation register-rule! "Register a rule the datalog cannot state, one that computes a value (sym, params, CozoScript lines), into the compiler's atom-backed registry; a clause calls it as any relation."
+    {:signature [:=> [:catn [:sym :symbol] [:params [:vector :symbol]] [:lines [:vector :string]]] :nil]
+     :performs  [:state]})
   (Operation cvar "A datalog var → its CozoScript name (?e → e)."
     {:signature [:=> [:catn [:t :any]] :string]})
   (Operation compiled-generation "What the compiled world is made of — the kernel's vocabulary generation paired with the engine's port generation. ONE answer to `has the vocabulary moved`, so the caches derived from the rules cannot disagree about it."
