@@ -5,6 +5,7 @@
    whole ledger is loaded instead."
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.cozo.build :as build]
+            [fukan.cozo.db :as db]
             [fukan.fabric.carry-model]
             [fukan.fabric.ledger :as ledger]
             [fukan.fabric.liveness :as liveness]
@@ -64,6 +65,53 @@
       (fn []
         (let [kept (:records (ledger/trimmed (conj records naming) (digests (f/build nss []))))]
           (is (= 3 (count (:trace (first (filter #(= "e-part" (:id %)) kept)))))))))))
+
+(deftest evidence-naming-a-node-that-is-gone-is-cut-to-it
+  (testing "as over a model of part of the code, which holds none of the rest a judge read"
+    (let [db      (f/build nss [])
+          whole   (ledger db)
+          gone    ["src.gone/away" "dg"]
+          reads   {:id "e-reads" :subject (i 'goal-met) :aspect :truth :verdict :holds :by "test" :at (f/at 12)
+                   :trace [[(i 'goal-met) (f/digest db (i 'goal-met))] ["e-goal" "whatever"]]}
+          records (conj (mapv #(cond-> % (= "e-part" (:id %)) (update :trace conj gone)) whole) reads)
+          {kept :records relied :relied} (ledger/trimmed records (digests db))]
+      (is (= [gone] (:trace (first (filter #(= "e-part" (:id %)) kept)))))
+      (is (= [gone] relied))
+      (testing "an entry naming a ledger record is not one naming a node that is gone"
+        (is (= (remove #(= "e-part" (:id %)) records) (remove #(= "e-part" (:id %)) kept))))
+      (with-redefs [liveness/trim-from 0]
+        (is (= (answers (f/build nss records)) (answers (#'liveness/with-ledger model records))))))))
+
+(deftest a-failure-and-an-objection-read-the-same-where-the-code-they-name-is-not-read
+  (testing "a model of part of the code holds no node for the rest: a verdict that read some of it
+            is stale before any cut, and an objection has no trace, so a cut hides neither"
+    (let [db     (f/build nss [])
+          gone   ["src.unread/away" "dg"]
+          here   (fn [s] [(i s) (f/digest db (i s))])
+          fails  #(f/evidence db %1 (i %2) :fails %3 :trace %4)
+          object (fn [id s] {:id id :aim (i s) :against :truth :by "test" :at (f/at 20) :text "It does not."})
+          reads  (fn [records]
+                   (let [db (#'liveness/with-ledger model records)]
+                     (try (into {} (for [rel [:holds :valid :stale :open :rebutted :broken :met :live :due :rootcause]]
+                                     [rel (f/names db rel)]))
+                          (finally (db/close db)))))
+          held   (ledger db)]
+      (doseq [[what more] {"a failure that read unread code, after a holding verdict"
+                           [(fails "x-goal" 'goal-met 30 [gone])]
+                           "a failure on code read, beside one that read unread code"
+                           [(fails "x-goal" 'goal-met 30 [(here 'aside-holds)]) (fails "x-part" 'part-holds 30 [gone])]
+                           "an open objection, to a claim whose verdict read unread code"
+                           [(fails "x-aside" 'aside-holds 30 [gone]) (object "r-aside" 'aside-holds)]
+                           "an objection judged by a verdict that read unread code"
+                           [(object "r-goal" 'goal-met)
+                            {:id "x-r" :subject "r-goal" :aspect :truth :verdict :fails :by "test" :at (f/at 30)
+                             :trace [["r-goal" "whatever"] gone]}]}
+              :let [records (into held more)]]
+        (testing what
+          (let [whole (with-redefs [liveness/trim-from Long/MAX_VALUE] (reads records))]
+            (is (= whole (with-redefs [liveness/trim-from 0] (reads records))))
+            (is (some #(= [gone] (:trace %)) (:records (ledger/trimmed records (digests db))))
+                "something was cut")))))))
 
 (deftest the-calculus-answers-the-same-over-a-trimmed-ledger
   (let [records (ledger (f/build nss []))]
