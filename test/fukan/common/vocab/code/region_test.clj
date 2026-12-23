@@ -109,7 +109,10 @@
                                   '[?e :entity/name ?n]
                                   [(list `region/segment-prefix? '?n p)]]
                           db)))
-            (str "prefix " (pr-str p)))))))
+            (str "prefix " (pr-str p)))
+        (is (= (set (filter #(region/segment-prefix? % p) names))
+               (set (cq/q [:find '[?n ...] :in '$ '% :where (list 'claimable p '?e) '[?e :entity/name ?n]] db (s/vocab-rules))))
+            (str "looked up, prefix " (pr-str p)))))))
 
 (deftest segment-prefix-reads-a-trailing-dot-as-the-boundary
   (is (region/segment-prefix? "app.server" "app.server"))

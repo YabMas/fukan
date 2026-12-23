@@ -95,8 +95,14 @@ structure substrate **is** the model (no separate model-map).
   lifts that product inside whatever join the call site sits in. Measured on brian, a Band's
   `in-band` — 121 prefixes × 904 namespaces cut to 1,070 rows — inlined twice into the cross-band
   conformance law cost 27.1s against 4.1s left standing. `inline-index` refuses these; the shipped
-  vocabulary has three — `in-band` and Region's two claim relations — and a consumer's
+  vocabulary has two — `in-band` and Region's `region-claim-outranked` — and a consumer's
   `defrelation` can add more, which is the argument for stating the rule rather than the exception.
+  ⚠ AND A GENERATOR WHOSE TWO SIDES BOTH GROW IS NOT SAVED BY BEING PAID ONCE: **derive what can
+  match and look it up.** Region's claims tested every prefix against every namespace, and a brian
+  rule of the same shape cost 23s of its check at 1,500 prefixes × 2,100 namespaces (2026-12-23). A
+  name has a handful of names above it, so `claimable` derives those and a prefix is a key into them
+  (`query/register-rule!`, for a rule that computes a value, which the datalog cannot state).
+  `fukan.common.vocab.code.region-scale-test` holds it.
   ⚠ AND WHAT TO DO WITH A RULE THAT CANNOT STOP BEING ONE: a multi-bodied head must materialize, so
   **its own body is ORIENTED AGAINST ITS HEAD VARS** (`compile-rule`) — Cozo runs such a call under
   the caller's bindings, so the head args are what a call site can be expected to have bound, and a

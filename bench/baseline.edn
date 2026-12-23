@@ -5,10 +5,11 @@
    :queries 790,
    :rows 160025,
    :held 28,
-   :held-rows 71245,
+   :held-rows 73057,
    :laws {"held" 357},
    :scans
-   {"held_corresponds" 2,
+   {"held_claimable" 1,
+    "held_corresponds" 2,
     "held_fabric_resolves" 2,
     "held_reg_within" 1}},
   :accepted
@@ -70,7 +71,10 @@
     "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
    {:fukan "2307b1f301e7",
     :reason
-    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]},
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}
+   {:fukan "8ed29700b026",
+    :reason
+    "region prefixes are looked up: check holds the claimable relation, and region-claims' own digest moved"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -345,7 +349,7 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "44c5bed61fd49ab8",
+   :answer "fdc85afe23e1b4e7",
    :queries 591,
    :rows 186909,
    :held 32,
@@ -397,4 +401,7 @@
     "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
    {:fukan "2307b1f301e7",
     :reason
-    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]}}
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}
+   {:fukan "8ed29700b026",
+    :reason
+    "region prefixes are looked up: check holds the claimable relation, and region-claims' own digest moved"}]}}
