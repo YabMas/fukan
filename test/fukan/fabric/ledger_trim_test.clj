@@ -1,5 +1,6 @@
 (ns fukan.fabric.ledger-trim-test
-  "Loading a large ledger with its STALE evidence cut down to the entry that shows it stale
+  "Loading a large ledger with its STALE evidence left out — cut down to the entry that shows it
+   stale where its subject is gone, since that is an orphan
    (`ledger/trimmed`, `liveness/with-ledger`): the calculus answers exactly what it answers over the
    whole ledger, and where what decided a cut is not so in the model the ledger is loaded into, the
    whole ledger is loaded instead."
@@ -43,20 +44,19 @@
 
 (defn- model [records] (build/model->cozo nss {:planes {ledger/plane records}}))
 
-(deftest stale-evidence-is-cut-to-what-shows-it-stale
+(deftest stale-evidence-on-a-node-that-stands-is-left-out
   (let [records (ledger (f/build nss []))]
     (reworded 'part-holds "The part keeps every record it is given."
       (fn []
         (let [{kept :records relied :relied} (ledger/trimmed records (digests (f/build nss [])))
               by-id (into {} (map (juxt :id identity)) kept)]
-          (testing "evidence tracing the reworded claim keeps only that entry"
-            (is (= [(i 'part-holds)] (map first (:trace (by-id "e-part")))))
-            (is (= [(i 'part-holds)] (map first (:trace (by-id "e-aside"))))))
+          (testing "evidence tracing the reworded claim is not loaded"
+            (is (= #{"e-goal" "e-j" "a-assumes"} (set (keys by-id)))))
           (testing "evidence nothing moved under is as it was, and so is every other record"
             (is (= (filter #(#{"e-goal" "e-j" "a-assumes"} (:id %)) records)
                    (filter #(#{"e-goal" "e-j" "a-assumes"} (:id %)) kept))))
           (testing "what decided the cuts is the reworded claim at the digest the judges read"
-            (is (= [[(i 'part-holds) (second (first (:trace (by-id "e-part"))))]] relied))))))))
+            (is (= (filter #(= (i 'part-holds) (first %)) (:trace (first (filter #(= "e-part" (:id %)) records)))) relied))))))))
 
 (deftest evidence-another-record-names-is-kept-whole
   (let [records (ledger (f/build nss []))
@@ -66,7 +66,7 @@
         (let [kept (:records (ledger/trimmed (conj records naming) (digests (f/build nss []))))]
           (is (= 3 (count (:trace (first (filter #(= "e-part" (:id %)) kept)))))))))))
 
-(deftest evidence-naming-a-node-that-is-gone-is-cut-to-it
+(deftest evidence-naming-a-node-that-is-gone-is-left-out
   (testing "as over a model of part of the code, which holds none of the rest a judge read"
     (let [db      (f/build nss [])
           whole   (ledger db)
@@ -75,10 +75,10 @@
                    :trace [[(i 'goal-met) (f/digest db (i 'goal-met))] ["e-goal" "whatever"]]}
           records (conj (mapv #(cond-> % (= "e-part" (:id %)) (update :trace conj gone)) whole) reads)
           {kept :records relied :relied} (ledger/trimmed records (digests db))]
-      (is (= [gone] (:trace (first (filter #(= "e-part" (:id %)) kept)))))
+      (is (empty? (filter #(= "e-part" (:id %)) kept)))
       (is (= [gone] relied))
       (testing "an entry naming a ledger record is not one naming a node that is gone"
-        (is (= (remove #(= "e-part" (:id %)) records) (remove #(= "e-part" (:id %)) kept))))
+        (is (= (remove #(= "e-part" (:id %)) records) kept)))
       (with-redefs [liveness/trim-from 0]
         (is (= (answers (f/build nss records)) (answers (#'liveness/with-ledger model records))))))))
 
@@ -92,7 +92,7 @@
           object (fn [id s] {:id id :aim (i s) :against :truth :by "test" :at (f/at 20) :text "It does not."})
           reads  (fn [records]
                    (let [db (#'liveness/with-ledger model records)]
-                     (try (into {} (for [rel [:holds :valid :stale :open :rebutted :broken :met :live :due :rootcause]]
+                     (try (into {} (for [rel [:holds :valid :orphan :open :rebutted :broken :met :live :due :rootcause]]
                                      [rel (f/names db rel)]))
                           (finally (db/close db)))))
           held   (ledger db)]
@@ -110,8 +110,8 @@
         (testing what
           (let [whole (with-redefs [liveness/trim-from Long/MAX_VALUE] (reads records))]
             (is (= whole (with-redefs [liveness/trim-from 0] (reads records))))
-            (is (some #(= [gone] (:trace %)) (:records (ledger/trimmed records (digests db))))
-                "something was cut")))))))
+            (is (< (count (:records (ledger/trimmed records (digests db)))) (count records))
+                "something was left out")))))))
 
 (deftest the-calculus-answers-the-same-over-a-trimmed-ledger
   (let [records (ledger (f/build nss []))]
@@ -120,13 +120,37 @@
         (with-redefs [liveness/trim-from 0]
           (let [whole (f/build nss records)
                 cut   (#'liveness/with-ledger model records)]
-            (testing "the trimmed ledger is the one loaded: a cut record's own digest moved"
-              (is (not= (f/digest whole "e-part") (f/digest cut "e-part"))))
+            (testing "the trimmed ledger is the one loaded: a stale record is not in it"
+              (is (some? (f/digest whole "e-part")))
+              (is (nil? (f/digest cut "e-part"))))
             (is (= (answers whole) (answers cut)))))))))
+
+(deftest a-stale-record-whose-subject-is-gone-is-still-an-orphan
+  (testing "an orphan is the one thing the calculus reads a stale record as, an obligation's too:
+            gone with either half of it, and none where both halves stand"
+    (let [db      (f/build nss [])
+          d       #(f/digest db (i %))
+          pair    (fn [a b] (str a ledger/obligation-separator b))
+          stale   (fn [id s] {:id id :subject s :aspect :truth :verdict :holds :by "test" :at (f/at 30)
+                              :trace [[s "moved"] [(i 'goal-met) (d 'goal-met)] [(i 'part-holds) "moved"]]})
+          records (into (ledger db)
+                        [(stale "x-gone" "src.gone/away")
+                         (stale "x-half" (pair (i 'goal-met) "src.gone/away"))
+                         (stale "x-both" (pair (i 'goal-met) (i 'part-holds)))
+                         (stale "x-here" (i 'part-holds))
+                         {:id "r-goal" :aim (i 'goal-met) :against :truth :by "test" :at (f/at 20) :text "It is not."}
+                         (stale "x-finding" "r-goal")])
+          orphans (fn [from] (with-redefs [liveness/trim-from from]
+                               (let [db (#'liveness/with-ledger model records)]
+                                 (try (f/names db :orphan) (finally (db/close db))))))]
+      (is (= #{"x-gone" "x-half"} (set (orphans Long/MAX_VALUE)) (set (orphans 0))))
+      (is (= #{"x-gone" "x-half"} (into #{} (comp (map :id) (filter #(re-find #"^x-" %)))
+                                        (:records (ledger/trimmed records (digests db)))))
+          "and only those of the stale ones are loaded"))))
 
 (deftest an-obligation-entry-is-kept-whole-and-decided-by-its-half
   (let [ob     (str "l" ledger/obligation-separator "c")
-        record {:id "e-ob" :subject "s" :aspect :truth :verdict :holds :by "test" :at (f/at 1)
+        record {:id "e-ob" :subject "away" :aspect :truth :verdict :holds :by "test" :at (f/at 1)
                 :trace [["s" "ds"] [ob (str "dl" ledger/obligation-separator "dc")] ["x" "dx"]]}
         {[kept] :records relied :relied} (ledger/trimmed [record] {"s" #{"ds"} "l" #{"dl"} "c" #{"moved"} "x" #{"dx"}})]
     (is (= [[ob (str "dl" ledger/obligation-separator "dc")]] (:trace kept)))

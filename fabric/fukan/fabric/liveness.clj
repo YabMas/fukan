@@ -77,8 +77,8 @@
 ;; ── building the model ───────────────────────────────────────────────────────
 
 (def ^:private trim-from
-  "How many trace entries a ledger holds before `build` pays for a model without it, to cut its
-   stale evidence down (`ledger/trimmed`). Below it the ledger costs less to load than that model
+  "How many trace entries a ledger holds before `build` pays for a model without it, to leave its
+   stale evidence out (`ledger/trimmed`). Below it the ledger costs less to load than that model
    does to build."
   50000)
 
@@ -92,8 +92,8 @@
   ([db ids] (select-keys (node-digests db) ids)))
 
 (defn- with-ledger
-  "The model `(model ledger-roots)` builds, over `records` with its stale evidence cut down
-   (`ledger/trimmed`) when the ledger is large enough to pay for it. What a stale record was cut to
+  "The model `(model ledger-roots)` builds, over `records` with its stale evidence left out
+   (`ledger/trimmed`) when the ledger is large enough to pay for it. What showed a record stale
    is read off a model built without the ledger; once the model with it is built, each node it
    relied on is read again there, and should one be current after all the trimmed model is closed
    and the ledger loaded whole. Either way the calculus answers the same."
@@ -116,7 +116,7 @@
    each facts file of `facts` (`{plane [file …]}`) on the plane it names — and what the design
    producers derive from the declaration and those facts (`pipeline/build-produced`): every
    generic's instances, on the plane the instantiation pass owns. A large ledger's stale evidence is
-   loaded cut down to what shows it stale (`with-ledger`)."
+   left out as it is loaded (`with-ledger`)."
   [{:keys [spec-dirs src ledger] files :facts}]
   (binding [canvas-source/*spec-dirs* spec-dirs]
     (let [nss   (canvas-source/require-canvas-namespaces!)
