@@ -282,6 +282,11 @@ testing arc's consumer, starts gating only once step 3's reading has proven out 
   stays in that digest, and rewording a claim asks for it to be judged again. A record traced before
   docstrings left digests stays current while the node is unchanged: the build keeps each node's
   digest with its docstring beside its own, and the fabric reads a trace at either as current.
+- **A relation that repeats its node's content is in no digest, 2026-12-23.** A slot declared
+  `{:digest false}` keeps its relations out of the digest. An extracted namespace's `:requires` is
+  one: its `:digest/source` is taken over its `ns` form already. Counted, the relation moved the
+  digest of nearly every namespace on the day it was first extracted, and with it every verdict
+  traced at one, though no code had changed.
 - **A law's identity is its key, 2026-12-19.** A law is identified by its `:key`, not its position
   in its structure, so adding, removing or reordering laws renames none.
 

@@ -167,6 +167,7 @@
    fukan.cozo.digest-test/Hearsay hooks.fukan.structure/instance
    fukan.cozo.digest-test/Part hooks.fukan.structure/instance
    fukan.cozo.digest-test/Saying hooks.fukan.structure/instance
+   fukan.cozo.digest-test/Shelf hooks.fukan.structure/instance
    fukan.cozo.entity-test/EThing hooks.fukan.structure/instance
    fukan.cozo.law-test/MemoThing hooks.fukan.structure/instance
    fukan.cozo.measure-test/MtCrate hooks.fukan.structure/instance

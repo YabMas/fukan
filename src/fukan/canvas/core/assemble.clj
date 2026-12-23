@@ -124,7 +124,8 @@
   "The SHA-256, as lowercase hex, of one node's CONTENT: every attribute `node` holds except its
    `:entity/id`, its own `:digest/self` and `:digest/with-doc` (a `:digest/source` counts) and —
    unless its sort is a statement sort — its `:entity/doc`, and its outgoing `rels`, each counted
-   once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from`.
+   once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from` — but those of a
+   slot declared `{:digest false}` (`substrate/undigested-slot?`), which counts nowhere.
 
    A DOCSTRING CARRIES NO WEIGHT (doc/STACK.md §10): it is presentation, so rewording one moves no
    digest and asks nothing to be judged again. A statement sort's docstring is the exception
@@ -144,7 +145,9 @@
                                      (not (or doc? (doc-counts? node))) (conj :entity/doc))
                               false))
     (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from} true)
-                         (vals (into {} (map (juxt :rel/id identity)) rels))))]
+                         (vals (into {} (comp (remove #(s/undigested-slot? (:structure/of node) (:rel/kind %)))
+                                              (map (juxt :rel/id identity)))
+                                     rels))))]
       (put! sb r))
     (.formatHex (java.util.HexFormat/of)
                 (.digest (java.security.MessageDigest/getInstance "SHA-256")

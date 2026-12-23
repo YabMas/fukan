@@ -21,6 +21,14 @@
 (Part wheel "Turns." {})
 (Part car "Holds wheels." {:holds [wheel]})
 
+(defstructure Shelf
+  "Holds parts, and names the shelves it is seen from, which its content says already."
+  {:holds [:* Part]
+   :seen  [:* {:digest false} Shelf]})
+
+(Shelf lower "Holds a wheel." {:holds [wheel]})
+(Shelf upper "Holds a car." {:holds [car] :seen [lower]})
+
 (defstructure ^:statement Saying
   "Something said of a part: its docstring is what it says."
   {:of Part})
@@ -264,3 +272,41 @@
           "and a statement sort's species is a statement sort"))
     (testing "a statement node stores no second digest: its own already counts its docstring"
       (is (nil? (digest-with-doc-of db1 "fukan.cozo.digest-test/turns"))))))
+
+(deftest an-undigested-slot-moves-no-digest
+  (let [id     "fukan.cozo.digest-test/upper"
+        before (authored-model)
+        unseen (with-redefs [upper (update @#'upper :clauses (fn [cs] (filterv #(not= :seen (:rk %)) cs)))]
+                 (authored-model))
+        empty  (with-redefs [upper (update @#'upper :clauses (fn [cs] (filterv #(not= :holds (:rk %)) cs)))]
+                 (authored-model))]
+    (testing "its relation is in the model"
+      (is (= ["fukan.cozo.digest-test/lower"]
+             (cq/q '[:find [?to ...] :in $ % ?id :where (identity ?n ?id) (seen ?n ?m) (identity ?m ?to)]
+                   before (s/vocab-rules) id))))
+    (testing "and in neither digest, while every other slot's is in both"
+      (is (= (digest-of before id) (digest-of unseen id)))
+      (is (= (digest-with-doc-of before id) (digest-with-doc-of unseen id)))
+      (is (not= (digest-of before id) (digest-of empty id)))
+      (is (not= (digest-with-doc-of before id) (digest-with-doc-of empty id))))))
+
+(deftest a-namespace-s-requires-are-in-its-source-digest-alone
+  (let [dir    (str (java.nio.file.Files/createTempDirectory "fukan-requires"
+                                                             (make-array java.nio.file.attribute.FileAttribute 0)))
+        build  (fn [required]
+                 (spit (str dir "/lib.clj") "(ns lib)\n\n(def limit 3)\n")
+                 (spit (str dir "/user.clj") (str "(ns user.of" (when required " (:require [lib]))") (when-not required ")")
+                                                  "\n\n(defn f [x] x)\n"))
+                 (tc/extract-roots [dir]))
+        node   (fn [roots] (get (into {} (:roots roots)) "user.of"))
+        built  (fn [roots] (digest-of (build/model->cozo [] {:planes {"code" (:roots roots)}}) "user.of"))
+        with   (build true)
+        less   (update with :roots (fn [rs] (mapv (fn [[id iv]]
+                                                    [id (update iv :clauses (fn [cs] (filterv #(not= :requires (:rk %)) cs)))])
+                                                  rs)))
+        none   (build false)]
+    (testing "the relation is extracted, and the digest is the one it had before it was"
+      (is (seq (:targets (first (filter #(= :requires (:rk %)) (:clauses (node with)))))))
+      (is (= (built with) (built less))))
+    (testing "and dropping the require still moves it, through the `ns` form"
+      (is (not= (built with) (built none))))))

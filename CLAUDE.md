@@ -148,6 +148,9 @@ structure substrate **is** the model (no separate model-map).
   `:digest/with-doc` (the digest as it was before, `{:doc? true}`), read by the single-bodied
   `(digest-with-doc ?n ?d)`; the fabric reads a record traced at either as current
   (`fabric-digest-current`), so no recorded judgement went stale when docstrings left digests.
+  A slot declared `{:digest false}` keeps its relations out of both digests
+  (`substrate/undigested-slots`): an extracted namespace's `:requires`, which its
+  `:digest/source` covers already.
   CLAUSES ON ELEMENTS (step 4): a slot marked `{:enclosing :fill}` makes a NESTED instance of its
   sort ENCLOSED — owned by the instance whose form it is written in, which fills that slot (and
   `{:enclosing :default}` slots left unwritten, as `[enclosing]`) — never routed into a slot of its
