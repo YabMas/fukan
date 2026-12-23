@@ -108,13 +108,30 @@
     (refuse! file line "evidence whose trace does not hold its subject" {:record r}))
   r)
 
+(defn- sharing
+  "A function answering, for each value it is given, the first equal one it was given."
+  []
+  (let [seen (java.util.HashMap.)]
+    (fn [x] (or (.putIfAbsent seen x x) x))))
+
+(defn- shared
+  "Record `r` with its trace's pairs, and the strings in them, taken through `share`. A trace names
+   everything a judge read, so a ledger repeats few identities and digests very many times: held
+   once each they cost a reading almost nothing, held apart they are most of its heap."
+  [share r]
+  (cond-> r
+    (:subject r) (update :subject share)
+    (:trace r)   (update :trace (partial mapv (fn [pair] (share (mapv share pair)))))))
+
 (defn ^{:malli/schema [:=> [:cat [:sequential :any]] [:vector :map]]}
   read-ledger
   "Every record in `files`, in order, each checked against the format. A malformed line — not
    EDN, not one map, not a record — throws, naming its file and line. Blank lines are skipped. Two
-   records sharing an `:id` throw, naming both places."
+   records sharing an `:id` throw, naming both places. Equal trace entries across the records are
+   one object (`shared`)."
   [files]
-  (let [records (vec (for [f files
+  (let [share   (sharing)
+        records (vec (for [f files
                            [n line] (map-indexed (fn [i l] [(inc i) l])
                                                  (str/split-lines (slurp (io/file f))))
                            :when (not (str/blank? line))]
@@ -124,7 +141,7 @@
                                     (catch Exception e
                                       (refuse! f n (str "not EDN — " (ex-message e)) {})))]
                          (when-not (map? r) (refuse! f n "a ledger line is one map" {}))
-                         (with-meta (check-record! f n r) {:file (str f) :line n}))))]
+                         (with-meta (shared share (check-record! f n r)) {:file (str f) :line n}))))]
     (doseq [[id rs] (group-by :id records) :when (next rs)]
       (throw (ex-info (str "the record id " id " is used twice, at "
                            (str/join " and " (map #(str (:file (meta %)) ":" (:line (meta %))) rs)))
@@ -301,37 +318,40 @@
                (when (split-obligation (:of r)) (halves (:read r) :val/read-link :val/read-claim)))
         [] false))]))
 
-(defn- moved-entry
-  "`[entry half]` for the first entry of `trace` with a node `current` (`{identity #{digest}}`, the
-   digests it is current at) holds at none of them — `half` that node's `[identity digest]` as the entry names it, an obligation's
-   link and claim read on their own — or nil."
-  [trace current]
+(defn- stale-entry
+  "`[entry half]` for the first entry of `trace` naming a node that is gone or has moved: one
+   `current` (`{identity #{digest}}`, the digests each node is current at) does not hold at the
+   digest named, and that is no record of the ledger (`record-ids`), which `current` cannot tell.
+   `half` is that node's `[identity digest]` as the entry names it, an obligation's link and claim
+   read on their own. Nil when there is none."
+  [trace current record-ids]
   (first (for [[id d :as entry] trace
                [i dd :as half] (if-let [[l c] (split-obligation id)]
                                  (let [[dl dc] (or (split-obligation d) [d d])] [[l dl] [c dc]])
                                  [[id d]])
-               :let [now (get current i)]
-               :when (and now (not (contains? now dd)))]
+               :when (not (or (contains? (get current i) dd) (contains? record-ids i)))]
            [entry half])))
 
 (defn ^{:malli/schema [:=> [:cat [:sequential :map] [:map-of :string [:set :string]]] :map]}
   trimmed
   "`records` with each evidence that `current` (`{identity #{digest}}`, the digests each node of a
-   model holding no ledger is current at — `fabric-digest-current`)
-   shows stale cut down to the one trace entry that shows it: `{:records :relied}`, `:relied` the
-   `[identity digest]` of each node such an entry names at a digest it no longer has — stale is
-   SOME entry not current, so that entry decides it alone. Every other record is as it was, and so
-   is evidence `current` cannot tell stale (none of its entries names a node `current` holds at
-   another digest) and evidence another record names: cut, its own digest moves. A stale record decides
-   nothing else the calculus reads, so only its trace and its own digest change. What it saves is
-   load: evidence a judge gave over code that has moved since keeps nothing of a trace that may
-   hold thousands of entries."
+   model holding no ledger is current at — `fabric-digest-current`) shows stale cut down to the one
+   trace entry that shows it: `{:records :relied}`, `:relied` the `[identity digest]` of each node
+   such an entry names at a digest it does not have. Stale is SOME entry whose node is gone or has
+   moved, so that entry decides it alone. A model of part of the code holds few of the nodes its
+   ledger names, so there most evidence is stale for a node that is gone. Every other record is as
+   it was: evidence whose entries are all current or name records of the ledger, which `current`
+   does not hold, and evidence another record names: cut, its own digest moves. A stale record
+   decides nothing else the calculus reads, so only its trace and its own digest change. What it
+   saves is load: evidence a judge gave over code that has moved since keeps nothing of a trace
+   that may hold thousands of entries."
   [records current]
   (let [named (into #{} (comp (mapcat (fn [r] (concat (map first (:trace r)) (keep r [:of :aim]))))
                               (mapcat #(or (split-obligation %) [%])))
                     records)
+        ids   (into #{} (map :id) records)
         cuts  (mapv #(when (and (= :evidence (record-kind %)) (not (named (:id %))))
-                       (moved-entry (:trace %) current))
+                       (stale-entry (:trace %) current ids))
                     records)]
     {:records (mapv (fn [r [e]] (if e (assoc r :trace [e]) r)) records cuts)
      :relied  (vec (distinct (keep second cuts)))}))
