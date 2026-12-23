@@ -67,7 +67,10 @@
     "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
    {:fukan "931dbd1d49ad",
     :reason
-    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -134,7 +137,10 @@
     "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
    {:fukan "931dbd1d49ad",
     :reason
-    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -201,7 +207,10 @@
     "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
    {:fukan "931dbd1d49ad",
     :reason
-    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -268,15 +277,18 @@
     "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
    {:fukan "931dbd1d49ad",
     :reason
-    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]},
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "e850ca224d38f848",
-   :queries 584,
-   :rows 187503,
+   :answer "9e03429faf771e6f",
+   :queries 594,
+   :rows 187517,
    :held 32,
-   :held-rows 64991,
+   :held-rows 64992,
    :laws {"fired" 5, "held" 158},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -326,11 +338,14 @@
     "the nido corpus reads nido's two source roots, src and libraries/dock/src, as nido's own check does (its fukan.edn :extra-src): nido/check exits 0 with no law fired — module-unrealized fired on libraries-dock-frame only because its namespace was not read; elements and liveness answers move as the dock namespaces pair and enter footprints; check runs 3 fewer queries, naming no offenders"}
    {:fukan "3deaaadc7be2",
     :reason
-    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}]},
+    "liveness answers carry :digests-with-doc, each node's digest with its docstring where it differs, so a harness comparing traces itself reads them current as the fabric does: two more queries (the design's nodes and the claim-read nodes, as :digests reads them) and their rows"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own. This entry was not run when #104 to #106 landed (CI skips it), so its 10 more queries, 14 rows and one held row are theirs: liveness-base, which was, costs the same before and after this change"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "c014d68da9571d85",
+   :answer "44c5bed61fd49ab8",
    :queries 591,
    :rows 186909,
    :held 32,
@@ -379,4 +394,7 @@
     "arrivals, a stored relation of what arrives at a node by kind, costs a create, its puts and nothing else; check, elements and describe answer as before; liveness-base answers with the digest of the gated reference-unresolved law, owning-ns gone again"}
    {:fukan "931dbd1d49ad",
     :reason
-    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}]}}
+    "a namespace's :requires are extracted and ns-depends reads them (one more body), so a value read or a use from a def is a dependency; nido/check answers the same; liveness-base answers with the digests of ns-depends, its vocabulary and the laws that read it"}
+   {:fukan "2307b1f301e7",
+    :reason
+    "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}]}}

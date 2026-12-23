@@ -43,6 +43,19 @@
   [tag]
   (contains? @statement-sorts tag))
 
+(defonce ^{:fukan/state "the undigested slots: which relations are in no digest"} undigested-slots
+  ;; `[sort-tag relation]` of every slot declared `{:digest false}`: a relation that repeats what its
+  ;; node's content already says, so it moves with that content and counts in no digest of its own
+  ;; (`fukan.canvas.core.assemble/node-digest`). Written by `register-structure!`, held here for the
+  ;; reason `statement-sorts` is.
+  (atom #{}))
+
+(defn ^{:malli/schema [:=> [:cat :any :any] :boolean]}
+  undigested-slot?
+  "Whether relation `rk` of a node of sort `tag` counts in no digest."
+  [tag rk]
+  (contains? @undigested-slots [tag rk]))
+
 (def stratum-attr
   "The PROVENANCE attribute — the design/fact stratum marker. The BUILD stamps it on every
    non-value node arriving through the extraction plug-point (`fukan.cozo.build/model->cozo`

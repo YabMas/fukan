@@ -110,6 +110,9 @@
                         {:tag (:tag sdef) :declared-by (:ns prior) :redeclared-by (:ns sdef)})))))
   (swap! structures assoc (:tag sdef) sdef)
   (swap! sub/statement-sorts (if (:statement? sdef) conj disj) (:tag sdef))
+  (swap! sub/undigested-slots
+         (fn [held] (into (into #{} (remove #(= (:tag sdef) (first %))) held)
+                          (for [slot (:slots sdef) :when (false? (:digest slot))] [(:tag sdef) (:rel slot)]))))
   (swap! generation inc)
   (:tag sdef))
 (defn ^{:malli/schema [:=> [:cat] [:vector :any]]}
@@ -903,6 +906,8 @@
    for the default card, lead with the props map: `[{:payload :q} :string]`. `{:enclosing :fill}`
    marks the slot an ENCLOSING instance fills when an instance of this sort is written inside
    another's form, and `{:enclosing :default}` one it defaults to `[enclosing]` (`expand-instance`).
+   `{:digest false}` leaves the slot's relations out of the node's digest: for one that repeats
+   what the node's content says already (`fukan.canvas.core.assemble/node-digest`).
    The target form: a SYMBOL resolves to a structure tag (a ref-slot; `Any` is the
    wildcard). A KEYWORD or VECTOR is a TYPE FORM (a value-slot): stored verbatim and
    never interpreted by the kernel — the generated law checks values through the

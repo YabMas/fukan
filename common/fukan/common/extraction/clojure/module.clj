@@ -28,9 +28,11 @@
 
    `:requires` names the project's namespaces its `ns` form does. `:calls` and `:fulfils` hold only
    between functions and methods, so a schema, a constant or a table of routes read from another
-   namespace is a dependency nothing else records."
+   namespace is a dependency nothing else records. It is in no digest: the namespace's
+   `:digest/source` is taken over its `ns` form too, so a verdict traced before the relation was
+   extracted stays current."
   {:child    [:* Fn Method]
-   :requires [:* Ns]}
+   :requires [:* {:digest false} Ns]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
   ;; The law rides `Ns` because `correspond` has no law position of its own: it lowers EXCLUSIVELY
