@@ -240,8 +240,10 @@
 (defn- footprints
   "`{claim-eid #{eid}}` — what a judgement of each claim must trace: the elements it reads and the
    ones they contain, the code realizing any of them (a namespace standing for its public
-   functions), and every private function those call, transitively. Public callees are not
-   followed: each is the realization of an element of its own, traced by the claims that read it.
+   functions), and every private function those reach, transitively: by calling it, by naming it
+   where no function does (`uses` — a namespace's values and what it registers when loaded, or a
+   value the function reads), or, for a multimethod, through the methods its own namespace writes for it. Public callees are
+   not followed: each is the realization of an element of its own, traced by the claims that read it.
    The claim itself is not included; an instance's generic is, since rewording the generic is
    rewording every instance.
 
@@ -263,11 +265,17 @@
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
         public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
         private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
-        calls    (grouped (cq/q '[:find ?f ?g :where [?r :rel/from ?f] [?r :rel/kind "calls"] [?r :rel/to ?g]] db))
+        out      (fn [kind] (cq/q '[:find ?f ?g :in $ ?k :where [?r :rel/from ?f] [?r :rel/kind ?k] [?r :rel/to ?g]] db kind))
+        ;; a method is its multimethod's body when one namespace holds both; another namespace's
+        ;; method is that namespace's own form, and a claim reading it reaches it there
+        methods  (q db '[:find ?f ?g :in $ % :where [?s :rel/kind "fulfils"] [?s :rel/from ?m] [?s :rel/to ?f]
+                         (contains ?n ?m) (contains ?n ?f)
+                         [?r :rel/from ?m] [?r :rel/kind "calls"] [?r :rel/to ?g]])
+        reaches  (grouped (concat (out "calls") (out "uses") methods))
         expand   (fn [k] (if-let [fs (public k)] (conj fs k) #{k}))
         close    (fn [fs] (loop [seen (set fs) todo (vec fs)]
                             (if-let [f (peek todo)]
-                              (let [nxt (remove seen (filter private? (calls f)))]
+                              (let [nxt (remove seen (filter private? (reaches f)))]
                                 (recur (into seen nxt) (into (pop todo) nxt)))
                               seen)))]
     (into {} (for [c claims
@@ -575,8 +583,8 @@
    design element it realizes. Code is lifted to its design because claims read the design and
    reach code only through realization (`footprints`): a changed function touches the element it
    realizes, a changed function in a namespace that realizes an element touches that element, and a
-   changed PRIVATE function touches what its callers do — the footprint's walk into private
-   callees, run backward. Only code is lifted. A design element realizing an element above does not
+   changed PRIVATE function touches what its callers do, and what else names it
+   (`uses`) — the footprint's walk into private functions, run backward, a multimethod's methods with it. Only code is lifted. A design element realizing an element above does not
    touch it: a change to how a thing is built is not a change to what it is for. What the change
    means above is reached through the obligations and arguments below, never by realization.
 
@@ -602,6 +610,11 @@
   '[[(fabric-stake-code ?k) (fabric-stake-changed ?k) [?k :val/plane "code"]]
     [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
      [?r :rel/kind "calls"] [?r :rel/from ?f]]
+    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
+     [?r :rel/kind "uses"] [?r :rel/from ?f]]
+    ;; a method written beside its multimethod is that function's body
+    [(fabric-stake-code ?f) (fabric-stake-code ?m) [?s :rel/from ?m] [?s :rel/kind "fulfils"]
+     [?s :rel/to ?f] (contains ?n ?m) (contains ?n ?f)]
 
     [(fabric-stake-touched ?x) (fabric-stake-changed ?x)]
     [(fabric-stake-touched ?x) (fabric-stake-code ?k) (fabric-realizes-link ?k ?x)]

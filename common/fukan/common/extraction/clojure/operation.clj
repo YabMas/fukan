@@ -31,10 +31,15 @@
    design side authors `:delegates`, never this), and the metadata conventions that mark a public
    surface (`:private` ← `defn-`, `:export` ← `^:export`, `:test-support` ← `^:test-support`), and
    `:observational` ← `^:observational`, a monitoring function whose own recording effects are not
-   counted (`fukan.common.extraction.clojure.effect/observational-effects`)."
+   counted (`fukan.common.extraction.clojure.effect/observational-effects`).
+
+   `:uses` names the private functions it reaches without calling them: through a value of its
+   namespace that holds them, as a table of handlers does. It is no call — a law over the call graph
+   reads `:calls` alone — but what the function does goes through it."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
+   :uses         [:* Fn]                         ; private functions reached through a value it reads
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)
@@ -225,14 +230,15 @@
   "Build an extracted `Fn` InstanceValue (the fact twin of a design Operation) from a clj-kondo
    var-definition `v`, the set of effect keywords `effs` directly attributed to it, and `call-ids` — the
    natural-key ids of the functions it calls (a `:calls` clause of `substrate/Ref`s, resolved by the
-   assembler like an authored ref). When `v` carries a `:malli/schema` function-type, the signature is
+   assembler like an authored ref); `used-ids` name the private ones it reaches through a value
+   (`:uses`, the same way). When `v` carries a `:malli/schema` function-type, the signature is
    DECOMPOSED into `:in`/`:out` Schema subgraphs (symmetric with the design side), built through the type
    dialect via `s/value-literal->iv` — the queryable form the adherence comparator reads. The function's
    own natural-key id (`\"ns/op\"`) is the root id the caller assigns.
 
    `inline-sig` is the signature the function's own FORM writes inline (`inline-signature`), for a
    definition clj-kondo's metadata cannot carry one for. An explicit `:malli/schema` wins."
-  [v effs call-ids inline-sig]
+  [v effs call-ids used-ids inline-sig]
   (let [sig     (or (:malli/schema (:meta v)) inline-sig)
         ;; `:=>` (or malli's flat `:->`) is one arity, `:function` several — all are function
         ;; types and all are stored whole. Anything else on `:malli/schema` (a project
@@ -262,5 +268,7 @@
                            fn-sig?        (conj {:rk :signature :card :optional
                                                  :targets [sig-iv]})
                            (seq call-ids) (conj {:rk :calls :card :many
-                                                 :targets (mapv sub/->Ref call-ids)}))
+                                                 :targets (mapv sub/->Ref call-ids)})
+                           (seq used-ids) (conj {:rk :uses :card :many
+                                                 :targets (mapv sub/->Ref used-ids)}))
                          false)))

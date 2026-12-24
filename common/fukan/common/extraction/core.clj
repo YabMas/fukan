@@ -258,16 +258,30 @@
        (sort-by (juxt :line :column))
        last))
 
+(defn- method-extents
+  "`{file [[extent marker]…]}` — the source extent of every `defmethod` form among `var-usages`,
+   beside its marker: the smallest read form containing the marker's own position, whatever the
+   macro is called locally, because the marker is a direct child of it. Only files that carry a
+   method are read, and one that will not read is absent."
+  [var-usages]
+  (into {}
+        (for [[file markers] (group-by :filename (filter :defmethod var-usages))
+              :let [exts (form-extents file)]
+              :when exts]
+          [file (vec (keep (fn [m]
+                             (when-let [e (and (:row m) (:col m) (innermost exts [(:row m) (:col m)]))]
+                               [e m]))
+                           markers))])))
+
 (defn- attribute-defmethod-bodies
   "clj-kondo attributes a call inside a `defmethod` body to `:from-var nil` — a defmethod is not a
    named var, so its body calls have no enclosing var and call-resolution drops them. Stamp each
    such body call with the id of the SATISFIER that wrote it (`owner-of`, a marker → method-id fn),
    so the call lands on the method rather than being lost.
 
-   Attribution is by CONTAINMENT, in a form extent read from the source. Each method marker is
-   located first — the smallest read form containing the marker's own position IS the defmethod
-   form, whatever the macro is called locally, because the marker is a direct child of it. A
-   from-var-less usage is then that method's body exactly when it lies inside that form.
+   Attribution is by CONTAINMENT, in a form extent read from the source: `per-file` locates each
+   method marker's form (`method-extents`), and a from-var-less usage is that method's body exactly
+   when it lies inside that form.
 
    Containment is what the two weaker bounds this replaces could not express, and both failed the
    same way. START ROWS alone make `(defmethod …) (register! …)` on one line indistinguishable,
@@ -300,31 +314,20 @@
    `if`, `let`) with no source position, and a usage with no row cannot be positionally attributed
    to anything. They carry no `:from-var` either, so `call-graph` drops them regardless; passing
    them through is what keeps positional attribution total."
-  [var-usages owner-of]
-  (let [markers-by-file (->> var-usages (filter :defmethod) (group-by :filename))
-        per-file        (into {}
-                              (for [[file markers] markers-by-file
-                                    ;; only files that actually carry a method are re-read
-                                    :let [exts (form-extents file)]
-                                    :when exts]
-                                [file (keep (fn [m]
-                                              (when-let [e (and (:row m) (:col m)
-                                                                (innermost exts [(:row m) (:col m)]))]
-                                                [e m]))
-                                            markers)]))]
-    (mapv (fn [u]
-            (if (or (:from-var u) (:defmethod u) (nil? (:row u))
-                    (not (contains? per-file (:filename u))))
-              u
-              (let [pos     [(:row u) (:col u)]
-                    holding (filter (fn [[e _]] (within? e pos)) (per-file (:filename u)))
-                    [_ m]   (last (sort-by (fn [[e _]] [(:line e) (:column e)]) holding))]
-                (if-let [owner (some-> m owner-of)]
-                  (assoc u ::owner owner)
-                  ;; inside no method's extent: a call made outside any method, which is the
-                  ;; registration-supply class this seam declines (FU-36).
-                  u))))
-          var-usages)))
+  [var-usages per-file owner-of]
+  (mapv (fn [u]
+          (if (or (:from-var u) (:defmethod u) (nil? (:row u))
+                  (not (contains? per-file (:filename u))))
+            u
+            (let [pos     [(:row u) (:col u)]
+                  holding (filter (fn [[e _]] (within? e pos)) (per-file (:filename u)))
+                  [_ m]   (last (sort-by (fn [[e _]] [(:line e) (:column e)]) holding))]
+              (if-let [owner (some-> m owner-of)]
+                (assoc u ::owner owner)
+                ;; inside no method's extent: a call made outside any method, which is the
+                ;; registration-supply class this seam declines (FU-36).
+                u))))
+        var-usages))
 
 (defn- var-owner
   "`(fn [file [row col]])` → the `[ns-str name-str]` of the function definition in `vdefs` whose
@@ -360,6 +363,67 @@
                    (when (and c e (not= c e)) [c e])))))
        distinct
        (reduce (fn [m [c e]] (update m c (fnil conj []) e)) {})))
+
+(defn- own-names
+  "What each form names of its own namespace, one row per usage among `attributed` (the usages with
+   their method owners): `:ns`; the function `:holder` writing it, by id — the enclosing function, or
+   the multimethod a method of the same namespace supplies (`own-surface`, method id → function id)
+   — nil when the form is the namespace's own; the `:value` writing it; and what it names, the value
+   it `:reads` or the function it `:uses`. A value is a var of `values`, by its `[ns name]`: one that
+   is no function."
+  [attributed key->id values own-surface]
+  (for [{:keys [from from-var to name] :as u} attributed
+        :when (and to name (= (str from) (str to)) (not (:defmethod u)))
+        :let  [k  [(str to) (str name)]
+               by (when from-var [(str from) (str from-var)])]]
+    {:ns     (str from)
+     :holder (or (some-> by key->id) (some-> (::owner u) own-surface))
+     :value  (values by)
+     :reads  (values k)
+     :uses   (key->id k)}))
+
+(defn- values-within
+  "`(fn [value] #{value…})` — `value` and the values it reads in turn, from the rows of `own-names`."
+  [names]
+  (let [reads (reduce (fn [m {:keys [value reads]}]
+                        (cond-> m (and value reads) (update value (fnil conj #{}) reads)))
+                      {} names)]
+    (memoize (fn [v]
+               (loop [seen #{v} todo [v]]
+                 (if-let [x (peek todo)]
+                   (let [nxt (remove seen (reads x))]
+                     (recur (into seen nxt) (into (pop todo) nxt)))
+                   seen))))))
+
+(defn- own-uses
+  "`{id [fn-id…]}` — the private functions of a namespace that a node of it reaches by naming them
+   where no function calls them, which is where `call-graph` has no edge:
+
+     · the NAMESPACE, by its id, through its own forms — those that are no function's definition and
+       no method of a function it defines itself, the forms `own-text` digests: a value (a table of
+       handlers, a component built by a call), a top-level registration, a type's inline methods, a
+       method supplying another namespace's multimethod;
+     · a FUNCTION, by its id, through the values of its namespace it reads, and those they read in
+       turn. A value is no node here and realizes nothing, so what it holds is the business of
+       whoever reads it, public or not. A multimethod reads what its namespace's methods for it do.
+
+   Private ones only: a public function is an operation of its own, read by the claims about it.
+   Said from the using form's file alone (a tree is read by several runs, `analyze`); that a function
+   is private comes from the definitions, merged over all of them. `names` are the rows of
+   `own-names`, `within` is `values-within` over them, `private` the ids of the private functions."
+  [names within private]
+  (let [conj* (fnil conj (sorted-set))
+        held  (reduce (fn [m {:keys [value uses]}]
+                        (cond-> m (and value (private uses)) (update value conj* uses)))
+                      {} names)]
+    (-> (reduce (fn [m {:keys [ns holder reads uses]}]
+                  (cond
+                    (and holder reads)                (reduce #(update %1 holder conj* %2) m
+                                                              (disj (into #{} (mapcat held) (within reads)) holder))
+                    (and (private uses) (not holder)) (update m ns conj* uses)
+                    :else                             m))
+                {} names)
+        (update-vals vec))))
 
 (defn- requires
   "`{namespace [namespace…]}` — what each `ns` form requires among the project's own namespaces
@@ -495,15 +559,30 @@
                 (cond
                   (reader-conditional? f) (let [branches (take-nth 2 (rest (:form f)))]
                                             (and (seq branches) (every? defines? branches)))
-                  :else (and (seq? f) (symbol? (first f)) (symbol? (second f)) (defined? (name (second f))))))]
+                  ;; a definition names what it defines without a namespace: `(defmethod other/f …)`
+                  ;; is no form of this namespace's own `f`
+                  :else (and (seq? f) (symbol? (first f)) (symbol? (second f)) (nil? (namespace (second f)))
+                             (defined? (name (second f))))))]
         (str/join "\n" (for [f forms :when (not (defines? f))]
                          (printed (undocumented f))))))
     text))
 
+(defn- own-methods
+  "The `defmethod` forms of `per-file` (`method-extents`) whose multimethod is a function of the
+   namespace writing them (`own?`, of a marker), each as a defining form of that function: what
+   `source-digests` takes. A multimethod's own dispatch says nothing of what it does — its methods
+   do — so its text without them stands still while its behaviour changes. A method supplying
+   ANOTHER namespace's function is not that function's text; it is among its own namespace's forms
+   (`own-text`)."
+  [per-file own?]
+  (for [[_ ms] per-file, [e m] ms :when (own? m)]
+    {:ns (:from m) :name (:name m) :filename (:filename m)
+     :row (:line e) :col (:column e) :end-row (:end-line e) :end-col (:end-column e)}))
+
 (defn- source-digests
   "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each var's
-   defining forms (every one of `var-defs` under its name, whatever macro wrote it, in filename then
-   source order) and of each namespace's OWN forms (`own-text`: its file's forms but those defining
+   defining forms (every one of `var-defs` under its name, whatever macro wrote it — a multimethod's
+   own methods among them, `own-methods` — in filename then source order) and of each namespace's OWN forms (`own-text`: its file's forms but those defining
    a function in `fn-defs`, which carries a digest of its own), each read, without docstrings
    (several files, as a `.clj` beside a `.cljs`, hashed in filename order). Positions order the
    texts but are not hashed, so editing one function's body moves exactly that function's digest
@@ -545,7 +624,8 @@
    Module, `\"ns/op\"` for an Operation, `\"ns/op[dispatch]@impl-ns\"` for a satisfier — and
    cross-references are `substrate/Ref`s by that id: a Module's `:child` points at the ids of the
    functions AND methods it owns, a caller's `:calls` at its callees' op ids (resolved by
-   `call-graph`), a method's `:fulfils` at its surface's. So the native Cozo build's ONE assembler
+   `call-graph`), a function's and a namespace's `:uses` at the private functions they reach without a call (`own-uses`), a
+   method's `:fulfils` at its surface's. So the native Cozo build's ONE assembler
    links the whole graph the same way it links authored var-refs (dedup by id), with no post-build
    eid-arithmetic pass.
 
@@ -568,13 +648,23 @@
         inline-sigs  (inline-signatures var-definitions)
         ;; EVERY var definition, not only the ones `fn-defining` keeps: a form defining an extracted
         ;; function's name under another macro (a `.cljc`'s `cljs.core/defn` branch) is its text too
-        src-digests  (source-digests namespace-definitions var-definitions fn-defs)
         op-id        (fn [mname nm] (str mname "/" nm))
         by-key       (into {} (for [[mname vs] ops-by-ns, v vs]
                                 [[(str mname) (str (:name v))] (op-id mname (:name v))]))
         by-marker    (satisfiers var-usages by-key)
-        attributed   (attribute-defmethod-bodies var-usages (comp :id by-marker))
+        methods      (method-extents var-usages)
+        own-marker?  (fn [m] (and (by-marker m) (= (str (:from m)) (str (:to m)))))
+        attributed   (attribute-defmethod-bodies var-usages methods (comp :id by-marker))
         calls        (call-graph attributed by-key)
+        names        (own-names attributed by-key
+                                (into #{} (comp (map (juxt (comp str :ns) (comp str :name))) (remove by-key))
+                                      var-definitions)
+                                (into {} (keep (fn [[m s]] (when (own-marker? m) [(:id s) (:surface s)]))) by-marker))
+        within       (values-within names)
+        src-digests  (source-digests namespace-definitions
+                                     (concat var-definitions (own-methods methods own-marker?)) fn-defs)
+        uses         (own-uses names within
+                               (into #{} (keep #(when (:private %) (op-id (:ns %) (:name %)))) fn-defs))
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
         ;; (the triple is the same), and a namespace must not list it twice among its members
         sats-by-ns   (group-by :ns (distinct (vals by-marker)))
@@ -584,7 +674,7 @@
                                                       effs (cond-> (get op-effs [(str mname) (str (:name v))])
                                                              (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
-                                                      v effs (get calls oid)
+                                                      v effs (get calls oid) (get uses oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))
                                                      (with-source-digest
                                                        (get-in src-digests [:fn [(str mname) (str (:name v))]])))])
@@ -593,7 +683,8 @@
                                                   id surface dispatch (get calls id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
-                                               (clj-module/extract-module mname (mapv first members) (required (str mname)))
+                                               (clj-module/extract-module mname (mapv first members) (required (str mname))
+                                                                          (uses (str mname)))
                                                (get-in src-digests [:ns (str mname)]))]
                         :ops    members})]
     {:roots (vec (concat (map :module per-module)
