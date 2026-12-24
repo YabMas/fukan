@@ -9,6 +9,7 @@
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.common.extraction.core :as tc]
+            [fukan.common.generated-names :as generated-names]
             [fukan.canvas.core.reflect :as reflect]
             [fukan.cozo.build :as build]
             [fukan.cozo.mirror :as mirror]
@@ -260,6 +261,59 @@
       (is (= before (digest body)) "the function's and the namespace's digests stand")
       (is (not= (before "gen/f") (get (digest (str/replace body "inc" "dec")) "gen/f"))
           "and a change to what it does still moves it"))))
+
+(defn- source-digests-of
+  "`[function namespace]` `:digest/source` of a namespace `gen` holding `(defn f …)` with `body`, and
+   `body` again in a form that defines nothing (which is the namespace's own text)."
+  [body]
+  (let [dir (str (java.nio.file.Files/createTempDirectory "fukan-order"
+                                                          (make-array java.nio.file.attribute.FileAttribute 0)))]
+    (spit (str dir "/gen.cljc") (str "(ns gen)\n\n(defn f [xs] " body ")\n\n(comment " body ")\n"))
+    (let [roots (into {} (:roots (tc/extract-roots [dir])))]
+      (mapv #(get-in roots [% :scalars :digest/source]) ["gen/f" "gen"]))))
+
+(def ^:private numbered-collections
+  "Bodies holding a hash-ordered collection whose order is taken over generated symbols."
+  {"a set"                  "(map #(same? #{(:a %) (:b %)}) xs)"
+   "a set in a set"         "(map #(same? #{#{(:a %) (:b %)} #{(:c %) (:d %)}}) xs)"
+   "a large map's keys"     (str "(map #(hash {" (str/join " " (for [i (range 10)] (str "(k" i " %) " i))) "}) xs)")
+   "under a conditional"    "(map #(same? #?(:clj #{(:a %) (:b %)})) xs)"
+   "under a tagged literal" "(map #(same? #my/tag #{(:a %) (:b %)}) xs)"
+   "syntax-quote gensyms"   "#{`x# `y# `z#}"})
+
+(deftest a-source-digest-does-not-move-with-the-order-numbers-give-a-collection
+  (doseq [[what body] numbered-collections]
+    (let [digests (vec (for [i (range 24)]
+                         (do (dotimes [_ i] (gensym)) (source-digests-of body))))]
+      (is (every? some? (first digests)) what)
+      (is (= 1 (count (distinct (map first digests)))) (str what ": the function's"))
+      (is (= 1 (count (distinct (map second digests)))) (str what ": the namespace's")))))
+
+(deftest a-form-prints-as-the-printer-prints-it-but-for-the-numbers
+  (testing "only a set, or a large map, ordered by a generated symbol is spelled another way"
+    (let [large (into {} (for [i (range 10)] [(keyword "a" (str "k" i)) i]))
+          forms [(read-string "#(f {:a/x % :a/y 1} {:b % :a 1} [% \"p1__1#\" \\c #\"re\" nil] () '%)")
+                 (read-string "#(f {% 1 :a 2} #{:c :a :b} {(:k %) {:n/z %}})")
+                 (list 'f (assoc large :a/k3 'p1__7#))
+                 (tagged-literal 'my/tag {:a/x 'p1__7#})
+                 (reader-conditional (list :clj {:a/x 'p1__7#}) false)
+                 (reader-conditional (list :clj ['p1__7#]) true)
+                 '(f #{"p1__1#" "a" "b"} #{:b :a})]]
+      (doseq [ns-maps [true false], form forms]
+        (binding [*print-namespace-maps* ns-maps]
+          (is (= (generated-names/unnumbered (pr-str form)) (generated-names/printed form))))))))
+
+(deftest a-source-digest-counts-every-element-of-a-collection
+  (testing "elements alike but for their numbers are each counted, and different code differs"
+    (let [large  (fn [& entries] (str "{" (str/join " " (concat (for [i (range 9)] (str i " " i)) entries)) "}"))
+          bodies ["#{`x#}" "#{`x# `x#}" "#{`x# `x# `x#}"
+                  (large "`x# :a") (large "`x# :a" "`x# :b") (large "`x# :a" "`x# :c")
+                  "(map #(same? #{(:a %) (:b %)}) xs)" "(map #(same? #{(:a %) (:c %)}) xs)"
+                  "(map #(same? [(:a %) (:b %)]) xs)" "(map #(same? [(:b %) (:a %)]) xs)"
+                  "(map #(same? #{(:a %1) (:b %2)}) xs)" "(map #(same? #{(:a %2) (:b %1)}) xs)"]
+          digests (map source-digests-of bodies)]
+      (is (= (count bodies) (count (distinct (map first digests)))) "the functions'")
+      (is (= (count bodies) (count (distinct (map second digests)))) "the namespaces'"))))
 
 (def ^:private anonymous-signatures
   "Signatures each written with anonymous-function literals, by what they exercise."
