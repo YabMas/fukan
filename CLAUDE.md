@@ -377,7 +377,8 @@ SPECIALIZED vocabulary + its mechanism together, not scattered into general voca
   - WHAT IS NOT A CHILD SCHEMA IS STORED AS TEXT, opaque but faithful: property maps (`:min`/`:max`
     stay integer leaves, a map entry's `:optional` a boolean; the rest is one `:props` leaf in a
     canonical key order), literal values, a `(fn …)` body, a local `:registry`. Part of identity,
-    rendered back as written. ⚠ So a documentation property (`:title`) written on one side of a
+    rendered back as written — a `#(…)` as the `(fn* [p1__#] …)` a reader makes of it, without the
+    number the reader took from its process-wide counter (`fukan.common.generated-names`). ⚠ So a documentation property (`:title`) written on one side of a
     signature and not the other is a disagreement — properties are not ignored the way parameter names are.
   - WHAT IS NOT DATA IS REFUSED, never guessed: a function OBJECT, a computed schema
     (`(mu/dissoc Claim :held)`). The extractor marks `:signature-unread`; an authored instance throws.

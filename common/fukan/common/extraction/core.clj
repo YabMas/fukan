@@ -27,7 +27,8 @@
             [fukan.common.extraction.clojure.effect :as clj-effect]
             [fukan.common.extraction.clojure.method :as clj-method]
             [fukan.common.extraction.clojure.module :as clj-module]
-            [fukan.common.extraction.clojure.operation :as clj-operation]))
+            [fukan.common.extraction.clojure.operation :as clj-operation]
+            [fukan.common.generated-names :refer [printed]]))
 
 (def ^:private max-shares
   "How many clj-kondo runs one extraction is split into, given the processors for them. On brian
@@ -471,18 +472,6 @@
             (if (= ::eof form) acc (recur (conj acc form)))))))
     (catch Throwable _ nil)))
 
-(defn- unnumbered
-  "`printed` with the numbers the reader gave its generated symbols taken out: a `#(…)` argument
-   (`p1__4711#`) and a syntax-quote gensym (`x__4711__auto__`; `p1__4711__4712__auto__` for the one
-   inside the other). The reader numbers them from one
-   counter for the whole process, so the same text read after a different amount of other reading
-   prints differently — and a digest taken over it moved with whatever the process had loaded
-   before, not with the code."
-  [^String printed]
-  (-> printed
-      (str/replace #"(?:__\d+)+#" "__#")
-      (str/replace #"(?:__\d+)+__auto__" "__auto__")))
-
 (defn- definition-text
   "What a digest is taken over: the forms of `text` READ (permissively, as `read-forms` reads) and
    printed back without a definition's docstring, its `:doc` attribute or any metadata — so
@@ -491,7 +480,7 @@
   [^String text]
   (if-let [forms (seq (read-text text))]
     (binding [*print-meta* false]
-      (unnumbered (str/join "\n" (map (comp pr-str undocumented) forms))))
+      (str/join "\n" (map (comp printed undocumented) forms)))
     text))
 
 (defn- own-text
@@ -507,8 +496,8 @@
                   (reader-conditional? f) (let [branches (take-nth 2 (rest (:form f)))]
                                             (and (seq branches) (every? defines? branches)))
                   :else (and (seq? f) (symbol? (first f)) (symbol? (second f)) (defined? (name (second f))))))]
-        (unnumbered (str/join "\n" (for [f forms :when (not (defines? f))]
-                                     (pr-str (undocumented f)))))))
+        (str/join "\n" (for [f forms :when (not (defines? f))]
+                         (printed (undocumented f))))))
     text))
 
 (defn- source-digests

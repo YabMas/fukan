@@ -19,7 +19,8 @@
             [fukan.cozo.db :as cozo-db]
             [fukan.cozo.query :as cq]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.canvas.core.typing :as typing]))
+            [fukan.canvas.core.typing :as typing]
+            [fukan.common.generated-names :refer [unnumbered-symbol]]))
 
 ;; ── the shape vocabulary (malli's grammar as queryable ^:value structures) ─────
 
@@ -94,7 +95,8 @@
 ;; form may carry is stored OPAQUELY BUT FAITHFULLY, as its printed text in one leaf: a
 ;; property map (`:title`, `:closed`, `:dispatch`, `:gen/*`, a local `:registry`), a literal
 ;; value (an enum member, a comparator's bound), a `[:fn (fn [x] …)]` body. Nothing looks
-;; inside it, it is part of the schema's identity, and it renders back as it was written.
+;; inside it, it is part of the schema's identity, and it renders back as it was written — a
+;; `#(…)` as the `(fn* …)` a reader makes of it, its arguments unnumbered.
 ;;
 ;; That holds for whatever is DATA, and a schema read from source is data all the way down —
 ;; a `(fn …)` there is a list. What is not data has no text to store: a function OBJECT, a
@@ -107,15 +109,17 @@
 (def ^:private text-order (fn [a b] (compare (pr-str a) (pr-str b))))
 
 (defn- canonical
-  "`x` as plain data in ONE spelling (map and set entries ordered), or a throw where it holds
-   something that is not data."
+  "`x` as plain data in ONE spelling (map and set entries ordered, a reader's generated symbol
+   without its number: `fukan.common.generated-names`), or a throw where it holds something that
+   is not data."
   [x]
   (cond
     (map? x)    (into (sorted-map-by text-order) (map (fn [[k v]] [(canonical k) (canonical v)])) x)
     (set? x)    (into (sorted-set-by text-order) (map canonical) x)
     (vector? x) (mapv canonical x)
     (seq? x)    (apply list (map canonical x))
-    (or (nil? x) (boolean? x) (number? x) (string? x) (char? x) (keyword? x) (symbol? x)
+    (symbol? x) (unnumbered-symbol x)
+    (or (nil? x) (boolean? x) (number? x) (string? x) (char? x) (keyword? x)
         (uuid? x) (inst? x) (instance? java.util.regex.Pattern x))
     x
     :else (throw (ex-info (str "not data, so not storable as part of a schema: " (pr-str x)
