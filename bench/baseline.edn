@@ -313,8 +313,8 @@
  {:counters
   {:exit 1,
    :answer "727e99abd113a91c",
-   :queries 597,
-   :rows 189136,
+   :queries 599,
+   :rows 202759,
    :held 32,
    :held-rows 64993,
    :laws {"fired" 5, "held" 158},
@@ -375,13 +375,16 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "a claim that reads a code namespace itself is read with the functions it holds: two more queries, which code is code and which functions each namespace holds; no claim here reads one, so the answers are the same"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
    :answer "5933f19bd3fa98c5",
-   :queries 594,
-   :rows 188528,
+   :queries 596,
+   :rows 202151,
    :held 32,
    :held-rows 64903,
    :laws {"held" 163},
@@ -440,4 +443,7 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]}}
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "a claim that reads a code namespace itself is read with the functions it holds: two more queries, which code is code and which functions each namespace holds; no claim here reads one, so the answers are the same"}]}}

@@ -246,6 +246,12 @@
    where no function does (`uses` — a namespace's values and what it registers when loaded, or a
    value the function reads), or, for a multimethod, through the methods its own namespace writes for it. Public callees are
    not followed: each is the realization of an element of its own, traced by the claims that read it.
+
+   A claim may read code itself, with no element between — an instance a generic makes for each of
+   some namespaces. A namespace read so stands for EVERY function it holds, private ones nothing
+   names included: the claim is about that code, not about what an element shows of it. No other
+   node moves when a function's body does (a namespace's digest leaves bodies to its functions).
+
    The claim itself is not included; an instance's generic is, since rewording the generic is
    rewording every instance.
 
@@ -267,6 +273,8 @@
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
         public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
         private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
+        code?    (set (map first (q db '[:find ?k :in $ % :where [?k :val/plane "code"]])))
+        functions (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?n :val/plane "code"] [?f :val/private ?p]]))
         out      (fn [kind] (cq/q '[:find ?f ?g :in $ ?k :where [?r :rel/from ?f] [?r :rel/kind ?k] [?r :rel/to ?g]] db kind))
         ;; a method is its multimethod's body when one namespace holds both; another namespace's
         ;; method is that namespace's own form, and a claim reading it reaches it there
@@ -282,7 +290,8 @@
                               seen)))]
     (into {} (for [c claims
                    :let [els  (into #{} (mapcat #(cons % (parts c %))) (reads c))
-                         code (into #{} (mapcat expand) (mapcat realized els))]]
+                         code (-> (into #{} (mapcat expand) (mapcat realized els))
+                                  (into (mapcat #(cons % (functions %))) (filter code? els)))]]
                [c (cond-> (into els (close code)) (generic-of c) (conj (generic-of c)))]))))
 
 (defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
@@ -597,6 +606,7 @@
 
    AT STAKE — a claim whose FOOTPRINT the change reaches: it reads a touched element, or an element
    whose interior holds one (a claim about a module is at stake when an operation in it changes);
+   or it reads code the change reaches, itself or the namespace holding it;
    or its owner is touched; or it, or the generic it is an instance of, is itself changed. The
    interior is containment followed upward from the touched element, stopping where a part is
    declared to stand alone (`fabric-boundary`) — the interior L9 reads. A boundary declared from a
@@ -628,6 +638,8 @@
     [(fabric-stake-touched ?x) (fabric-stake-code ?k) (contains ?n ?k) (fabric-realizes-link ?n ?x)]
 
     [(fabric-stake-within ?x) (fabric-stake-touched ?x)]
+    ;; code a claim reads itself: reached with no element in between
+    [(fabric-stake-within ?k) (fabric-stake-code ?k)]
     [(fabric-stake-within ?w) (fabric-stake-within ?x) (contains ?w ?x) (not (fabric-boundary ?x ?x))]
 
     [(fabric-stake-claim ?c) (fabric-stake-within ?n) (fabric-claim-reads ?c ?n)]
