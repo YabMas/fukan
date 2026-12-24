@@ -146,18 +146,45 @@
   {:id id :subject subject :aspect :truth :verdict v :by "test" :at (java.util.Date. (long t))
    :trace [[subject "d0"]]})
 
+(defn- unbound
+  "The `:unbound` rows of a reading of `files` over `records`, `opts` as `liveness/report` takes them."
+  [files records opts]
+  (let [d (build [reachers] files records)]
+    (try (get-in (liveness/report d opts) [:flags :unbound]) (finally (db/close d)))))
+
+(def ^:private with-zeta
+  (assoc code "sim.cmd.zeta" "(ns sim.cmd.zeta \"A command.\")\n(defn run \"No store any more.\" [] 3)\n"))
+
 (deftest an-instance-that-left-its-role-while-holding-is-unbound
   ;; `sim.cmd.zeta` was a player, judged holding, and is gone from the role: an unstable description
-  (let [d (build [reachers] code [(verdict "e1" "through-door@sim.cmd.zeta" :fails 1)
-                                  (verdict "e2" "through-door@sim.cmd.zeta" :holds 2)
-                                  (verdict "e3" "through-door@sim.cmd.eta" :holds 1)
-                                  (verdict "e4" "through-door@sim.cmd.eta" :fails 2)
-                                  (verdict "e5" "gone-generic@sim.cmd.alpha" :holds 1)])
+  (let [d (build [reachers] with-zeta
+                 [(verdict "e1" "through-door@sim.cmd.zeta" :fails 1)
+                  (verdict "e2" "through-door@sim.cmd.zeta" :holds 2)
+                  (verdict "e3" "through-door@sim.cmd.eta" :holds 1)
+                  (verdict "e4" "through-door@sim.cmd.eta" :fails 2)
+                  (verdict "e5" "gone-generic@sim.cmd.alpha" :holds 1)])
         r (liveness/report d {:code? true})]
     (try
-      (is (= [{:instance "through-door@sim.cmd.zeta" :generic "through-door" :held-at 2}]
+      (is (= [{:instance "through-door@sim.cmd.zeta" :generic "through-door" :held-at 2 :element :present}]
              (get-in r [:flags :unbound]))
           "only the one whose newest verdict held, of a generic the model still holds")
       (testing "every role with a description says how many players it has, and how many were found"
         (is (= [{:role "reachers" :players 4 :found 4}] (:roles r))))
       (finally (db/close d)))))
+
+(deftest an-unbound-instance-says-when-its-element-is-not-in-the-model
+  (let [held    (verdict "e1" "through-door@sim.cmd.zeta" :holds 1)
+        element (fn [files opts] (mapv (juxt :instance :element) (unbound files [held] opts)))]
+    (testing "deleted: the code read holds no such element"
+      (is (= [["through-door@sim.cmd.zeta" :absent]] (element code {:code? true}))))
+    (testing "read over part of the code, it is as absent — the row stays, and claims no more than that"
+      (is (= [["through-door@sim.cmd.zeta" :absent]] (element (select-keys with-zeta ["sim.db" "sim.door"]) {:code? true}))))
+    (testing "read without code, nothing is said of code that is not there"
+      (is (= [["through-door@sim.cmd.zeta" :unread]] (element {} {:code? false}))))
+    (testing "an element of the design is present whatever code is read"
+      (is (= [["through-door@goal" :present]]
+             (mapv (juxt :instance :element) (unbound {} [(verdict "e1" "through-door@goal" :holds 1)] {:code? false})))))
+    (testing "renamed and out of its role at once: the old name is absent, and no row names the new one"
+      (is (= [["through-door@sim.cmd.zeta" :absent]]
+             (element (assoc code "sim.cmd.zed" "(ns sim.cmd.zed \"A command.\")\n(defn run \"No store any more.\" [] 3)\n")
+                      {:code? true}))))))

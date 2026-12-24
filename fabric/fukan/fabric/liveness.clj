@@ -494,17 +494,24 @@
         per-generic (frequencies (vals instance-of))
         ;; an instance that LEFT its role while holding: its records are orphans now, and the newest
         ;; truth verdict on it held — the description stopped choosing an element because it was
-        ;; fixed, which a stable description never does
+        ;; fixed, which a stable description never does. Or the element itself left: `:element`
+        ;; says whether the model still holds it, for any kind of element. `:absent` is no more
+        ;; than that — deleted, renamed, or outside the code this reading was given, which only
+        ;; whoever chose the code can tell apart; so the row stands and says it, never goes missing
+        ;; from a reading of part of the code. Read without code, nothing absent can be told of:
+        ;; `:unread`
         gids     (set (for [[g _] generics] (:id (ident g))))
+        held-ids (memoize (fn [i] (boolean (seq (q db '[:find ?n :in $ % ?i :where [?n :entity/id ?i]] i)))))
         unbound  (vec (sort-by :instance
                                (for [[s es] (group-by :val/subject
                                                       (filter #(and (= "truth" (:val/aspect %)) (:val/subject %))
                                                               (vals (cq/entities db (vec (:orphans flagged))))))
                                      :let [newest (last (sort-by (juxt :val/at :entity/id) es))
-                                           gid    (first (str/split (str s) #"@" 2))]
+                                           [gid el] (str/split (str s) #"@" 2)]
                                      :when (and (= "holds" (:val/verdict newest)) (str/includes? (str s) "@")
                                                 (gids gid))]
-                                 {:instance s :generic gid :held-at (:val/at newest)})))
+                                 {:instance s :generic gid :held-at (:val/at newest)
+                                  :element (cond (held-ids el) :present code? :absent :else :unread)})))
         flags    {:unassigned          (named (:unassigned flagged))
                   :compound            (vec (for [c (sort-by (comp :id ident) compound)]
                                               {:claim (:id (ident c))
@@ -517,7 +524,8 @@
                   :unaccounted         (named (:unaccounted flagged))
                   :unread              (named (filter claims unread))
                   ;; an instance no longer produced whose newest truth verdict held: it left its role
-                  ;; because it was fixed — an unstable description (`fukan.fabric.role`)
+                  ;; because it was fixed — an unstable description (`fukan.fabric.role`) — or its
+                  ;; element is no longer in the model (`:element`)
                   :unbound             unbound
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
