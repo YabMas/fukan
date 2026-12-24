@@ -6,6 +6,7 @@
      ns                      → Module      (a cohesion boundary)
      defn / defn- / defmulti → Operation   (a unit of computation — defmulti is a dispatch point)
      defmethod               → Fulfilment  (a satisfier — the supply half of a call)
+     any other definition    → no design element; a node other code names (`Def`)
 
    The extraction seam is its OWN area (`fukan.common.extraction/`), NOT part of the code vocabulary it
    populates: it mints no structures, it realizes the `fukan.model.extraction` plug-point. The
@@ -115,6 +116,7 @@
                                 ;; alone: a construction or an instance method call is not a var
                                 ;; usage, and a process start is often written as one
                                 :output {:analysis {:var-definitions      {:meta true}
+                                                    :arglists             true
                                                     :namespace-usages     true
                                                     :var-usages           true
                                                     :java-class-usages    true
@@ -426,6 +428,33 @@
                 {} names)
         (update-vals vec))))
 
+(defn- reference-graph
+  "What the code names without calling it, as `{id [id…]}` over the natural-key ids, from the
+   (defmethod-attributed) var-usages: beside `call-graph`, every other usage between two vars of the
+   project. `fn-id` and `def-id` map a `[ns name]` pair to the id of the function, or of the
+   definition that is none; `owner` is `var-owner` over every definition, for a usage clj-kondo gives
+   no enclosing var though a form encloses it: a schema in a signature, a call in a record's methods.
+
+   The one naming is a function or a satisfier, whose usages of functions are calls and stay
+   `call-graph`'s; a definition, through its own form; or, for a form that defines nothing, the
+   namespace. A method's marker is no usage: which multimethod it supplies is its `:fulfils`."
+  [attributed fn-id def-id owner]
+  (->> attributed
+       (keep (fn [{:keys [from from-var to name] :as u}]
+               (when (and to name (not (:defmethod u)))
+                 (let [named  [(str to) (str name)]
+                       by     (cond from-var    [(str from) (str from-var)]
+                                    (::owner u) nil
+                                    ;; only where the name is the project's: each asks its file's extents
+                                    (and (:row u) (or (fn-id named) (def-id named)))
+                                    (owner (:filename u) [(:row u) (:col u)]))
+                       caller (or (::owner u) (some-> by fn-id))
+                       a      (or caller (if by (def-id by) (str from)))
+                       b      (or (def-id named) (when-not caller (fn-id named)))]
+                   (when (and a b (not= a b)) [a b])))))
+       distinct
+       (reduce (fn [m [a b]] (update m a (fnil conj []) b)) {})))
+
 (defn- requires
   "`{namespace [namespace…]}` — what each `ns` form requires among the project's own namespaces
    `project`, sorted, from clj-kondo's namespace-usages. An alias taken without loading
@@ -436,6 +465,26 @@
                   (cond-> m (and (project to) (not= from to)) (update from (fnil conj (sorted-set)) to))))
               {} namespace-usages)
       (update-vals vec)))
+
+(defn- method-parameters
+  "`{marker [name…]}`: the parameters of each `defmethod` whose marker is a key of `by-marker`, read
+   from its form, since clj-kondo reports a method as a usage and not as a definition. The innermost
+   form around the marker is the method (`attribute-defmethod-bodies`); after its surface and its
+   dispatch value, and a name where it has one, stand its arities."
+  [by-marker]
+  (into {}
+        (for [[file markers] (group-by :filename (keys by-marker))
+              :let [forms (into [] (comp (mapcat #(tree-seq coll? seq %))
+                                         (filter seq?)
+                                         (keep (fn [f] (let [m (meta f)] (when (:end-line m) [m f])))))
+                                (read-forms file))]
+              {:keys [row col] :as marker} markers
+              :when (and row col)
+              :let [[_ form] (last (sort-by (comp (juxt :line :column) first)
+                                            (filter #(within? (first %) [row col]) forms)))
+                    [arity :as arities] (drop-while symbol? (drop 3 form))
+                    vectors (if (vector? arity) [arity] (keep #(when (and (seq? %) (vector? (first %))) (first %)) arities))]]
+          [marker (clj-operation/parameters vectors)])))
 
 (defn- satisfiers
   "The satisfier descriptors for every `defmethod` marker in `var-usages`, as `{marker →
@@ -658,8 +707,9 @@
    Module, `\"ns/op\"` for an Operation, `\"ns/op[dispatch]@impl-ns\"` for a satisfier — and
    cross-references are `substrate/Ref`s by that id: a Module's `:child` points at the ids of the
    functions AND methods it owns, a caller's `:calls` at its callees' op ids (resolved by
-   `call-graph`), a function's and a namespace's `:uses` at the private functions they reach without a call (`own-uses`), a
-   method's `:fulfils` at its surface's. So the native Cozo build's ONE assembler
+   `call-graph`), a function's and a namespace's `:uses` at the private functions they reach without a
+   call (`own-uses`), a method's `:fulfils` at its surface's, and `:refers` at what is named without
+   one (`reference-graph`). So the native Cozo build's ONE assembler
    links the whole graph the same way it links authored var-refs (dedup by id), with no post-build
    eid-arithmetic pass.
 
@@ -701,6 +751,15 @@
                                      (read-values defining names within (set/map-invert by-key)))
         uses         (own-uses names within
                                (into #{} (keep #(when (:private %) (op-id (:ns %) (:name %)))) fn-defs))
+        ;; by id, as `distinct` below makes one node of a method written twice
+        method-takes (into {} (map (fn [[marker names]] [(:id (by-marker marker)) names])) (method-parameters by-marker))
+        ;; one node to a name: a `declare` before the definition, or a `.cljc`'s two branches, is
+        ;; the same var, and a name a function has is the function's
+        defs-by-ns   (update-vals (group-by (comp str :ns) (remove #(by-key [(str (:ns %)) (str (:name %))])
+                                                                   var-definitions))
+                                  (fn [vs] (into (sorted-map) (map (juxt (comp str :name) identity)) vs)))
+        def-key      (into {} (for [[mname vs] defs-by-ns, nm (keys vs)] [[mname nm] (op-id mname nm)]))
+        refers       (reference-graph attributed by-key def-key (var-owner var-definitions))
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
         ;; (the triple is the same), and a namespace must not list it twice among its members
         sats-by-ns   (group-by :ns (distinct (vals by-marker)))
@@ -710,19 +769,23 @@
                                                       effs (cond-> (get op-effs [(str mname) (str (:name v))])
                                                              (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
-                                                      v effs (get calls oid) (get uses oid)
+                                                      v effs (get calls oid) (get uses oid) (get refers oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))
                                                      (with-source-digest
                                                        (get-in src-digests [:fn [(str mname) (str (:name v))]])
                                                        (get-in src-digests [:fn-read [(str mname) (str (:name v))]])))])
                                  sat-roots (for [{:keys [id surface dispatch]} (sats-by-ns (str mname))]
                                              [id (clj-method/extract-method
-                                                  id surface dispatch (get calls id))])
+                                                  id surface dispatch (get calls id) (get refers id) (get method-takes id))])
+                                 def-roots (for [[nm v] (defs-by-ns (str mname))
+                                                 :let [id (op-id mname nm)]]
+                                             [id (clj-operation/extract-definition v (get refers id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
                                                (clj-module/extract-module mname (mapv first members) (required (str mname))
-                                                                          (uses (str mname)))
+                                                                          (uses (str mname))
+                                                                          (mapv first def-roots) (refers (str mname)))
                                                (get-in src-digests [:ns (str mname)]))]
-                        :ops    members})]
+                        :ops    (concat members def-roots)})]
     {:roots (vec (concat (map :module per-module)
                          (mapcat :ops per-module)))}))

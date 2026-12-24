@@ -12,7 +12,7 @@
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.query :as cq]
             [fukan.common.extraction.clojure.method :refer [Method]]
-            [fukan.common.extraction.clojure.operation :refer [Fn]]
+            [fukan.common.extraction.clojure.operation :refer [Def Fn]]
             [fukan.common.vocab.code.module :as module :refer [Module]]))
 
 ;; ── the FACT vocabulary: a Clojure namespace ─────────────────────────────────
@@ -36,9 +36,17 @@
    top-level registration, a method supplying another namespace's multimethod. No function calls
    them there, so `:calls` cannot say it, and without it what the namespace does through such a form
    is read by nobody. It IS in the digest: a verdict on the namespace that was reached before the
-   relation existed did not read those functions, and is not current."
+   relation existed did not read those functions, and is not current.
+
+   `:defines` names the vars it defines that are no functions, and `:refers` what its remaining forms
+   do: a registration run when it loads. A `Def` is no `:child`, because membership is of what a
+   design can declare and a `Def` realizes nothing. Both are in no digest, for the reason
+   `:requires` is not. A law reads `:refers`, which is what a form names in any namespace, function or
+   not; `:uses` is what a judgement of this one must read besides."
   {:child    [:* Fn Method]
    :uses     [:* Fn]
+   :defines  [:* {:digest false} Def]
+   :refers   [:* {:digest false} Def Fn]
    :requires [:* {:digest false} Ns]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
@@ -210,10 +218,14 @@
    natural-key ids) via `:child`, requiring the namespaces `required` (theirs, which are their
    names), and using in its own forms the private functions `used` (theirs) — `substrate/Ref`s the
    assembler resolves to the roots.
+   `def-ids` are the definitions it holds that are no functions (`:defines`), `refer-ids` what its
+   other forms name (`:refers`).
    Provenance (`:val/extracted`) is stamped by the BUILD at the merge (`substrate/stamp-stratum`), not here."
-  [mname op-ids required used]
+  [mname op-ids required used def-ids refer-ids]
   (sub/->InstanceValue ::Ns (str mname) nil nil
                        (cond-> [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
                                 {:rk :requires :card :many :targets (mapv sub/->Ref required)}]
-                         (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)}))
+                         (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)})
+                         (seq def-ids)   (conj {:rk :defines :card :many :targets (mapv sub/->Ref def-ids)})
+                         (seq refer-ids) (conj {:rk :refers :card :many :targets (mapv sub/->Ref refer-ids)}))
                        false))

@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 792,
-   :rows 160285,
+   :queries 808,
+   :rows 184305,
    :held 28,
-   :held-rows 73058,
-   :laws {"held" 359},
+   :held-rows 80289,
+   :laws {"held" 368},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -80,13 +80,16 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
    :queries 14189,
-   :rows 153113,
+   :rows 153161,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -156,13 +159,16 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
    :queries 264,
-   :rows 99724,
+   :rows 99772,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -232,13 +238,16 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "ccd07f177c9cfc9b",
-   :queries 173,
-   :rows 241677,
+   :queries 178,
+   :rows 281497,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -308,7 +317,10 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -379,11 +391,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "5933f19bd3fa98c5",
-   :queries 594,
-   :rows 188528,
+   :answer "02e5ae174bad3862",
+   :queries 599,
+   :rows 202829,
    :held 32,
-   :held-rows 64903,
+   :held-rows 72134,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -440,4 +452,7 @@
     "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
    {:fukan "f7ef4b312ccb",
     :reason
-    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]}}
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
+   {:fukan "74748b379cd5",
+    :reason
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]}}

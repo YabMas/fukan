@@ -156,7 +156,16 @@ structure substrate **is** the model (no separate model-map).
   (`fabric-digest-current`), so no recorded judgement went stale when docstrings left digests.
   A slot declared `{:digest false}` keeps its relations out of both digests
   (`substrate/undigested-slots`): an extracted namespace's `:requires`, which its
-  `:digest/source` covers already.
+  `:digest/source` covers already. So too what code reads by NAME rather than calls
+  (2026-12-24): a `Def` per var that is no function, `Ns :defines` over them, and `:refers` on
+  `Fn`/`Method`/`Def`/`Ns` — so a function kept in a table or passed as a value is reached too, by
+  `(reaches ?a ?b)`: calls and names, any number of steps, always forward. A `Def` is no `:child` of
+  its namespace, so the law that every member is declared does not ask for it.
+  So too what a function's positional parameters are CALLED: `:takes` on `Fn` and `Method`, each a
+  `Parameter`, a value holding the name, so every function taking a `conn` takes the one node. A
+  signature says what kind of thing an argument is; a project that keeps one name for one thing
+  can hold a law to WHICH thing it is. A destructured parameter has no name, so neither it nor what
+  is taken out of it is there.
   CLAUSES ON ELEMENTS (step 4): a slot marked `{:enclosing :fill}` makes a NESTED instance of its
   sort ENCLOSED — owned by the instance whose form it is written in, which fills that slot (and
   `{:enclosing :default}` slots left unwritten, as `[enclosing]`) — never routed into a slot of its

@@ -17,6 +17,8 @@
    The generic `Operation` structure — pure, language-neutral identity — lives in
    `fukan.common.vocab.code.operation`."
   (:require [fukan.canvas.core.substrate :as sub]
+            [clojure.string :as str]
+            [clojure.tools.reader :as reader]
             [fukan.canvas.core.structure :as s :refer [defstructure defrelation]]
             [fukan.cozo.query :as cq]
             [fukan.common.typing.malli :refer [Schema]]
@@ -24,6 +26,50 @@
             [fukan.common.vocab.code.operation :as operation :refer [Operation]]))
 
 ;; ── the FACT vocabulary: a Clojure function ──────────────────────────────────
+(defstructure ^:value Parameter
+  "The name one positional parameter is written under: a value, so every function taking a `conn`
+   takes the one node, and a law starts from the name."
+  {:value :string})
+
+(def ^:private parameter-tag
+  "The Parameter value tag, used through the same canonical value-construction path as Schema."
+  ::Parameter)
+
+(defn parameters
+  "The names written in the parameter vectors `arities`, each once, in order. A destructured
+   parameter has no name of its own, and what it takes out of a map was not handed over under one,
+   so neither is here; nor is `_`, or the rest of the arguments. `x :- T` is `x`."
+  [arities]
+  (into []
+        (comp (mapcat (fn [params]
+                        (loop [[p & more] (take-while #(not= '& %) params), names []]
+                          (cond
+                            (nil? p) names
+                            (= :- (first more)) (recur (drop 2 more) (conj names p))
+                            :else (recur more (conj names p))))))
+              (filter simple-symbol?)
+              (map str)
+              (remove #(str/starts-with? % "_"))
+              (distinct))
+        arities))
+
+(defn- read-parameters
+  "One parameter vector as clj-kondo spells it (`:arglist-strs`), as data: nil for one that will
+   not read. Only its symbols matter, so an alias is read as the name it is written under."
+  [spelled]
+  (try
+    (binding [reader/*alias-map* identity, reader/*read-eval* false
+              reader/*data-readers* (fn [tag] #(tagged-literal tag %))]
+      (reader/read-string spelled))
+    (catch Exception _ nil)))
+
+(defn parameter-clause
+  "The `:takes` clause for the parameters `names`, or nil for none."
+  [names]
+  (when (seq names)
+    {:rk :takes :card :many
+     :targets (mapv #(s/value-literal->iv parameter-tag %) names)}))
+
 (defstructure Fn
   "The Clojure realization of an Operation — an EXTRACTED function (`defn`/`defn-`/`defmulti`), stamped
    by the build. Carries the same input/output/effect shape as the design `Operation` (so the two agree
@@ -35,11 +81,24 @@
 
    `:uses` names the private functions it reaches without calling them: through a value of its
    namespace that holds them, as a table of handlers does. It is no call — a law over the call graph
-   reads `:calls` alone — but what the function does goes through it."
+   reads `:calls` alone — but what the function does goes through it, so a judgement of it reads
+   them too. It follows any chain of values, within the namespace, and it IS in the digest.
+
+   `:refers` names the definitions its body does that are no functions (`Def`): a value it reads, a
+   schema its signature is written in. It is no call either, and unlike `:uses`
+   it is what the body itself names, one step and in any namespace: the relation a law reads
+   (`reaches`). It is in no digest: the function's `:digest/source` is taken over the text that names
+   them, so a verdict traced before the relation was extracted stays current.
+
+   `:takes` names its positional parameters, over all its arities. A signature says what KIND of
+   thing an argument is, and a project that keeps one name for one thing says there WHICH: the
+   connection, the clock, the caller. It is in no digest either, for the same reason."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
    :uses         [:* Fn]                         ; private functions reached through a value it reads
+   :refers       [:* {:digest false} Def]        ; the values, schemas and types it names
+   :takes        [:* {:digest false} Parameter]  ; the names of its positional parameters
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)
@@ -236,9 +295,12 @@
    dialect via `s/value-literal->iv` — the queryable form the adherence comparator reads. The function's
    own natural-key id (`\"ns/op\"`) is the root id the caller assigns.
 
+   `refer-ids` are those of the definitions it names that are no functions (`:refers`, the same way).
+   What it `:takes` is read from the parameter vectors clj-kondo reports.
+
    `inline-sig` is the signature the function's own FORM writes inline (`inline-signature`), for a
    definition clj-kondo's metadata cannot carry one for. An explicit `:malli/schema` wins."
-  [v effs call-ids used-ids inline-sig]
+  [v effs call-ids used-ids refer-ids inline-sig]
   (let [sig     (or (:malli/schema (:meta v)) inline-sig)
         ;; `:=>` (or malli's flat `:->`) is one arity, `:function` several — all are function
         ;; types and all are stored whole. Anything else on `:malli/schema` (a project
@@ -254,6 +316,7 @@
                   (try (s/value-literal->iv schema-tag sig)
                        (catch clojure.lang.ExceptionInfo _ nil)))
         unread? (and fn-sig? (nil? sig-iv))
+        params  (parameters (keep read-parameters (:arglist-strs v)))
         fn-sig? (some? sig-iv)]
     (sub/->InstanceValue ::Fn (str (:name v)) nil
                          (cond-> {:val/private (boolean (:private v))}
@@ -270,5 +333,42 @@
                            (seq call-ids) (conj {:rk :calls :card :many
                                                  :targets (mapv sub/->Ref call-ids)})
                            (seq used-ids) (conj {:rk :uses :card :many
-                                                 :targets (mapv sub/->Ref used-ids)}))
+                                                 :targets (mapv sub/->Ref used-ids)})
+                           (seq params) (conj (parameter-clause params))
+                           (seq refer-ids) (conj {:rk :refers :card :many
+                                                  :targets (mapv sub/->Ref refer-ids)}))
                          false)))
+
+;; ── the FACT vocabulary: what a namespace defines that is no function ─────────
+;; Here rather than in a file of its own because it and `Fn` name each other: a function reads a
+;; value, and a value holds functions.
+(defstructure Def
+  "A var a namespace defines that is no function: a `def` or `defonce`, a schema, a table of
+   handlers, a protocol, a record. It realizes nothing the design declares, so it corresponds to
+   nothing and no law asks for its Operation. What it adds is the part of the code graph that is not
+   a call: state held in a var is reached by naming it, and a function put in a table is reached
+   through the table.
+
+   `:refers` names what its own form does, functions among them. Like `Fn`'s it is in no digest: the
+   text is its namespace's own, which the namespace's `:digest/source` covers."
+  {:refers [:* {:digest false} Def Fn]})
+
+(defrelation :reaches
+  "?a gets to ?b by calls and by what the code between them names: a call, a value read, a function
+   held in a value. Every body steps along stored edges from what already gets to ?b, so a query that
+   binds ?b derives only that; left open at both ends it is the closure of the whole graph."
+  [?a ?b]
+  [(calls ?a ?b)]
+  [(refers ?a ?b)]
+  [(reaches ?m ?b) (calls ?a ?m)]
+  [(reaches ?m ?b) (refers ?a ?m)])
+
+(defn extract-definition
+  "Build an extracted `Def` InstanceValue from a clj-kondo var-definition `v` that defines no
+   function, and `refer-ids`, the natural-key ids of the functions and definitions its form names."
+  [v refer-ids]
+  (sub/->InstanceValue ::Def (str (:name v)) nil nil
+                       (cond-> []
+                         (seq refer-ids) (conj {:rk :refers :card :many
+                                                :targets (mapv sub/->Ref refer-ids)}))
+                       false))

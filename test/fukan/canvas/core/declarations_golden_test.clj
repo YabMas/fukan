@@ -581,7 +581,13 @@
 ;; rule they share, with its closure pair.
 ;; 2026-12-24 (a value read counts in its reader): terms 313→314, the substrate rule
 ;; `(digest-before ?n ?d)` — one body over the stored `:digest/before`.
-(def ^:private golden-terms {:count 314 :hash 310869865})
+;; 2026-12-24 (a value is read by name): `Def` joins the Clojure facts, with `:refers` on `Fn`,
+;; `Method`, `Def` and `Ns`, and `Ns :defines`. Terms 314→327, all additions: `Def`'s kind rule, the
+;; `refers` and `defines` slot rules with their closures (+6), and `reaches` with its closure (+6).
+;; 2026-12-24 (a parameter has a name): `Parameter` joins the Clojure facts, with `:takes` on `Fn` and
+;; `Method`. Terms 327→332, all additions: `Parameter`'s kind rule and how a value corresponds to
+;; itself, and the `takes` slot rule with its closure pair.
+(def ^:private golden-terms {:count 332 :hash 1896285942})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -618,7 +624,11 @@
 ;; `Ns :requires`.
 ;; 2026-12-24 (code reached without a call): laws 133→135, the target-type checks of `Fn :uses` and
 ;; `Ns :uses`.
-(def ^:private golden-laws  {:count 135 :hash -1973398744})
+;; 2026-12-24 (a value is read by name): laws 135→140, all additions — the target-type checks of
+;; the four `:refers` slots and of `Ns :defines`.
+;; 2026-12-24 (a parameter has a name): laws 140→144, all additions (the rest hash as before) — the
+;; target-type checks of the two `:takes` slots, and `Parameter`'s own value, there and a string.
+(def ^:private golden-laws  {:count 144 :hash -1037097517})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

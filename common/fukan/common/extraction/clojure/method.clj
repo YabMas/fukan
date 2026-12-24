@@ -23,7 +23,7 @@
    contributes its fact-side edges to."
   (:require [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.common.extraction.clojure.operation :refer [Fn]]
+            [fukan.common.extraction.clojure.operation :as operation :refer [Def Fn Parameter]]
             [fukan.common.vocab.code.module :refer [Module]]
             [fukan.common.vocab.patterns.fulfilment :refer [Fulfilment]]))
 
@@ -35,7 +35,9 @@
    it costs. A method is a member of the namespace that WRITES it, not of the one that owns the
    surface — that asymmetry is the entire point of the word."
   {:fulfils Fn                  ; the surface, labelled on the edge with the dispatch value
-   :calls   [:* Fn]}            ; the ACTUAL calls its body makes (the same relation `Fn` feeds)
+   :calls   [:* Fn]             ; the ACTUAL calls its body makes (the same relation `Fn` feeds)
+   :refers  [:* {:digest false} Def] ; the values, schemas and types its body names (as `Fn`'s)
+   :takes   [:* {:digest false} Parameter]} ; the names of its positional parameters (as `Fn`'s)
 
   ;; ── the correspondence's TEETH, at the FULFILMENT altitude ──────────────────────────────────
   ;; Rides `Method` for the reason the other five ride `Ns`/`Fn`: `correspond` lowers exclusively
@@ -128,7 +130,9 @@
   "Build an extracted `Method` InstanceValue (the fact twin of a design Fulfilment) from its
    natural-key id `mid`, the id of the `Fn` it implements, the `dispatch` value as clj-kondo
    spells it, and `call-ids` — the natural-key ids of the functions its body calls (a `:calls`
-   clause of `substrate/Ref`s, resolved by the assembler like an authored ref).
+   clause of `substrate/Ref`s, resolved by the assembler like an authored ref). `refer-ids` are
+   those of the definitions it names that are no functions (`:refers`), `params` the names of its
+   parameters (`operation/parameters`).
 
    `mid` is also the NAME. A satisfier has no simple name of its own — it is identified by the
    triple, and nothing calls it — so the key is the only label a finding can carry.
@@ -136,11 +140,14 @@
    The dispatch value rides the `:fulfils` edge as its `:rel/label` rather than a slot on the
    node, because it is a property of the SUPPLY relation and not of the supplier: it is what
    selects this method for that surface."
-  [mid surface-id dispatch call-ids]
+  [mid surface-id dispatch call-ids refer-ids params]
   (sub/->InstanceValue ::Method mid nil nil
                        (cond-> [{:rk :fulfils :card :one
                                  :targets [(sub/->Ref surface-id)]
                                  :labels  [dispatch]}]
                          (seq call-ids) (conj {:rk :calls :card :many
-                                               :targets (mapv sub/->Ref call-ids)}))
+                                               :targets (mapv sub/->Ref call-ids)})
+                         (seq params) (conj (operation/parameter-clause params))
+                         (seq refer-ids) (conj {:rk :refers :card :many
+                                                :targets (mapv sub/->Ref refer-ids)}))
                        false))
