@@ -162,8 +162,9 @@
 
 (defn- read-board
   "The reading of `files` (`{path text}`) under a design of `shop.board`, its `step`, `title` and
-   `page`, each with one claim reading it: `{:digests :fp {claim footprint} :stake (fn [id…] claims)}`."
-  [files]
+   `page`, each with one claim reading it, over the ledger `records`:
+   `{:digests :before (`:digests-with-doc`) :held #{claim whose newest valid verdict holds} :fp {claim footprint} :stake (fn [id…] claims)}`."
+  [files & [records]]
   (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-board-" (System/nanoTime))) .mkdirs)
         src (io/file dir "src")
         _   (doseq [[p t] files] (let [f (io/file src p)] (io/make-parents f) (spit f t)))
@@ -173,11 +174,13 @@
                             :slots {:owner id :reads [id] :kind "guarantee" :source "judged"}}])
         dsg (facts-file (vec (concat (el "board" "shop.board") (el "step" "shop.board/step")
                                      (el "title" "shop.board/title") (el "page" "shop.board/page"))))
-        ldg (doto (io/file dir "ledger.edn") (spit ""))
+        ldg (doto (io/file dir "ledger.edn") (spit (str/join "\n" (map pr-str records))))
         db  (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
                              :facts {"design" [(str dsg)]}})
         rep (liveness/report db {:code? true})]
     {:digests (:digests rep)
+     :before  (:digests-with-doc rep)
+     :held    (f/names db :holds)
      :fp      (into {} (keep (fn [n] (when (:footprint n) [(:node n) (set (:footprint n))]))) (:nodes rep))
      :stake   (fn [& ids] (set (map :claim (:claims (liveness/at-stake db (vec ids))))))}))
 
@@ -220,6 +223,45 @@
     (is (= #{"title" "shop.board/title"} (fp "title-holds"))
         "a claim on one function reads neither its namespace's own forms nor the public one it calls")
     (is (= #{"step" "shop.board/step" "shop.board/opened"} (fp "step-holds")))))
+
+(defn- paged
+  "`shop.board` whose `page` reads `limit` through another value, and `other` not at all."
+  [limit other]
+  {"shop/board.clj" (str "(ns shop.board)\n(def ^:private limit " limit ")\n"
+                         "(def bounds {:max limit})\n(def other " other ")\n"
+                         "(defn page [n] (< n (:max bounds)))\n"
+                         "(defn step [n] (inc n))\n(defn title [] \"t\")\n")})
+
+(deftest a-function-is-read-with-the-values-it-reads
+  (let [d     (fn [r i] (get-in r [:digests i]))
+        was   (read-board (paged 10 1))
+        limit (read-board (paged 20 1))
+        other (read-board (paged 10 2))]
+    (is (not= (d was "shop.board/page") (d limit "shop.board/page"))
+        "a value it reads, through another value, is part of what a function does")
+    (is (= (d was "shop.board/step") (d limit "shop.board/step")) "and of no function that does not read it")
+    (is (= (d was "shop.board/page") (d other "shop.board/page")) "nor is a value it does not read")))
+
+(deftest a-verdict-from-before-values-counted-stays-valid
+  (let [was     (read-board (paged 10 1))
+        before  (:before was)
+        verdict (fn [digests] {:id "v" :subject "page-holds" :aspect :truth :verdict :holds :by "test" :at (f/at 1)
+                               :trace (vec (for [i (sort (conj (get-in was [:fp "page-holds"]) "page-holds"))]
+                                             [i (digests i)]))})
+        old     (verdict #(or (before %) (get-in was [:digests %])))
+        new     (verdict (:digests was))
+        held?   (fn [files record] (contains? (:held (read-board files [record])) "page-holds"))]
+    (is (some? (before "shop.board/page")) "a function that reads a value keeps the digest it had without it")
+    (is (nil? (before "shop.board/step")) "one that reads none has the one digest")
+    (testing "a verdict traced at the digest without the values is current"
+      (is (held? (paged 10 1) old))
+      (is (held? (paged 20 1) old) "and stays so when a value changes: it never read one"))
+    (testing "and lapses when the function itself changes"
+      (is (not (held? (update (paged 10 1) "shop/board.clj" str/replace "(< n" "(<= n") old))))
+    (testing "a verdict written now is traced at the values too, and lapses when one changes"
+      (is (held? (paged 10 1) new))
+      (is (held? (paged 10 2) new))
+      (is (not (held? (paged 20 1) new))))))
 
 (deftest changed-code-puts-at-stake-what-it-realizes
   (let [dir  (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-stake-" (System/nanoTime))) .mkdirs)

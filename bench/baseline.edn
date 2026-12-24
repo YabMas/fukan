@@ -3,7 +3,7 @@
   {:exit 0,
    :answer "6215d87fcc49224a",
    :queries 792,
-   :rows 160283,
+   :rows 160285,
    :held 28,
    :held-rows 73058,
    :laws {"held" 359},
@@ -77,7 +77,10 @@
     "region prefixes are looked up: check holds the claimable relation, and region-claims' own digest moved"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]},
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -150,7 +153,10 @@
     "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]},
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -223,13 +229,16 @@
     "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]},
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "ccd07f177c9cfc9b",
    :queries 173,
-   :rows 241675,
+   :rows 241677,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -296,13 +305,16 @@
     "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own; nothing else moves"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]},
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "2879de87a3c71168",
-   :queries 596,
-   :rows 187867,
+   :answer "727e99abd113a91c",
+   :queries 597,
+   :rows 189136,
    :held 32,
    :held-rows 64993,
    :laws {"fired" 5, "held" 158},
@@ -360,13 +372,16 @@
     "a slot declared {:digest false} is in no digest, and Ns :requires is one: every namespace's digest is again what it was before :requires was extracted, so the liveness answers move by those and by Ns's own. This entry was not run when #104 to #106 landed (CI skips it), so its 10 more queries, 14 rows and one held row are theirs: liveness-base, which was, costs the same before and after this change"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]},
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "2a05056f1b48798f",
-   :queries 593,
-   :rows 187259,
+   :answer "5933f19bd3fa98c5",
+   :queries 594,
+   :rows 188528,
    :held 32,
    :held-rows 64903,
    :laws {"held" 163},
@@ -422,4 +437,7 @@
     "region prefixes are looked up: check holds the claimable relation, and region-claims' own digest moved"}
    {:fukan "b4b56497e8cf",
     :reason
-    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}]}}
+    "a function or namespace names the private functions it uses without calling them (:uses): one more relation with its two type laws, more rows extracted, and the digests of the functions and namespaces it adds to; check, elements and describe answer the same. nido/liveness also takes up the region-claims digest of #109, which was accepted without this entry"}
+   {:fukan "f7ef4b312ccb",
+    :reason
+    "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}]}}

@@ -84,11 +84,12 @@
 
 (defn- node-digests
   "`{identity #{digest}}` of every node of `db`, or of those named in `ids`: the digests a record
-   tracing the node may name and be current — its own, and its digest with its docstring where it
-   has one apart (`fabric-digest-current`)."
+   tracing the node may name and be current — its own, its digest with its docstring where it has
+   one apart, and its digest before its source digest took in more (`fabric-digest-current`)."
   ([db] (reduce (fn [m [i d]] (update m i (fnil conj #{}) d)) {}
                 (concat (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/self ?d]] db)
-                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/with-doc ?d]] db))))
+                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/with-doc ?d]] db)
+                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/before ?d]] db))))
   ([db ids] (select-keys (node-digests db) ids)))
 
 (defn- with-ledger
@@ -183,10 +184,11 @@
                   :let [before (mapv (fn [r] (let [[k to] (:rel/to r)]
                                                (if-let [o (back to)] (assoc r :rel/to [k o]) r)))
                                      rs)
-                        n      (dissoc n :digest/self :digest/with-doc)
+                        n      (dissoc n :digest/self :digest/with-doc :digest/before)
                         now    (assemble/node-digest n rs)]]
               [id (into {} (for [d (distinct [(assemble/node-digest n before)
-                                              (assemble/node-digest n before {:doc? true})])
+                                              (assemble/node-digest n before {:doc? true})
+                                              (assemble/node-digest n before {:before? true})])
                                  :when (not= d now)]
                              [d now]))])))))
 
@@ -301,7 +303,9 @@
   "`{identity digest}` of each node `digests` names whose digest WITH its docstring differs from its
    own — the digest a record traced before docstrings left digests names, which the fabric reads as
    current as the node's own (`fabric-digest-current`). Only those nodes, so the answer stays
-   small: a node absent here is current at its `digests` value alone."
+   small: a node absent here is current at its `digests` value alone. Beside them, for a function
+   whose source digest took in more of its source, the digest it had before (`digest-before`),
+   which is as current: no node has both, since a function carries no docstring here."
   [db]
   (into {}
         (concat (q db '[:find ?i ?d :in $ % :where [?n :digest/with-doc ?d] [?n :entity/id ?i]
@@ -337,6 +341,7 @@
         ;; queries for all of them, not three a node (`ent`)
         id-of    (if code? (into {} (q db '[:find ?n ?i :in $ % :where [?n :entity/id ?i]])) {})
         digest-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/self ?d]])) {})
+        before-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/before ?d]])) {})
         computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
         instance-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
         generics (q db '[:find ?g ?h :in $ % :where (fabric-generic-holder ?g ?h)])
@@ -566,7 +571,9 @@
                                 [(id-of x) d])))
      ;; a trace at one of these is as current as one at `:digests`: what a harness comparing a
      ;; record's trace with this reading reads beside it
-     :digests-with-doc (digests-with-doc db)}))
+     :digests-with-doc (merge (digests-with-doc db)
+                              (into {} (for [x (distinct (mapcat val prints)) :let [d (before-of x)] :when d]
+                                         [(id-of x) d])))}))
 
 ;; ── what a change puts at stake (doc/STACK.md §8) ───────────────────────────
 ;; Changed element → claims at stake → the arguments resting on them → what those arguments serve →

@@ -76,6 +76,15 @@
    (`fabric-digest-current`), and records age onto `:digest/self` as they are written again."
   :digest/with-doc)
 
+(def ^:private before-attr
+  "Where a node's EARLIER digest is stored: the one it had before its producer took in more of its
+   source. A producer that widens `:digest/source` hands the narrower one along as
+   `:digest/source-before`, and this is the node's digest with that in its place. A record traced
+   at it read everything the digest then covered and none of that has moved, so it is current
+   (`fabric-digest-current`); one written now is traced at `:digest/self` and moves with the rest
+   too. So widening what a digest covers asks nothing to be judged again."
+  :digest/before)
+
 ;; ── the content digest: the one function that says what a node's content is ──
 
 (defn- canonical-value
@@ -119,10 +128,10 @@
   [node]
   (s/statement-sort? (:structure/of node)))
 
-(defn ^{:malli/schema [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean]]]] :string]}
+(defn ^{:malli/schema [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean] [:before? {:optional true} :boolean]]]] :string]}
   node-digest
   "The SHA-256, as lowercase hex, of one node's CONTENT: every attribute `node` holds except its
-   `:entity/id`, its own `:digest/self` and `:digest/with-doc` (a `:digest/source` counts) and —
+   `:entity/id`, its own `:digest/self`, `:digest/with-doc` and `:digest/before` (a `:digest/source` counts) and —
    unless its sort is a statement sort — its `:entity/doc`, and its outgoing `rels`, each counted
    once per `:rel/id` by every attribute it holds except `:rel/id` and `:rel/from` — but those of a
    slot declared `{:digest false}` (`substrate/undigested-slot?`), which counts nowhere.
@@ -131,7 +140,10 @@
    digest and asks nothing to be judged again. A statement sort's docstring is the exception
    because it is not presentation — a claim's docstring is its statement. `{:doc? true}` counts
    the docstring whatever the sort: the digest as it was before docstrings left digests, which the
-   build stores beside the digest where the two differ (`with-doc-attr`).
+   build stores beside the digest where the two differ (`with-doc-attr`). `{:before? true}` counts
+   the `:digest/source-before` a producer handed along in place of its `:digest/source`, and
+   otherwise that attribute counts nowhere: the digest as it was before the source digest took in
+   more (`before-attr`).
 
    A relation's target counts by its id, so a node's digest moves with what it holds and not
    with what the nodes it points at hold — except that a `^:value` target's id IS its content.
@@ -139,9 +151,11 @@
    one a reader recomputes from the stored datoms. The one function that computes a node's
    digest."
   ([node rels] (node-digest node rels {}))
-  ([node rels {:keys [doc?]}]
-  (let [sb (StringBuilder.)]
-    (put! sb (canonical-attrs node (cond-> #{:entity/id digest-attr with-doc-attr}
+  ([node rels {:keys [doc? before?]}]
+  (let [sb   (StringBuilder.)
+        node (cond-> node (and before? (:digest/source-before node))
+                          (assoc :digest/source (:digest/source-before node)))]
+    (put! sb (canonical-attrs node (cond-> #{:entity/id digest-attr with-doc-attr before-attr :digest/source-before}
                                      (not (or doc? (doc-counts? node))) (conj :entity/doc))
                               false))
     (doseq [r (sort (map #(canonical-attrs % #{:rel/id :rel/from} true)
@@ -156,17 +170,20 @@
 (defn ^{:malli/schema [:=> [:cat :map [:vector :map]] :map]}
   stamped
   "`node` carrying its `:digest/self` (`node-digest` over it and its outgoing `rels`) and, where
-   that leaves a docstring out, its `:digest/with-doc` too — always computed here, a digest the
+   that leaves a docstring out, its `:digest/with-doc`, and where its producer widened its source
+   digest, its `:digest/before` — always computed here, a digest the
    map arrived with replaced, never trusted."
   [node rels]
-  (let [n (dissoc node digest-attr with-doc-attr)
+  (let [n (dissoc node digest-attr with-doc-attr before-attr)
         d (node-digest n rels)]
     (cond-> (assoc n digest-attr d)
       (and (:entity/doc n) (not (doc-counts? n)))
-      (assoc with-doc-attr (node-digest n rels {:doc? true})))))
+      (assoc with-doc-attr (node-digest n rels {:doc? true}))
+      (:digest/source-before n)
+      (assoc before-attr (node-digest n rels {:before? true})))))
 
 (defn- stamp-digests
-  "Every node map in `nodes` carrying `:digest/self` (and `:digest/with-doc`, `stamped`) — over the
+  "Every node map in `nodes` carrying `:digest/self` (and `:digest/with-doc` and `:digest/before`, `stamped`) — over the
    map and its outgoing relations among `rels`, always computed here (a `:digest/self` the map arrived with is
    replaced, never trusted), taken once per id: the maps one id is emitted as (a `^:value` met many
    times, the inline children it carries) are one node's, and are merged into one."
@@ -174,8 +191,8 @@
   (let [out (group-by (comp second :rel/from) rels)
         by-id (reduce (fn [m n] (update m (:entity/id n) merge n)) {} nodes)
         digests (memoize (fn [id] (select-keys (stamped (by-id id) (get out id []))
-                                               [digest-attr with-doc-attr])))]
-    (mapv #(merge (dissoc % digest-attr with-doc-attr) (digests (:entity/id %))) nodes)))
+                                               [digest-attr with-doc-attr before-attr])))]
+    (mapv #(merge (dissoc % digest-attr with-doc-attr before-attr) (digests (:entity/id %))) nodes)))
 
 (defn ^{:malli/schema [:=> [:cat [:vector :any]] :any]}
   emit-instances

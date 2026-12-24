@@ -23,6 +23,8 @@
    whether a node moved. `(digest-with-doc ?n ?d)` reads the digest WITH its docstring, which the
    build stores only for a node whose own digest leaves a docstring out
    (`assemble/node-digest`) — what a record traced before docstrings left digests names.
+   `(digest-before ?n ?d)` reads the digest a node had before its producer's source digest took in
+   more, stored only for a node it did so for.
 
    Every rule here is ONE body over stored attributes, so the query compiler inlines each at its
    call site rather than emitting a rule (a rule is a view, and a view has no key).
@@ -37,4 +39,5 @@
     [(identity ?n ?id) [?n :entity/id ?id]]
     [(digest ?n ?d) [?n :digest/self ?d]]
     [(digest-with-doc ?n ?d) [?n :digest/with-doc ?d]]
+    [(digest-before ?n ?d) [?n :digest/before ?d]]
     [(design ?n) [?n :structure/of ?_k] (not [?n :val/extracted true])]])

@@ -579,7 +579,9 @@
 ;; against every namespace. Terms unchanged in number: its body alone moves the hash.
 ;; 2026-12-24 (code reached without a call): `Fn` and `Ns` gained `:uses`. Terms 310→313: the slot
 ;; rule they share, with its closure pair.
-(def ^:private golden-terms {:count 313 :hash -835963925})
+;; 2026-12-24 (a value read counts in its reader): terms 313→314, the substrate rule
+;; `(digest-before ?n ?d)` — one body over the stored `:digest/before`.
+(def ^:private golden-terms {:count 314 :hash 310869865})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether

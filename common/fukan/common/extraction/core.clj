@@ -21,6 +21,7 @@
    extractor. clj-kondo is the wheel we don't reinvent."
   (:require [clj-kondo.core :as kondo]
             [clojure.java.io :as io]
+            [clojure.set :as set]
             [clojure.string :as str]
             [clojure.tools.reader :as reader]
             [clojure.tools.reader.reader-types :as reader-types]
@@ -579,6 +580,39 @@
     {:ns (:from m) :name (:name m) :filename (:filename m)
      :row (:line e) :col (:column e) :end-row (:end-line e) :end-col (:end-column e)}))
 
+(defn- read-values
+  "The defining forms of the values each function reads, as forms of that function — what
+   `source-digests` takes, as `own-methods` gives it the methods. A value is no node, so a change to
+   one — a limit, a table — would otherwise be seen only by who reads the whole namespace. `names`
+   are the rows of `own-names`, `within` is `values-within` over them, `id->key` the `[ns name]` of a
+   function id. Every form of a function that reads one is given, its own among them, so a digest
+   over them (`definition-digests`) is that function's text with its values'."
+  [var-defs names within id->key]
+  (let [forms (group-by (juxt (comp str :ns) (comp str :name)) var-defs)
+        read  (reduce (fn [m {:keys [holder reads]}]
+                        (cond-> m (and holder reads) (update holder (fnil into #{}) (within reads))))
+                      {} names)]
+    (for [[id vs] read
+          :let [k (id->key id)]
+          form (concat (forms k) (mapcat forms vs))]
+      (assoc form :ns (first k) :name (second k)))))
+
+(defn- definition-digests
+  "`{[ns-string name-string] digest}` — the SHA-256 of each name's defining forms among `var-defs`,
+   in filename then source order, each once, read from `lines` (file → its lines)."
+  [var-defs lines]
+  (into {} (for [[k vs] (group-by (juxt (comp str :ns) (comp str :name)) var-defs)
+                 ;; EVERY defining form of one name (a `.cljc`'s reader-conditional
+                 ;; branches, a redefinition) in source order, each once — a `.cljc` form both
+                 ;; languages report is one text
+                 :let [ts (->> vs
+                               (map (fn [v] [[(:filename v) (:row v) (:col v)] v]))
+                               (into (sorted-map))
+                               vals
+                               (keep #(some-> (lines (:filename %)) (form-text %) definition-text)))]
+                 :when (seq ts)]
+             [k (text-digest (str/join "\u0000" ts))])))
+
 (defn- source-digests
   "`{:fn {[ns-string name-string] digest} :ns {ns-string digest}}` — the SHA-256 of each var's
    defining forms (every one of `var-defs` under its name, whatever macro wrote it — a multimethod's
@@ -587,25 +621,19 @@
    (several files, as a `.clj` beside a `.cljs`, hashed in filename order). Positions order the
    texts but are not hashed, so editing one function's body moves exactly that function's digest
    — not its namespace's, which moves with what the namespace requires, the forms it holds outside
-   every function, and (through the node's own digest) which functions it holds."
-  [namespace-definitions var-defs fn-defs]
+   every function, and (through the node's own digest) which functions it holds.
+
+   `:fn-read` is the same for each function that reads a value of its namespace, over its forms and
+   those values' (`read-defs`, from `read-values`): what the function's text is to a judge of it."
+  [namespace-definitions var-defs fn-defs read-defs]
   (let [texts (memoize (fn [file] (try (slurp file) (catch Exception _ nil))))
         lines (memoize (fn [file] (some-> (texts file) (str/split #"\n" -1) vec)))
         files (reduce (fn [m {:keys [name filename]}] (update m (str name) (fnil conj #{}) filename))
                       {}
                       (concat namespace-definitions
                               (map (fn [v] {:name (:ns v) :filename (:filename v)}) var-defs)))]
-    {:fn (into {} (for [[k vs] (group-by (juxt (comp str :ns) (comp str :name)) var-defs)
-                        ;; EVERY defining form of one name (a `.cljc`'s reader-conditional
-                        ;; branches, a redefinition) in source order, each once — a `.cljc` form both
-                        ;; languages report is one text
-                        :let [ts (->> vs
-                                      (map (fn [v] [[(:filename v) (:row v) (:col v)] v]))
-                                      (into (sorted-map))
-                                      vals
-                                      (keep #(some-> (lines (:filename %)) (form-text %) definition-text)))]
-                        :when (seq ts)]
-                    [k (text-digest (str/join "\u0000" ts))]))
+    {:fn (definition-digests var-defs lines)
+     :fn-read (definition-digests read-defs lines)
      :ns (let [fns (reduce (fn [m v] (update m (str (:ns v)) (fnil conj #{}) (str (:name v)))) {} fn-defs)]
            (into {} (for [[n fs] files
                           :let [ts (keep #(some-> (texts %) (own-text (get fns n #{}))) (sort fs))]
@@ -614,9 +642,15 @@
 
 (defn- with-source-digest
   "`iv` carrying `digest` as its `:digest/source` — a producer fact outside `:val/`, read by no law
-   and no print-dual, which the node's own `:digest/self` then covers."
-  [iv digest]
-  (cond-> iv digest (update :scalars assoc :digest/source digest)))
+   and no print-dual, which the node's own `:digest/self` then covers. Where `read` is given, the
+   digest over what the function reads as well, it is that one, and `digest` goes along as
+   `:digest/source-before`: what a record traced before values counted names, still current."
+  ([iv digest] (with-source-digest iv digest nil))
+  ([iv digest read]
+   (cond
+     (and digest read (not= digest read)) (update iv :scalars assoc :digest/source read :digest/source-before digest)
+     digest                               (update iv :scalars assoc :digest/source digest)
+     :else                                iv)))
 
 (defn extract-roots
   "The engine-agnostic extraction FACTS over the Clojure source under `paths`: `{:roots [[id
@@ -661,8 +695,10 @@
                                       var-definitions)
                                 (into {} (keep (fn [[m s]] (when (own-marker? m) [(:id s) (:surface s)]))) by-marker))
         within       (values-within names)
+        defining     (concat var-definitions (own-methods methods own-marker?))
         src-digests  (source-digests namespace-definitions
-                                     (concat var-definitions (own-methods methods own-marker?)) fn-defs)
+                                     defining fn-defs
+                                     (read-values defining names within (set/map-invert by-key)))
         uses         (own-uses names within
                                (into #{} (keep #(when (:private %) (op-id (:ns %) (:name %)))) fn-defs))
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
@@ -677,7 +713,8 @@
                                                       v effs (get calls oid) (get uses oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))
                                                      (with-source-digest
-                                                       (get-in src-digests [:fn [(str mname) (str (:name v))]])))])
+                                                       (get-in src-digests [:fn [(str mname) (str (:name v))]])
+                                                       (get-in src-digests [:fn-read [(str mname) (str (:name v))]])))])
                                  sat-roots (for [{:keys [id surface dispatch]} (sats-by-ns (str mname))]
                                              [id (clj-method/extract-method
                                                   id surface dispatch (get calls id))])
