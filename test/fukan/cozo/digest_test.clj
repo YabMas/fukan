@@ -261,6 +261,79 @@
       (is (not= (before "gen/f") (get (digest (str/replace body "inc" "dec")) "gen/f"))
           "and a change to what it does still moves it"))))
 
+(def ^:private anonymous-signatures
+  "Signatures each written with anonymous-function literals, by what they exercise."
+  {"%"                "[:=> [:cat [:fn #(pos? %)]] :int]"
+   "%1 %2"            "[:=> [:cat [:fn #(< %1 %2)]] :int]"
+   "%&"               "[:=> [:cat [:fn #(apply < %1 %&)]] :int]"
+   "several"          "[:=> [:cat [:fn #(pos? %)] [:fn #(neg? %)]] [:fn #(zero? %)]]"
+   "nested"           "[:=> [:cat [:map [:n [:vector [:maybe [:fn #(pos? %)]]]]]] :int]"
+   "properties"       "[:=> [:cat [:map {:gen/fmap #(assoc % :a 1)} [:a {:gen/fmap #(inc %)} :int]]] :int]"
+   "guard"            "[:=> [:cat :int] :int [:fn #(= (ffirst %) (second %))]]"
+   "several arities"  "[:function [:=> [:cat [:fn #(pos? %)]] :int] [:=> [:cat :int [:fn #(neg? %)]] :int]]"
+   "enclosed binding" "[:=> [:cat [:fn #(let [f (fn [x] (< x %))] (f 1))]] :int]"})
+
+(defn- anonymous-model
+  "The model extracted from one function per entry of `signatures` (name → the source text of its
+   `:malli/schema`), in that order."
+  [signatures]
+  (let [dir (str (java.nio.file.Files/createTempDirectory "fukan-anonymous"
+                                                          (make-array java.nio.file.attribute.FileAttribute 0)))]
+    (spit (str dir "/anon.clj")
+          (apply str "(ns anon)\n"
+                 (for [[nm sig] signatures] (str "(defn ^{:malli/schema " sig "} " nm " [& xs] xs)\n"))))
+    (build/model->cozo [] {:planes {"code" (:roots (tc/extract-roots [dir]))}})))
+
+(defn- all-digests [db]
+  (into {} (cq/q '[:find ?id ?d :in $ % :where (identity ?n ?id) (digest ?n ?d)] db (s/vocab-rules))))
+
+(defn- signature-id
+  "The identity of the signature function `nm` carries, which is its content."
+  [db nm]
+  (first (cq/q '[:find [?s ...] :in $ % ?id
+                 :where (identity ?f ?id) [?r :rel/from ?f] [?r :rel/kind :signature]
+                        [?r :rel/to ?sig] (identity ?sig ?s)]
+               db (s/vocab-rules) (str "anon/" nm))))
+
+(deftest a-signature-is-the-same-whatever-was-read-before
+  (testing "a reader numbers a `#(…)` argument from one counter for the whole process; a signature
+            holding one is what was written, so reading more first moves no node of it"
+    (doseq [[what sig] anonymous-signatures]
+      (let [before (anonymous-model [["f" sig]])]
+        (dotimes [_ 50] (read-string "[#(inc %) #(+ %1 %2) #(apply + %&)]"))
+        (is (some? (signature-id before "f")) (str what ": the signature is read"))
+        (is (= (all-digests before) (all-digests (anonymous-model [["f" sig]])))
+            (str what ": every value node keeps its id and digest, and the function its digest")))))
+  (testing "nor does another literal written above it in the same file"
+    (let [sig (anonymous-signatures "several")
+          of  (fn [signatures] (let [db (anonymous-model signatures)]
+                                 [(signature-id db "f") (digest-of db "anon/f")]))]
+      (is (= (of [["f" sig]])
+             (of [["e" "[:=> [:cat [:fn #(even? %)]] :int]"] ["f" sig]]))))))
+
+(deftest different-anonymous-functions-are-different-signatures
+  (let [bodies ["#(pos? %)" "#(neg? %)" "#(< %1 %2)" "#(< %2 %1)" "#(< %1 %1)" "#(apply < %&)"
+                "#(apply < %1 %&)" "#(= % \"p1__1#\")" "#(= % \"p1__2#\")"]
+        id-of  (fn [b] (signature-id (anonymous-model [["f" (str "[:=> [:cat [:fn " b "]] :int]")]]) "f"))
+        ids    (map id-of bodies)]
+    (is (every? some? ids))
+    (is (= (count bodies) (count (distinct ids)))
+        "another body, argument order or string literal is another signature")
+    (testing "while one function spelled `%` or `%1` is one"
+      (is (= (id-of "#(pos? %)") (id-of "#(pos? %1)"))))))
+
+(deftest an-authored-signature-and-an-extracted-one-write-an-anonymous-function-alike
+  (testing "the design's form is read by Clojure and the code's by clj-kondo, each numbering for itself"
+    (let [sig      "[:=> [:cat [:fn #(apply < %1 %2 %&)]] :int]"
+          authored (sub/->InstanceValue ::Part "design" nil {}
+                                        [{:rk :signature :card :optional
+                                          :targets [(s/value-literal->iv :fukan.common.typing.malli/Schema
+                                                                         (read-string sig))]}]
+                                        false)
+          rels     (:rels (assemble/emit-instances [["design" authored]]))]
+      (is (= [(signature-id (anonymous-model [["f" sig]]) "f")]
+             (for [r rels :when (= :signature (:rel/kind r))] (second (:rel/to r))))))))
+
 (deftest a-statement-sorts-docstring-is-its-content
   (let [db1 (authored-model)
         db2 (with-redefs [turns   (assoc @#'turns :doc "The wheel turns, quietly.")

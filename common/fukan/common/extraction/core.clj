@@ -27,7 +27,8 @@
             [fukan.common.extraction.clojure.effect :as clj-effect]
             [fukan.common.extraction.clojure.method :as clj-method]
             [fukan.common.extraction.clojure.module :as clj-module]
-            [fukan.common.extraction.clojure.operation :as clj-operation]))
+            [fukan.common.extraction.clojure.operation :as clj-operation]
+            [fukan.common.generated-names :refer [unnumbered]]))
 
 (def ^:private max-shares
   "How many clj-kondo runs one extraction is split into, given the processors for them. On brian
@@ -470,18 +471,6 @@
           (let [form (reader/read {:eof ::eof :read-cond :preserve} rdr)]
             (if (= ::eof form) acc (recur (conj acc form)))))))
     (catch Throwable _ nil)))
-
-(defn- unnumbered
-  "`printed` with the numbers the reader gave its generated symbols taken out: a `#(…)` argument
-   (`p1__4711#`) and a syntax-quote gensym (`x__4711__auto__`; `p1__4711__4712__auto__` for the one
-   inside the other). The reader numbers them from one
-   counter for the whole process, so the same text read after a different amount of other reading
-   prints differently — and a digest taken over it moved with whatever the process had loaded
-   before, not with the code."
-  [^String printed]
-  (-> printed
-      (str/replace #"(?:__\d+)+#" "__#")
-      (str/replace #"(?:__\d+)+__auto__" "__auto__")))
 
 (defn- definition-text
   "What a digest is taken over: the forms of `text` READ (permissively, as `read-forms` reads) and
