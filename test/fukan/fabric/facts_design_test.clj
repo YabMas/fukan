@@ -162,7 +162,9 @@
 
 (defn- read-board
   "The reading of `files` (`{path text}`) under a design of `shop.board`, its `step`, `title` and
-   `page`, each with one claim reading it, over the ledger `records`:
+   `page`, each with one claim reading it, and with claims that read code themselves —
+   `namespace-holds` the namespace `shop.board`, `store-holds` `shop.store`, `function-holds` the
+   function `shop.board/step` — over the ledger `records`:
    `{:digests :before (`:digests-with-doc`) :held #{claim whose newest valid verdict holds} :fp {claim footprint} :stake (fn [id…] claims)}`."
   [files & [records]]
   (let [dir (doto (io/file (System/getProperty "java.io.tmpdir") (str "fabric-board-" (System/nanoTime))) .mkdirs)
@@ -173,7 +175,14 @@
                            {:sort :fukan.fabric.claim/Claim :id (str id "-holds") :doc (str id " holds.")
                             :slots {:owner id :reads [id] :kind "guarantee" :source "judged"}}])
         dsg (facts-file (vec (concat (el "board" "shop.board") (el "step" "shop.board/step")
-                                     (el "title" "shop.board/title") (el "page" "shop.board/page"))))
+                                     (el "title" "shop.board/title") (el "page" "shop.board/page")
+                                     ;; owned by an element no code realizes, so only what they read
+                                     ;; can put them at stake
+                                     [{:sort :fukan.common.vocab.grouping/Grouping :id "rules" :doc "The rules."}]
+                                     (for [[c code] [["namespace-holds" "shop.board"] ["store-holds" "shop.store"]
+                                                     ["function-holds" "shop.board/step"]]]
+                                       {:sort :fukan.fabric.claim/Claim :id c :doc (str c ".")
+                                        :slots {:owner "rules" :reads [code] :kind "guarantee" :source "judged"}}))))
         ldg (doto (io/file dir "ledger.edn") (spit (str/join "\n" (map pr-str records))))
         db  (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
                              :facts {"design" [(str dsg)]}})
@@ -223,6 +232,33 @@
     (is (= #{"title" "shop.board/title"} (fp "title-holds"))
         "a claim on one function reads neither its namespace's own forms nor the public one it calls")
     (is (= #{"step" "shop.board/step" "shop.board/opened"} (fp "step-holds")))))
+
+(deftest a-claim-that-reads-code-itself-is-judged-over-all-of-it
+  (let [was     (read-board board)
+        {:keys [fp stake]} was
+        verdict (fn [claim] {:id (str "v-" claim) :subject claim :aspect :truth :verdict :holds :by "test" :at (f/at 1)
+                             :trace (vec (for [i (sort (conj (fp claim) claim))] [i (get-in was [:digests i])]))})
+        records (mapv verdict ["namespace-holds" "store-holds" "function-holds"])
+        after   (fn [file from to] (:held (read-board (update board file str/replace from to) records)))
+        all     #{"namespace-holds" "store-holds" "function-holds"}]
+    (testing "a namespace stands for every function it holds, one nothing names too"
+      (is (= (set (map #(str "shop.board" %) ["" "/label" "/row" "/page" "/on-load" "/step" "/opened" "/stored" "/idle" "/title"]))
+             (fp "namespace-holds"))
+          "and for nothing of the namespace it requires")
+      (is (= #{"shop.store" "shop.store/hidden" "shop.store/save"} (fp "store-holds"))))
+    (testing "a function, for itself and the private code it reaches"
+      (is (= #{"shop.board/step" "shop.board/opened"} (fp "function-holds"))))
+    (testing "a verdict that it holds stands while its code does"
+      (is (every? (after "shop/store.clj" "none" "none") all)))
+    (testing "and lapses when the body of a function in the namespace changes, public or private"
+      (is (= #{"store-holds" "function-holds"} (after "shop/board.clj" "(get screens k)" "(get screens k :none)")))
+      (is (= #{"store-holds" "function-holds"} (after "shop/board.clj" "(defn- idle [x] x)" "(defn- idle [x] [x])"))))
+    (testing "not when one in another namespace does"
+      (is (= #{"namespace-holds" "function-holds"} (after "shop/store.clj" "(defn- hidden [x] x)" "(defn- hidden [x] [x])"))))
+    (testing "and changed code puts at stake the claims that read it"
+      (is (every? (stake "shop.board/opened") ["namespace-holds" "function-holds"]))
+      (is (not (contains? (stake "shop.board/idle") "function-holds")))
+      (is (not (contains? (stake "shop.board/idle") "store-holds"))))))
 
 (defn- paged
   "`shop.board` whose `page` reads `limit` through another value, and `other` not at all."
