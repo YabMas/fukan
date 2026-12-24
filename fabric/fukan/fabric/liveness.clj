@@ -84,11 +84,12 @@
 
 (defn- node-digests
   "`{identity #{digest}}` of every node of `db`, or of those named in `ids`: the digests a record
-   tracing the node may name and be current — its own, and its digest with its docstring where it
-   has one apart (`fabric-digest-current`)."
+   tracing the node may name and be current — its own, its digest with its docstring where it has
+   one apart, and its digest before its source digest took in more (`fabric-digest-current`)."
   ([db] (reduce (fn [m [i d]] (update m i (fnil conj #{}) d)) {}
                 (concat (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/self ?d]] db)
-                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/with-doc ?d]] db))))
+                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/with-doc ?d]] db)
+                        (cq/q '[:find ?i ?d :in $ :where [?n :entity/id ?i] [?n :digest/before ?d]] db))))
   ([db ids] (select-keys (node-digests db) ids)))
 
 (defn- with-ledger
@@ -183,10 +184,11 @@
                   :let [before (mapv (fn [r] (let [[k to] (:rel/to r)]
                                                (if-let [o (back to)] (assoc r :rel/to [k o]) r)))
                                      rs)
-                        n      (dissoc n :digest/self :digest/with-doc)
+                        n      (dissoc n :digest/self :digest/with-doc :digest/before)
                         now    (assemble/node-digest n rs)]]
               [id (into {} (for [d (distinct [(assemble/node-digest n before)
-                                              (assemble/node-digest n before {:doc? true})])
+                                              (assemble/node-digest n before {:doc? true})
+                                              (assemble/node-digest n before {:before? true})])
                                  :when (not= d now)]
                              [d now]))])))))
 
@@ -240,8 +242,10 @@
 (defn- footprints
   "`{claim-eid #{eid}}` — what a judgement of each claim must trace: the elements it reads and the
    ones they contain, the code realizing any of them (a namespace standing for its public
-   functions), and every private function those call, transitively. Public callees are not
-   followed: each is the realization of an element of its own, traced by the claims that read it.
+   functions), and every private function those reach, transitively: by calling it, by naming it
+   where no function does (`uses` — a namespace's values and what it registers when loaded, or a
+   value the function reads), or, for a multimethod, through the methods its own namespace writes for it. Public callees are
+   not followed: each is the realization of an element of its own, traced by the claims that read it.
    The claim itself is not included; an instance's generic is, since rewording the generic is
    rewording every instance.
 
@@ -263,11 +267,17 @@
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
         public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
         private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
-        calls    (grouped (cq/q '[:find ?f ?g :where [?r :rel/from ?f] [?r :rel/kind "calls"] [?r :rel/to ?g]] db))
+        out      (fn [kind] (cq/q '[:find ?f ?g :in $ ?k :where [?r :rel/from ?f] [?r :rel/kind ?k] [?r :rel/to ?g]] db kind))
+        ;; a method is its multimethod's body when one namespace holds both; another namespace's
+        ;; method is that namespace's own form, and a claim reading it reaches it there
+        methods  (q db '[:find ?f ?g :in $ % :where [?s :rel/kind "fulfils"] [?s :rel/from ?m] [?s :rel/to ?f]
+                         (contains ?n ?m) (contains ?n ?f)
+                         [?r :rel/from ?m] [?r :rel/kind "calls"] [?r :rel/to ?g]])
+        reaches  (grouped (concat (out "calls") (out "uses") methods))
         expand   (fn [k] (if-let [fs (public k)] (conj fs k) #{k}))
         close    (fn [fs] (loop [seen (set fs) todo (vec fs)]
                             (if-let [f (peek todo)]
-                              (let [nxt (remove seen (filter private? (calls f)))]
+                              (let [nxt (remove seen (filter private? (reaches f)))]
                                 (recur (into seen nxt) (into (pop todo) nxt)))
                               seen)))]
     (into {} (for [c claims
@@ -293,7 +303,9 @@
   "`{identity digest}` of each node `digests` names whose digest WITH its docstring differs from its
    own — the digest a record traced before docstrings left digests names, which the fabric reads as
    current as the node's own (`fabric-digest-current`). Only those nodes, so the answer stays
-   small: a node absent here is current at its `digests` value alone."
+   small: a node absent here is current at its `digests` value alone. Beside them, for a function
+   whose source digest took in more of its source, the digest it had before (`digest-before`),
+   which is as current: no node has both, since a function carries no docstring here."
   [db]
   (into {}
         (concat (q db '[:find ?i ?d :in $ % :where [?n :digest/with-doc ?d] [?n :entity/id ?i]
@@ -329,6 +341,7 @@
         ;; queries for all of them, not three a node (`ent`)
         id-of    (if code? (into {} (q db '[:find ?n ?i :in $ % :where [?n :entity/id ?i]])) {})
         digest-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/self ?d]])) {})
+        before-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/before ?d]])) {})
         computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
         instance-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
         generics (q db '[:find ?g ?h :in $ % :where (fabric-generic-holder ?g ?h)])
@@ -558,7 +571,9 @@
                                 [(id-of x) d])))
      ;; a trace at one of these is as current as one at `:digests`: what a harness comparing a
      ;; record's trace with this reading reads beside it
-     :digests-with-doc (digests-with-doc db)}))
+     :digests-with-doc (merge (digests-with-doc db)
+                              (into {} (for [x (distinct (mapcat val prints)) :let [d (before-of x)] :when d]
+                                         [(id-of x) d])))}))
 
 ;; ── what a change puts at stake (doc/STACK.md §8) ───────────────────────────
 ;; Changed element → claims at stake → the arguments resting on them → what those arguments serve →
@@ -575,8 +590,8 @@
    design element it realizes. Code is lifted to its design because claims read the design and
    reach code only through realization (`footprints`): a changed function touches the element it
    realizes, a changed function in a namespace that realizes an element touches that element, and a
-   changed PRIVATE function touches what its callers do — the footprint's walk into private
-   callees, run backward. Only code is lifted. A design element realizing an element above does not
+   changed PRIVATE function touches what its callers do, and what else names it
+   (`uses`) — the footprint's walk into private functions, run backward, a multimethod's methods with it. Only code is lifted. A design element realizing an element above does not
    touch it: a change to how a thing is built is not a change to what it is for. What the change
    means above is reached through the obligations and arguments below, never by realization.
 
@@ -602,6 +617,11 @@
   '[[(fabric-stake-code ?k) (fabric-stake-changed ?k) [?k :val/plane "code"]]
     [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
      [?r :rel/kind "calls"] [?r :rel/from ?f]]
+    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
+     [?r :rel/kind "uses"] [?r :rel/from ?f]]
+    ;; a method written beside its multimethod is that function's body
+    [(fabric-stake-code ?f) (fabric-stake-code ?m) [?s :rel/from ?m] [?s :rel/kind "fulfils"]
+     [?s :rel/to ?f] (contains ?n ?m) (contains ?n ?f)]
 
     [(fabric-stake-touched ?x) (fabric-stake-changed ?x)]
     [(fabric-stake-touched ?x) (fabric-stake-code ?k) (fabric-realizes-link ?k ?x)]

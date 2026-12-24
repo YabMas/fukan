@@ -54,10 +54,13 @@
    docstring out — its digest WITH the docstring, which a record traced before docstrings left
    digests names (doc/STACK.md §10). That one covers strictly more than the node's own, so a
    record traced at it read exactly what the node holds now: it is as current as one traced at
-   the node's own digest, and nothing need be judged again because docstrings stopped counting."
+   the node's own digest, and nothing need be judged again because docstrings stopped counting.
+   Or the digest it had before its source digest took in more of its source (`digest-before`): a
+   record traced there read less than a digest covers now, and all it read still stands."
   [?n ?d]
   [(digest ?n ?d)]
-  [(digest-with-doc ?n ?d)])
+  [(digest-with-doc ?n ?d)]
+  [(digest-before ?n ?d)])
 
 (defrelation :fabric-trace-current
   "The node named `?i` exists and still has the digest `?d` (`fabric-digest-current`)."

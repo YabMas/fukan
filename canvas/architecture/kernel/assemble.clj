@@ -13,14 +13,16 @@
   "Walk instance-bearing roots into the engine-neutral {:nodes :rels} datom-maps the build writes."
   (Operation node-digest
     "The SHA-256 of one node's content: every attribute its node map holds except its id, its own
-     :digest/self and :digest/with-doc (a :digest/source counts) and — unless its sort is a
+     :digest/self, :digest/with-doc and :digest/before (a :digest/source counts) and — unless its sort is a
      statement sort, or :doc? asks for it — its docstring, and its outgoing relations, each counted
      once per :rel/id, by every attribute each holds except :rel/id and :rel/from, the relations
-     sorted by those attributes. The one function that computes a node's digest."
-    {:signature [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean]]]] :string]})
+     sorted by those attributes. :before? asks for the digest before the node's source digest took
+     in more of its source. The one function that computes a node's digest."
+    {:signature [:=> [:cat :map [:vector :map] [:? [:map [:doc? {:optional true} :boolean] [:before? {:optional true} :boolean]]]] :string]})
   (Operation stamped
     "A node map carrying its :digest/self and, where that leaves a docstring out, its
-     :digest/with-doc — both computed by node-digest, any the map arrived with replaced."
+     :digest/with-doc, and where its producer widened its source digest, its :digest/before — all
+     computed by node-digest, any the map arrived with replaced."
     {:signature [:=> [:cat :map [:vector :map]] :map]
      :delegates [node-digest]})
   (Operation emit-instances

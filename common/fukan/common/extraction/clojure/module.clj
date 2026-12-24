@@ -30,8 +30,15 @@
    between functions and methods, so a schema, a constant or a table of routes read from another
    namespace is a dependency nothing else records. It is in no digest: the namespace's
    `:digest/source` is taken over its `ns` form too, so a verdict traced before the relation was
-   extracted stays current."
+   extracted stays current.
+
+   `:uses` names the namespace's private functions that its own forms do — a value holding one, a
+   top-level registration, a method supplying another namespace's multimethod. No function calls
+   them there, so `:calls` cannot say it, and without it what the namespace does through such a form
+   is read by nobody. It IS in the digest: a verdict on the namespace that was reached before the
+   relation existed did not read those functions, and is not current."
   {:child    [:* Fn Method]
+   :uses     [:* Fn]
    :requires [:* {:digest false} Ns]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
@@ -200,10 +207,13 @@
 
 (defn extract-module
   "Build an extracted `Ns` InstanceValue named `mname` owning the functions named by `op-ids` (their
-   natural-key ids) via `:child`, and requiring the namespaces `required` (theirs, which are their
-   names) — `substrate/Ref`s the assembler resolves to the roots.
+   natural-key ids) via `:child`, requiring the namespaces `required` (theirs, which are their
+   names), and using in its own forms the private functions `used` (theirs) — `substrate/Ref`s the
+   assembler resolves to the roots.
    Provenance (`:val/extracted`) is stamped by the BUILD at the merge (`substrate/stamp-stratum`), not here."
-  [mname op-ids required]
+  [mname op-ids required used]
   (sub/->InstanceValue ::Ns (str mname) nil nil
-                       [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
-                        {:rk :requires :card :many :targets (mapv sub/->Ref required)}] false))
+                       (cond-> [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
+                                {:rk :requires :card :many :targets (mapv sub/->Ref required)}]
+                         (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)}))
+                       false))

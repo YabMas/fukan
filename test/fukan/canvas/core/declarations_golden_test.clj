@@ -577,7 +577,11 @@
 ;; the slot rule with its closure pair, and `ns-depends`' third body, which reads it.
 ;; 2026-12-23 (a prefix is looked up): `region-claims` reads `claimable` where it tested every prefix
 ;; against every namespace. Terms unchanged in number: its body alone moves the hash.
-(def ^:private golden-terms {:count 310 :hash -1939963716})
+;; 2026-12-24 (code reached without a call): `Fn` and `Ns` gained `:uses`. Terms 310→313: the slot
+;; rule they share, with its closure pair.
+;; 2026-12-24 (a value read counts in its reader): terms 313→314, the substrate rule
+;; `(digest-before ?n ?d)` — one body over the stored `:digest/before`.
+(def ^:private golden-terms {:count 314 :hash 310869865})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -612,7 +616,9 @@
 ;; on `:typing/reference-unresolved`, now gated on a modelled type or operation.
 ;; 2026-12-22 (a namespace depends on what it requires): laws 132→133, the target-type check of
 ;; `Ns :requires`.
-(def ^:private golden-laws  {:count 133 :hash -253675224})
+;; 2026-12-24 (code reached without a call): laws 133→135, the target-type checks of `Fn :uses` and
+;; `Ns :uses`.
+(def ^:private golden-laws  {:count 135 :hash -1973398744})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

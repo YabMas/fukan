@@ -306,3 +306,28 @@
           (is (= (into {} (:roots one)) (into {} (:roots several))))
           (is (= (dissoc one :roots) (dissoc several :roots))))
         (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
+
+(deftest a-namespace-s-own-uses-are-read-from-the-using-file-alone
+  (testing "a run that never saw the file defining a function still says which form names it: a
+            method supplying another file's multimethod, and a second file of one namespace"
+    (let [dir  (.toFile (java.nio.file.Files/createTempDirectory
+                         "fukan-uses" (make-array java.nio.file.attribute.FileAttribute 0)))
+          file (fn [nm] (java.io.File. dir (str nm ".clj")))
+          pad  (fn [n] (str ";; " (apply str (repeat n "x")) "\n"))
+          ;; dealt largest first: the three files land in three different runs
+          text {"main"  (str (pad 3000) "(ns split.main)\n(defmulti kind :type)\n(defn- late [x] x)\n(defn- idle [x] x)\n")
+                "main_part" (str (pad 2000) "(in-ns 'split.main)\n(def table {:late split.main/late})\n")
+                "ext"   (str (pad 1000) "(ns split.ext (:require [split.main :as main]))\n(defn- shown [x] x)\n"
+                             "(defmethod main/kind :ext [x] (shown x))\n")}]
+      (try
+        (doseq [[nm t] text] (spit (file nm) t))
+        (dotimes [i (* 4 @#'tc/min-share)] (spit (file (str "f" i)) (str "(ns split.f" i ")\n")))
+        (with-redefs [tc/max-shares 4]
+          (let [shares (@#'tc/shares [(str dir)])
+                run-of (fn [nm] (first (keep-indexed (fn [i ps] (when (some #{(str (file nm))} ps) i)) shares)))
+                roots  (into {} (:roots (tc/extract-roots [(str dir)])))
+                uses   (fn [n] (set (for [c (:clauses (roots n)) :when (= :uses (:rk c)), t (:targets c)] (:id t))))]
+            (is (= 3 (count (set (map run-of (keys text))))) "each file is read by a run of its own")
+            (is (= #{"split.main/late"} (uses "split.main")))
+            (is (= #{"split.ext/shown"} (uses "split.ext")))))
+        (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
