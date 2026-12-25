@@ -141,7 +141,7 @@
 
 (defn- remembered-roots
   "`(extract paths)`, read back from a remembered extraction under the same key when there is one,
-   and remembered when there is not."
+   and remembered when there is not, unless the tree changed while it was being extracted."
   [extract paths]
   (let [k (remembered-key paths)
         f (when k (io/file (remembered-dir) (str k ".edn")))]
@@ -153,7 +153,9 @@
                (catch Exception _ nil)))
         (let [facts (extract paths)
               _     (cozo-db/record! [:extraction] (constantly {:remembered false :key (some-> k (subs 0 12))}))]
-          (when f
+          ;; the key was taken before the files were read again to extract them: a tree that moved in
+          ;; between was not extracted as the one the key names, so what came of it is kept under none
+          (when (and f (= k (remembered-key paths)))
             (try
               (let [dir (remembered-dir)
                     tmp (io/file dir (str k ".edn.tmp" (System/nanoTime)))]

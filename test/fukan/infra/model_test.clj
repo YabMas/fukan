@@ -29,6 +29,20 @@
             (is (not= first changed))
             (is (= (extract [src]) changed))))))))
 
+(deftest an-extraction-its-tree-moved-under-is-not-remembered
+  (let [remembered (var-get #'fukan.infra.model/remembered-roots)
+        cache      (temp-dir "fukan-cache")
+        src        (temp-dir "fukan-src")
+        file       (str src "/one.clj")
+        real       #((requiring-resolve 'fukan.common.extraction.core/extract-roots) %)
+        whole      "(ns one)\n\n(defn f [xs] (map inc xs))\n"]
+    (with-redefs [fukan.infra.model/remembered-dir (constantly (java.io.File. cache "fukan-extraction"))]
+      (spit file whole)
+      (remembered (fn [paths] (spit file "(ns one)\n") (real paths)) [src])
+      (spit file whole)
+      (testing "the tree the key named reads as itself, not as what it was while it was extracted"
+        (is (= (real [src]) (remembered real [src])))))))
+
 (deftest a-tree-is-remembered-wherever-it-is-checked-out
   (testing "the same files under the same relative path, in two directories, are one key: the
             second checkout reads back what the first kept, as a change's base checked out
