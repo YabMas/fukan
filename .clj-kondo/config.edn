@@ -49,6 +49,9 @@
   fukan.common.vocab.code.kind
   {:linters {:unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}
+  fukan.common.vocab.code.resource
+  {:linters {:unused-namespace {:level :off}
+             :unused-referred-var {:level :off}}}
   ;; `Ns` is named only as a slot target (`View :declared-in`), which the hook drops
   fukan.common.extraction.lexicon
   {:linters {:unused-namespace {:level :off}
@@ -76,6 +79,9 @@
   {:linters {:unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}
   fukan.common.vocab.code.band
+  {:linters {:unused-namespace {:level :off}
+             :unused-referred-var {:level :off}}}
+  fukan.common.vocab.code.part
   {:linters {:unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}
   fukan.common.vocab.code.stratum
@@ -180,4 +186,5 @@
  ;; export fukan ships to consumers (the defining-macro hooks, with the hook source beside
  ;; them) — so fukan lints itself with exactly what a consumer gets. Regenerate both with
  ;; `clojure -M:kondo`.
- :config-paths ["generated" "../resources/clj-kondo.exports/fukan/fukan"]}
+ :config-paths ["generated" "../resources/clj-kondo.exports/fukan/fukan"
+                "../resource/resources/clj-kondo.exports/fukan/resource"]}

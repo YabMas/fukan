@@ -332,3 +332,25 @@
             (is (= #{"split.main/late"} (uses "split.main")))
             (is (= #{"split.ext/shown"} (uses "split.ext")))))
         (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
+
+(deftest the-variables-a-function-reads
+  (testing "a defonce and a dynamic var are variables, a def is not. Who names one reads it, from another
+            namespace too, through a value of its own namespace, and in a method's body"
+    (let [dir  (.toFile (java.nio.file.Files/createTempDirectory
+                         "fukan-variables" (make-array java.nio.file.attribute.FileAttribute 0)))
+          text {"pool" "(ns app.pool)\n(def size 4)\n(defonce seed (atom size))\n(defonce pool (atom seed))\n(def ^:dynamic *tx* nil)\n(defn put! [x] (reset! pool x))\n(defn width [] size)\n(defmulti kind :type)\n"
+                "page" (str "(ns app.page (:require [app.pool :as pool]))\n(defn- row [] @pool/pool)\n(def table {:row pool/pool})\n"
+                            "(defn show [k] (get table k))\n(defn page [] (row))\n(defn step [] pool/*tx*)\n"
+                            "(defmethod pool/kind :page [_] @pool/pool)\n")}]
+      (try
+        (doseq [[nm t] text] (spit (java.io.File. dir (str nm ".clj")) t))
+        (let [reads (into {} (for [[id root] (:roots (tc/extract-roots [(str dir)]))
+                                   c (:clauses root) :when (= :reads-variable (:rk c))]
+                               [id (set (map #(-> % :scalars :val/value) (:targets c)))]))]
+          (is (= {"app.pool/put!"  #{"app.pool/pool"}
+                  "app.page/row"   #{"app.pool/pool"}
+                  "app.page/show"  #{"app.pool/pool"}
+                  "app.page/step"  #{"app.pool/*tx*"}
+                  "app.pool/kind[:page]@app.page" #{"app.pool/pool"}}
+                 reads)))
+        (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))

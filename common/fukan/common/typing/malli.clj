@@ -517,6 +517,11 @@
     :else (throw (ex-info (str "not a valid malli schema: " (pr-str data) " — records are [:map [:k V] …], not {:k V}")
                           {:data data}))))
 
+(defstructure Nameable
+  "Anything a type-reference may resolve to. A genus with no slots. Being one says nothing about whether
+   its project models its types; that is what a `NamedType`, a species of it, adds."
+  {})
+
 (defstructure NamedType
   "Anything a type-reference may NAME: a shape with a name of its own, which a signature points at
    instead of spelling out. A genus and nothing else — it has no slots and no instances of its
@@ -524,7 +529,8 @@
    `Kind` is one, and so is whatever a second source of named shapes contributes (a project's
    Lexicon views and attributes). The dialect resolves a reference against the genus and so
    never learns which sorts those are."
-  {})
+  {}
+  (sub Nameable))
 
 (defstructure ^:value Schema
   "A malli schema, value-identified. `:kind` (a String) is the schema's malli TYPE — the
@@ -597,7 +603,7 @@
              [(types-modelled ?x) (is ?x :fukan.common.vocab.code.operation/Operation)]]
      :where [(types-modelled ?_x)
              (is ?sch ::Schema) [?sch :val/kind "ref"] [?sch :val/ref ?nm]
-             (not-join [?nm] [?k :entity/name ?nm] (is ?k ::NamedType))]}))
+             (not-join [?nm] [?k :entity/name ?nm] (is ?k ::Nameable))]}))
 
 ;; ── what it MEANS for two schemas to say the same thing ─────────────────────────────────────
 ;; The dialect owns the shape of a function type, so it owns the comparison too. Before
@@ -698,9 +704,9 @@
 
 (s/defrelation :names-type
   "A ref Schema ?sch whose name resolves to the named type ?t, of whatever sort — a Kind, or
-   anything else declared a `NamedType`. `names-kind` is this narrowed to Kinds."
+   anything else declared a `Nameable`. `names-kind` is this narrowed to Kinds."
   [?sch ?t]
-  [[?sch :val/kind "ref"] [?sch :val/ref ?nm] [?t :entity/name ?nm] (is ?t ::NamedType)])
+  [[?sch :val/kind "ref"] [?sch :val/ref ?nm] [?t :entity/name ?nm] (is ?t ::Nameable)])
 
 ;; What a schema is MADE OF, whatever slot the part sits in. The walking relations above know
 ;; where a signature keeps its types; this one is for a reader who has a type in hand and asks

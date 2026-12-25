@@ -5,7 +5,7 @@
    code when given a source tree). The held Cozo db is closed on each reload.
 
    This is also the DEFAULT composition root — for fukan and for any consumer alike. It
-   registers the Clojure fact extractor (with the Lexicon producer's roots merged onto its own) at
+   registers the Clojure fact extractor (with the Lexicon and Resource producers' roots merged onto its own) at
    the `fukan.model.extraction` plug-point; nothing
    here is fukan-specific, so a Clojure project consumes it as-is. A project targeting another
    language writes its own composition root and registers its own extractor. The type dialect
@@ -26,7 +26,8 @@
             [fukan.cozo.db :as cozo-db]
             [fukan.cozo.query :as cq]
             [fukan.common.extraction.core :as target]
-            [fukan.common.extraction.lexicon :as lexicon]))
+            [fukan.common.extraction.lexicon :as lexicon]
+            [fukan.common.extraction.resource :as resource]))
 
 ;; Register the project FACT extractor: two producers over one source tree, each contributing
 ;; the facts of its own PLANE — the Clojure source as code, the project's Lexicon declarations as
@@ -174,11 +175,12 @@
   extract-project-facts
   "The project's facts for `root` — one source root, or several paths, directories or single
    files, as a vector: the Clojure source as the code plane, its Lexicon declarations as the
-   domain plane."
+   domain plane, and the resources it defines as a third."
   [root]
   (let [paths (if (sequential? root) (vec root) [root])]
     {:planes {"code"   (:roots (remembered-roots target/extract-roots paths)) ; target -> fukan.common.extraction.core
-              "domain" (:roots (lexicon/extract-roots paths))}}))
+              "domain" (:roots (lexicon/extract-roots paths))
+              "resources" (:roots (resource/extract-roots paths))}}))
 
 (extraction/register-fact-extractor! extract-project-facts)
 
