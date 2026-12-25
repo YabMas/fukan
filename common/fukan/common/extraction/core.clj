@@ -466,6 +466,43 @@
                 {} names)
         (update-vals vec))))
 
+(defn- kept-under
+  "The `[ns name]` of every var of `var-definitions` that keeps something while the program runs: a
+   `defonce`, made once and kept over reloads, and a `^:dynamic` one, rebound for a call."
+  [var-definitions]
+  (into #{} (keep (fn [{:keys [ns name defined-by meta]}]
+                    (when (or (= 'clojure.core/defonce defined-by) (:dynamic meta))
+                      [(str ns) (str name)])))
+        var-definitions))
+
+(defn- variable-reads
+  "`{id [\"ns/name\"…]}` — the variables (`variables`, `kept-under`'s answer) each function and each
+   method names, in any namespace of the project: in its own form, or through a value of its namespace
+   it reads and those that reads in turn (`within`), as a table of handlers does. What a variable is
+   made from is read by whoever loads the file, not by who reads the variable. A form that is no
+   function's, no method's and no value's is not in the answer."
+  [attributed key->id variables within]
+  (let [conj*    (fnil conj (sorted-set))
+        named    (fn [{:keys [to name]}] [(str to) (str name)])
+        writer   (fn [{:keys [from from-var]}] (when from-var [(str from) (str from-var)]))
+        usages   (filter (every-pred :to :name) attributed)
+        by-value (reduce (fn [m u]
+                           (let [k (named u), by (writer u)]
+                             (cond-> m
+                               (and by (variables k) (not (variables by)) (not (key->id by)))
+                               (update by conj* (str/join "/" k)))))
+                         {} usages)]
+    (-> (reduce (fn [m {:keys [from to] :as u}]
+                  (let [k  (named u)
+                        id (or (some-> (writer u) key->id) (::owner u))]
+                    (cond
+                      (nil? id)               m
+                      (variables k)           (update m id conj* (str/join "/" k))
+                      (= (str from) (str to)) (reduce #(update %1 id conj* %2) m (mapcat by-value (within k)))
+                      :else                   m)))
+                {} usages)
+        (update-vals vec))))
+
 (defn- requires
   "`{namespace [namespace…]}` — what each `ns` form requires among the project's own namespaces
    `project`, sorted, from clj-kondo's namespace-usages. An alias taken without loading
@@ -699,6 +736,7 @@
    cross-references are `substrate/Ref`s by that id: a Module's `:child` points at the ids of the
    functions AND methods it owns, a caller's `:calls` at its callees' op ids (resolved by
    `call-graph`), a function's and a namespace's `:uses` at the private functions they reach without a call (`own-uses`), a
+   function's and a method's `:reads-variable` at the variables they read (`variable-reads`), a
    method's `:fulfils` at its surface's. So the native Cozo build's ONE assembler
    links the whole graph the same way it links authored var-refs (dedup by id), with no post-build
    eid-arithmetic pass.
@@ -744,6 +782,7 @@
                                      (read-values defining names within (set/map-invert by-key)))
         uses         (own-uses names within
                                (into #{} (keep #(when (:private %) (op-id (:ns %) (:name %)))) fn-defs))
+        variables    (variable-reads attributed by-key (kept-under var-definitions) within)
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
         ;; (the triple is the same), and a namespace must not list it twice among its members
         sats-by-ns   (group-by :ns (distinct (vals by-marker)))
@@ -753,14 +792,14 @@
                                                       effs (cond-> (get effects oid)
                                                              (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
-                                                      v effs (get calls oid) (get uses oid)
+                                                      v effs (get calls oid) (get uses oid) (get variables oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))
                                                      (with-source-digest
                                                        (get-in src-digests [:fn [(str mname) (str (:name v))]])
                                                        (get-in src-digests [:fn-read [(str mname) (str (:name v))]])))])
                                  sat-roots (for [{:keys [id surface dispatch]} (sats-by-ns (str mname))]
                                              [id (clj-method/extract-method
-                                                  id surface dispatch (get effects id) (get calls id))])
+                                                  id surface dispatch (get effects id) (get calls id) (get variables id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
                                                (clj-module/extract-module mname (mapv first members) (required (str mname))

@@ -31,6 +31,9 @@
             ;; when other tests run first is not guarding what it claims to guard.
             [fukan.common.vocab.code.band]
             [fukan.common.vocab.code.stratum]
+            [fukan.common.vocab.code.region]
+            [fukan.common.vocab.code.resource]
+            [fukan.common.vocab.code.part]
             ;; …the pattern tier too: since the dependency inversion (the pattern names its
             ;; participants, the core never names the pattern — 2026-07-21) NO vocab ns requires it,
             ;; so only an explicit require keeps its 7 terms + 4 laws in the snapshot (the same
@@ -581,7 +584,14 @@
 ;; rule they share, with its closure pair.
 ;; 2026-12-24 (a value read counts in its reader): terms 313→314, the substrate rule
 ;; `(digest-before ?n ?d)` — one body over the stored `:digest/before`.
-(def ^:private golden-terms {:count 314 :hash 310869865})
+;; 2026-12-25 (areas require and provide resources): terms 314→371. `Region`, `Resource` and the
+;; parts of a region are required here now, so what they declare is in the snapshot whichever
+;; tests ran before.
+;; 2026-12-25 (a resource says which variable holds it): terms 371→383: `Variable` with its slot,
+;; `Resource :held-in`, `:reads-variable` on `Fn` and `Method`, and `resource-reached-in`.
+;; 2026-12-26 (areas have resources): `Resource`, `FnName`, `Variable`, the parts of a region, the
+;; relations their laws read, and `Nameable`, the genus above `NamedType`.
+(def ^:private golden-terms {:count 409 :hash 1784232106})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -620,7 +630,9 @@
 ;; `Ns :uses`.
 ;; 2026-12-26 (effects outside functions): laws 135→137, the target-type checks of `Method :performs`
 ;; and `Ns :performs`.
-(def ^:private golden-laws  {:count 137 :hash 1976643017})
+;; 2026-12-26 (areas have resources): laws 137→181: the laws of `Subdomain`, `Mechanism` and
+;; `Adapter`, the seven of `Resource`, and the generated checks of their slots.
+(def ^:private golden-laws  {:count 181 :hash 1025363429})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 832,
-   :rows 181187,
+   :queries 854,
+   :rows 182368,
    :held 28,
-   :held-rows 82509,
-   :laws {"held" 362},
+   :held-rows 82871,
+   :laws {"held" 376},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -86,13 +86,16 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "1c7ba5fcd8d21aa4",
    :queries 15468,
-   :rows 173638,
+   :rows 173700,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -168,13 +171,16 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "7dc67d0461e70123",
    :queries 304,
-   :rows 112723,
+   :rows 112785,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -250,13 +256,16 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "dfb6511856cc7812",
    :queries 210,
-   :rows 274644,
+   :rows 276113,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -332,15 +341,18 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "c48c037359d063ab",
+   :answer "d263b6f58ada7bd7",
    :queries 637,
-   :rows 231785,
+   :rows 232704,
    :held 32,
-   :held-rows 74050,
+   :held-rows 74412,
    :laws {"fired" 5, "held" 159},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -408,15 +420,18 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "e6b00eca56e37d7b",
+   :answer "ff4b33eb3866a5e1",
    :queries 634,
-   :rows 231177,
+   :rows 232096,
    :held 32,
-   :held-rows 73960,
+   :held-rows 74322,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -482,4 +497,7 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]}}
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "31b91eb4f1e1",
+    :reason
+    "areas have resources: Region and its parts gain the slot :resources, whose generated checks run on every model with regions (362 to 376 held laws on nido), and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]}}

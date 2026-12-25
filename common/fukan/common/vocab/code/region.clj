@@ -98,6 +98,7 @@
    extractor-neutral code-unit sort, and a second extractor is its trigger."
   (:require [clojure.string :as str]
             [fukan.common.vocab.code.module :as module :refer [Module]]
+            [fukan.common.vocab.code.resource :refer [Resource]]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.query :as cq]))
 
@@ -319,7 +320,9 @@
    :prefix     [:* NsPrefix]        ; the namespace prefixes this region claims (a box claims none)
    :child      [:* Region Module]   ; nested members, visible from outside
    :interior   [:* Region Module]   ; nested members, hidden from outside this region's subtree
-   :may-depend [:* Region]}         ; the regions its namespaces may depend on (declared intent)
+   :may-depend [:* Region]          ; the regions its namespaces may depend on (declared intent)
+   :resources  [:* Resource]        ; the resources its code may have
+   :injects    [:? :boolean]}       ; takes resources out of the running system and hands them on
 
   (law "every cross-region namespace dependency follows a declared :may-depend edge"
     ;; The offender is the EDGE plus the two regions it crosses, so a finding says which dependency

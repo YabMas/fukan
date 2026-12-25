@@ -145,6 +145,7 @@
    fukan.common.extraction.lexicon/Vocabulary hooks.fukan.structure/instance
    fukan.common.typing.coverage-test/Typed hooks.fukan.structure/instance
    fukan.common.typing.malli/ArrowShape hooks.fukan.structure/instance
+   fukan.common.typing.malli/Nameable hooks.fukan.structure/instance
    fukan.common.typing.malli/NamedType hooks.fukan.structure/instance
    fukan.common.typing.malli/Schema hooks.fukan.structure/instance
    fukan.common.typing.malli/SchemaChoice hooks.fukan.structure/instance
@@ -156,10 +157,16 @@
    fukan.common.vocab.code.kind/Kind hooks.fukan.structure/instance
    fukan.common.vocab.code.module/Module hooks.fukan.structure/instance
    fukan.common.vocab.code.operation/Operation hooks.fukan.structure/instance
+   fukan.common.vocab.code.part/Adapter hooks.fukan.structure/instance
+   fukan.common.vocab.code.part/Mechanism hooks.fukan.structure/instance
+   fukan.common.vocab.code.part/Subdomain hooks.fukan.structure/instance
    fukan.common.vocab.code.region/NsPrefix hooks.fukan.structure/instance
    fukan.common.vocab.code.region/Region hooks.fukan.structure/instance
+   fukan.common.vocab.code.resource/FnName hooks.fukan.structure/instance
+   fukan.common.vocab.code.resource/Resource hooks.fukan.structure/instance
    fukan.common.vocab.code.stratum/Stratum hooks.fukan.structure/instance
    fukan.common.vocab.code.subsystem/Subsystem hooks.fukan.structure/instance
+   fukan.common.vocab.code.variable/Variable hooks.fukan.structure/instance
    fukan.common.vocab.grouping/Grouping hooks.fukan.structure/instance
    fukan.common.vocab.patterns.fulfilment/Fulfilment hooks.fukan.structure/instance
    fukan.common.vocab.patterns.plug-point/PlugPoint hooks.fukan.structure/instance
