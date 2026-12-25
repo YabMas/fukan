@@ -164,8 +164,15 @@ structure substrate **is** the model (no separate model-map).
   So too what a function's positional parameters are CALLED: `:takes` on `Fn` and `Method`, each a
   `Parameter`, a value holding the name, so every function taking a `conn` takes the one node. A
   signature says what kind of thing an argument is; a project that keeps one name for one thing
-  can hold a law to WHICH thing it is. A destructured parameter has no name, so neither it nor what
-  is taken out of it is there.
+  can hold a law to WHICH thing it is. A destructured parameter has no name, so it
+  is not there; what is taken out of an argument is, below.
+  So too what the code does with a KEYWORD it writes down (`extraction/clojure/keywords.clj`,
+  2026-12-25), a `Keyword` value each: `:draws`, the keys a definition takes out of its arguments,
+  destructured or looked up; `:passes`, the project functions it hands one to, labelled with it; and
+  `:rows`, a `Row` per map that holds a function or definition under one key and keywords under
+  others. So a law can ask whether a table says of a function what the function does. What any key
+  means is the project's to say. A key taken out of a value that is no argument is not read, nor is a
+  row whose function is written in place or made by a call.
   CLAUSES ON ELEMENTS (step 4): a slot marked `{:enclosing :fill}` makes a NESTED instance of its
   sort ENCLOSED — owned by the instance whose form it is written in, which fills that slot (and
   `{:enclosing :default}` slots left unwritten, as `[enclosing]`) — never routed into a slot of its

@@ -27,6 +27,7 @@
             [clojure.tools.reader :as reader]
             [clojure.tools.reader.reader-types :as reader-types]
             [fukan.common.extraction.clojure.effect :as clj-effect]
+            [fukan.common.extraction.clojure.keywords :as clj-keywords]
             [fukan.common.extraction.clojure.method :as clj-method]
             [fukan.common.extraction.clojure.module :as clj-module]
             [fukan.common.extraction.clojure.operation :as clj-operation]
@@ -135,6 +136,8 @@
                       {:unreadable (vec (distinct (map :filename unreadable)))})))
     analysis))
 
+(def ^:private alias-prefix "fukan.extraction.alias.")
+
 (defn- alias-ns
   "The namespace an auto-resolved alias reads as, for the extent read below: one PER ALIAS, minted
    under a reserved prefix that no real namespace answers to.
@@ -152,7 +155,7 @@
    alias, which is why the prefix is reserved: `p` in the adopter's `[poly :as p]` must not become
    this JVM's `p`. Nothing reads the namespaces; they exist to be distinct and to stringify."
   [alias]
-  (create-ns (symbol (str "fukan.extraction.alias." alias))))
+  (create-ns (symbol (str alias-prefix alias))))
 
 (defn read-forms
   "Every top-level form of `file`, read PERMISSIVELY, or nil when the file will not read.
@@ -486,6 +489,41 @@
                     vectors (if (vector? arity) [arity] (keep #(when (and (seq? %) (vector? (first %))) (first %)) arities))]]
           [marker (clj-operation/parameters vectors)])))
 
+;; ── what the code does with the keywords it writes ───────────────────────────
+
+(def ^:private own-alias
+  "The namespace `::k` is read under, for what reads a file's forms and wants to know whose it is."
+  "fukan.extraction.own")
+
+(defn- keyword-readings
+  "`{id [reading…]}`: what each function, method and definition does with the keywords its form writes
+   (`clj-keywords/readings`), and for a form that defines nothing its namespace. `files` is file →
+   namespace, `id-of` the id of a function or a definition by its `[ns name]`, `function?` which are
+   functions, `owner` is `var-owner` over every definition and `methods` the `[extent id]` of each
+   file's methods."
+  [files namespace-usages var-usages id-of function? owner methods]
+  (let [named   (group-by :filename (filter :name-row var-usages))
+        aliased (reduce (fn [m {:keys [filename alias to]}] (cond-> m alias (assoc-in [filename (str alias-prefix alias)] (str to))))
+                        {} namespace-usages)
+        of-file (fn [[file mname]]
+                  (let [ids (into {} (keep (fn [u] (when-let [id (id-of [(str (:to u)) (str (:name u))])]
+                                                     [[(:name-row u) (:name-col u)] id])))
+                                  (named file))
+                        aliases (assoc (aliased file) own-alias mname)
+                        by (fn [at] (or (when at
+                                          (or (some-> (owner file at) id-of)
+                                              (second (last (sort-by (comp (juxt :line :column) first)
+                                                                     (filter #(within? (first %) at) (methods file)))))))
+                                        mname))]
+                    (for [r (clj-keywords/readings (binding [*ns* (create-ns (symbol own-alias))] (read-forms file))
+                                                   {:id-at ids
+                                                    :function? function?
+                                                    :resolve-ns (fn [n] (if (str/starts-with? n "fukan.extraction.") (aliases n) n))})]
+                      [(by (:at r)) r])))]
+    (->> (partition-all (max min-share (quot (count files) max-shares)) files)
+         (run-shares #(into [] (mapcat of-file) %))
+         (reduce (fn [m rs] (reduce (fn [m [id r]] (update m id (fnil conj []) (dissoc r :at))) m rs)) {}))))
+
 (defn- satisfiers
   "The satisfier descriptors for every `defmethod` marker in `var-usages`, as `{marker →
    {:id :ns :surface :dispatch}}`. The KEY is the marker usage-map itself, so positional
@@ -709,7 +747,7 @@
    functions AND methods it owns, a caller's `:calls` at its callees' op ids (resolved by
    `call-graph`), a function's and a namespace's `:uses` at the private functions they reach without a
    call (`own-uses`), a method's `:fulfils` at its surface's, and `:refers` at what is named without
-   one (`reference-graph`). So the native Cozo build's ONE assembler
+   one (`reference-graph`), with what the keywords written there are for (`keyword-readings`). So the native Cozo build's ONE assembler
    links the whole graph the same way it links authored var-refs (dedup by id), with no post-build
    eid-arithmetic pass.
 
@@ -759,7 +797,12 @@
                                                                    var-definitions))
                                   (fn [vs] (into (sorted-map) (map (juxt (comp str :name) identity)) vs)))
         def-key      (into {} (for [[mname vs] defs-by-ns, nm (keys vs)] [[mname nm] (op-id mname nm)]))
-        refers       (reference-graph attributed by-key def-key (var-owner var-definitions))
+        owner        (var-owner var-definitions)
+        refers       (reference-graph attributed by-key def-key owner)
+        keywords     (keyword-readings (into (sorted-map) (map (juxt :filename (comp str :name))) namespace-definitions)
+                                       namespace-usages var-usages #(or (by-key %) (def-key %))
+                                       (into #{} (vals by-key)) owner
+                                       (update-vals methods (partial keep (fn [[extent m]] (some->> (by-marker m) :id (vector extent))))))
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
         ;; (the triple is the same), and a namespace must not list it twice among its members
         sats-by-ns   (group-by :ns (distinct (vals by-marker)))
@@ -769,22 +812,22 @@
                                                       effs (cond-> (get op-effs [(str mname) (str (:name v))])
                                                              (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
-                                                      v effs (get calls oid) (get uses oid) (get refers oid)
+                                                      v effs (get calls oid) (get uses oid) (get refers oid) (get keywords oid)
                                                       (get inline-sigs [(str mname) (str (:name v))]))
                                                      (with-source-digest
                                                        (get-in src-digests [:fn [(str mname) (str (:name v))]])
                                                        (get-in src-digests [:fn-read [(str mname) (str (:name v))]])))])
                                  sat-roots (for [{:keys [id surface dispatch]} (sats-by-ns (str mname))]
                                              [id (clj-method/extract-method
-                                                  id surface dispatch (get calls id) (get refers id) (get method-takes id))])
+                                                  id surface dispatch (get calls id) (get refers id) (get method-takes id) (get keywords id))])
                                  def-roots (for [[nm v] (defs-by-ns (str mname))
                                                  :let [id (op-id mname nm)]]
-                                             [id (clj-operation/extract-definition v (get refers id))])
+                                             [id (clj-operation/extract-definition v (get refers id) (get keywords id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
                                                (clj-module/extract-module mname (mapv first members) (required (str mname))
                                                                           (uses (str mname))
-                                                                          (mapv first def-roots) (refers (str mname)))
+                                                                          (mapv first def-roots) (refers (str mname)) (keywords (str mname)))
                                                (get-in src-digests [:ns (str mname)]))]
                         :ops    (concat members def-roots)})]
     {:roots (vec (concat (map :module per-module)

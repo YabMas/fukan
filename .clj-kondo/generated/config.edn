@@ -138,7 +138,9 @@
    fukan.common.extraction.clojure.module/Ns hooks.fukan.structure/instance
    fukan.common.extraction.clojure.operation/Def hooks.fukan.structure/instance
    fukan.common.extraction.clojure.operation/Fn hooks.fukan.structure/instance
+   fukan.common.extraction.clojure.operation/Keyword hooks.fukan.structure/instance
    fukan.common.extraction.clojure.operation/Parameter hooks.fukan.structure/instance
+   fukan.common.extraction.clojure.operation/Row hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Attribute hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Entity hooks.fukan.structure/instance
    fukan.common.extraction.lexicon/Value hooks.fukan.structure/instance

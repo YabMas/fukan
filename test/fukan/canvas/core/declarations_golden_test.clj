@@ -587,7 +587,11 @@
 ;; 2026-12-24 (a parameter has a name): `Parameter` joins the Clojure facts, with `:takes` on `Fn` and
 ;; `Method`. Terms 327→332, all additions: `Parameter`'s kind rule and how a value corresponds to
 ;; itself, and the `takes` slot rule with its closure pair.
-(def ^:private golden-terms {:count 332 :hash 1896285942})
+;; 2026-12-25 (what a keyword is written for): `Keyword` and `Row` join the Clojure facts, with
+;; `:draws`, `:passes` and `:rows` on `Fn`, `Method`, `Def` and `Ns`. Terms 332→350, all additions:
+;; the kind rules of the two, how a `Keyword` corresponds to itself, and the slot rules of `draws`,
+;; `passes`, `rows`, `keyed` and `beside` with their closures.
+(def ^:private golden-terms {:count 350 :hash 866036884})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -628,7 +632,10 @@
 ;; the four `:refers` slots and of `Ns :defines`.
 ;; 2026-12-24 (a parameter has a name): laws 140→144, all additions (the rest hash as before) — the
 ;; target-type checks of the two `:takes` slots, and `Parameter`'s own value, there and a string.
-(def ^:private golden-laws  {:count 144 :hash -1037097517})
+;; 2026-12-25 (what a keyword is written for): laws 144→164, all additions — the target-type checks of
+;; the twelve slots over `Keyword`, `Row` and the functions handed one, and what `Keyword` and `Row`
+;; themselves must have.
+(def ^:private golden-laws  {:count 164 :hash 1024427232})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

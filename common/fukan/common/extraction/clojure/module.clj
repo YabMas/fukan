@@ -12,7 +12,7 @@
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.query :as cq]
             [fukan.common.extraction.clojure.method :refer [Method]]
-            [fukan.common.extraction.clojure.operation :refer [Def Fn]]
+            [fukan.common.extraction.clojure.operation :as operation :refer [Def Fn Keyword Row]]
             [fukan.common.vocab.code.module :as module :refer [Module]]))
 
 ;; ── the FACT vocabulary: a Clojure namespace ─────────────────────────────────
@@ -42,12 +42,16 @@
    do: a registration run when it loads. A `Def` is no `:child`, because membership is of what a
    design can declare and a `Def` realizes nothing. Both are in no digest, for the reason
    `:requires` is not. A law reads `:refers`, which is what a form names in any namespace, function or
-   not; `:uses` is what a judgement of this one must read besides."
+   not; `:uses` is what a judgement of this one must read besides. `:draws`, `:passes` and `:rows`
+   are what those forms do with keywords, as `Fn`'s, and in no digest for the same reason."
   {:child    [:* Fn Method]
    :uses     [:* Fn]
    :defines  [:* {:digest false} Def]
    :refers   [:* {:digest false} Def Fn]
-   :requires [:* {:digest false} Ns]}
+   :requires [:* {:digest false} Ns]
+   :draws    [:* {:digest false} Keyword]
+   :passes   [:* {:digest false} Fn]
+   :rows     [:* {:digest false} Row]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
   ;; The law rides `Ns` because `correspond` has no law position of its own: it lowers EXCLUSIVELY
@@ -219,12 +223,13 @@
    names), and using in its own forms the private functions `used` (theirs) — `substrate/Ref`s the
    assembler resolves to the roots.
    `def-ids` are the definitions it holds that are no functions (`:defines`), `refer-ids` what its
-   other forms name (`:refers`).
+   other forms name (`:refers`), `keyword-readings` what they do with keywords.
    Provenance (`:val/extracted`) is stamped by the BUILD at the merge (`substrate/stamp-stratum`), not here."
-  [mname op-ids required used def-ids refer-ids]
+  [mname op-ids required used def-ids refer-ids keyword-readings]
   (sub/->InstanceValue ::Ns (str mname) nil nil
-                       (cond-> [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
-                                {:rk :requires :card :many :targets (mapv sub/->Ref required)}]
+                       (cond-> (into [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
+                                      {:rk :requires :card :many :targets (mapv sub/->Ref required)}]
+                                     (operation/keyword-clauses keyword-readings))
                          (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)})
                          (seq def-ids)   (conj {:rk :defines :card :many :targets (mapv sub/->Ref def-ids)})
                          (seq refer-ids) (conj {:rk :refers :card :many :targets (mapv sub/->Ref refer-ids)}))

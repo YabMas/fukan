@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 808,
-   :rows 184305,
+   :queries 835,
+   :rows 203432,
    :held 28,
-   :held-rows 80289,
-   :laws {"held" 368},
+   :held-rows 84337,
+   :laws {"held" 388},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -83,13 +83,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "74748b379cd5",
     :reason
-    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}
+   {:fukan "692f8e731d7e",
+    :reason
+    "What code writes a keyword for joins the extracted facts (Keyword, Row; :draws, :passes, :rows on Fn, Method, Def, Ns): 20 more laws held, and more rows wherever code is read; the liveness answer moves in :digests alone, for the extraction vocabulary itself"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "deb7f253aa8443d3",
    :queries 14189,
-   :rows 153161,
+   :rows 153230,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -162,13 +165,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "74748b379cd5",
     :reason
-    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}
+   {:fukan "692f8e731d7e",
+    :reason
+    "What code writes a keyword for joins the extracted facts (Keyword, Row; :draws, :passes, :rows on Fn, Method, Def, Ns): 20 more laws held, and more rows wherever code is read; the liveness answer moves in :digests alone, for the extraction vocabulary itself"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "97a9078bb7c936cc",
    :queries 264,
-   :rows 99772,
+   :rows 99841,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -241,13 +247,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "74748b379cd5",
     :reason
-    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}
+   {:fukan "692f8e731d7e",
+    :reason
+    "What code writes a keyword for joins the extracted facts (Keyword, Row; :draws, :passes, :rows on Fn, Method, Def, Ns): 20 more laws held, and more rows wherever code is read; the liveness answer moves in :digests alone, for the extraction vocabulary itself"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "ccd07f177c9cfc9b",
-   :queries 178,
-   :rows 281497,
+   :queries 181,
+   :rows 309936,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -320,7 +329,10 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "74748b379cd5",
     :reason
-    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]},
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}
+   {:fukan "692f8e731d7e",
+    :reason
+    "What code writes a keyword for joins the extracted facts (Keyword, Row; :draws, :passes, :rows on Fn, Method, Def, Ns): 20 more laws held, and more rows wherever code is read; the liveness answer moves in :digests alone, for the extraction vocabulary itself"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -391,11 +403,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "02e5ae174bad3862",
-   :queries 599,
-   :rows 202829,
+   :answer "13e1340a7bcb3986",
+   :queries 602,
+   :rows 212797,
    :held 32,
-   :held-rows 72134,
+   :held-rows 76182,
    :laws {"held" 163},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -455,4 +467,7 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "74748b379cd5",
     :reason
-    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}]}}
+    "beside #112's :uses: what code names without calling it (:refers, Def, reaches) and what a function's parameters are called (:takes, Parameter). Every reading loads those rows, nido/check holds the laws the new terms generate, and elements asks more queries"}
+   {:fukan "692f8e731d7e",
+    :reason
+    "What code writes a keyword for joins the extracted facts (Keyword, Row; :draws, :passes, :rows on Fn, Method, Def, Ns): 20 more laws held, and more rows wherever code is read; the liveness answer moves in :digests alone, for the extraction vocabulary itself"}]}}

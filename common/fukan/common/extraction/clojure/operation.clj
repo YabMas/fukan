@@ -70,6 +70,15 @@
     {:rk :takes :card :many
      :targets (mapv #(s/value-literal->iv parameter-tag %) names)}))
 
+(defstructure ^:value Keyword
+  "A keyword the code writes down, without its colon: a value, so every form writing one names the one
+   node."
+  {:value :string})
+
+(def ^:private keyword-tag
+  "The Keyword value tag, used through the same canonical value-construction path as Schema."
+  ::Keyword)
+
 (defstructure Fn
   "The Clojure realization of an Operation — an EXTRACTED function (`defn`/`defn-`/`defmulti`), stamped
    by the build. Carries the same input/output/effect shape as the design `Operation` (so the two agree
@@ -92,13 +101,23 @@
 
    `:takes` names its positional parameters, over all its arities. A signature says what KIND of
    thing an argument is, and a project that keeps one name for one thing says there WHICH: the
-   connection, the clock, the caller. It is in no digest either, for the same reason."
+   connection, the clock, the caller. It is in no digest either, for the same reason.
+
+   What is handed over in a map, or found through a table, has no parameter to name it. There the
+   code writes a keyword, and three relations say what for; none is in a digest, for that reason too.
+   `:draws` names the keys its arguments are asked for, destructured or looked up: what it takes
+   without a parameter of that name. `:passes` leads to a function it calls with a keyword written in
+   the call, which labels the relation. `:rows` are the maps it writes that hold a function beside
+   keywords (`Row`)."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
    :uses         [:* Fn]                         ; private functions reached through a value it reads
    :refers       [:* {:digest false} Def]        ; the values, schemas and types it names
    :takes        [:* {:digest false} Parameter]  ; the names of its positional parameters
+   :draws        [:* {:digest false} Keyword]    ; the keys it takes out of its arguments
+   :passes       [:* {:digest false} Fn]         ; what it hands a keyword, labelled with it
+   :rows         [:* {:digest false} Row]        ; the maps it writes a function in beside keywords
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)
@@ -285,6 +304,27 @@
       (let [arrows (mapv (fn [[params o]] (arity-signature params o)) arities)]
         (if (= 1 (count arrows)) (first arrows) (into [:function] arrows))))))
 
+(defn keyword-clauses
+  "The `:draws`, `:passes` and `:rows` clauses for what one definition does with keywords
+   (`fukan.common.extraction.clojure.keywords/readings`)."
+  [readings]
+  (let [kw    #(s/value-literal->iv keyword-tag %)
+        draws (distinct (keep :draws readings))
+        passes (distinct (map (juxt :to :passes) (filter :passes readings)))
+        rows  (filter :keyed readings)]
+    (cond-> []
+      (seq draws)  (conj {:rk :draws :card :many :targets (mapv kw draws)})
+      (seq passes) (conj {:rk :passes :card :many :targets (mapv (comp sub/->Ref first) passes) :labels (mapv second passes)})
+      (seq rows)   (conj {:rk :rows :card :many
+                          :targets (mapv (fn [{:keys [under keyed beside]}]
+                                           (sub/->InstanceValue ::Row under nil {:val/under under}
+                                                                [{:rk :keyed :card :one :targets [(sub/->Ref keyed)]}
+                                                                 {:rk :beside :card :many
+                                                                  :targets (mapv (comp kw second) beside)
+                                                                  :labels (mapv first beside)}]
+                                                                false))
+                                         rows)}))))
+
 (defn extract-operation
   "Build an extracted `Fn` InstanceValue (the fact twin of a design Operation) from a clj-kondo
    var-definition `v`, the set of effect keywords `effs` directly attributed to it, and `call-ids` — the
@@ -296,11 +336,12 @@
    own natural-key id (`\"ns/op\"`) is the root id the caller assigns.
 
    `refer-ids` are those of the definitions it names that are no functions (`:refers`, the same way).
-   What it `:takes` is read from the parameter vectors clj-kondo reports.
+   What it `:takes` is read from the parameter vectors clj-kondo reports; `keyword-readings` are what
+   its form does with keywords (`keyword-clauses`).
 
    `inline-sig` is the signature the function's own FORM writes inline (`inline-signature`), for a
    definition clj-kondo's metadata cannot carry one for. An explicit `:malli/schema` wins."
-  [v effs call-ids used-ids refer-ids inline-sig]
+  [v effs call-ids used-ids refer-ids keyword-readings inline-sig]
   (let [sig     (or (:malli/schema (:meta v)) inline-sig)
         ;; `:=>` (or malli's flat `:->`) is one arity, `:function` several — all are function
         ;; types and all are stored whole. Anything else on `:malli/schema` (a project
@@ -324,7 +365,7 @@
                            (:export (:meta v))       (assoc :val/export true)
                            (:test-support (:meta v)) (assoc :val/test-support true)
                            (:observational (:meta v)) (assoc :val/observational true))
-                         (cond-> []
+                         (cond-> (keyword-clauses keyword-readings)
                            (seq effs)     (conj {:rk :performs :card :many
                                                  :targets (mapv #(s/value-literal->iv effect-tag %)
                                                                 (sort effs))})
@@ -350,8 +391,25 @@
    through the table.
 
    `:refers` names what its own form does, functions among them. Like `Fn`'s it is in no digest: the
-   text is its namespace's own, which the namespace's `:digest/source` covers."
-  {:refers [:* {:digest false} Def Fn]})
+   text is its namespace's own, which the namespace's `:digest/source` covers. `:draws`, `:passes` and
+   `:rows` are a `Fn`'s: a function made by a call, `(def handler (wrap (fn [request] …)))`, is a
+   definition, and what the function inside it does is the definition's."
+  {:refers [:* {:digest false} Def Fn]
+   :draws  [:* {:digest false} Keyword]
+   :passes [:* {:digest false} Fn]
+   :rows   [:* {:digest false} Row]})
+
+(defstructure Row
+  "A map the code writes with a function or another definition of the project under a key, and keywords
+   under others: a row of a table of handlers, the data of a route, a map of options. Whoever reads the
+   map calls the one by what the others say, so what they say is a fact about it that no call shows.
+
+   `:beside` is each of those keywords, labelled with the key it stands under and in the order written.
+   Where a key holds a map with the key `:under` too, it is what that map has there:
+   `{:load f :takes {:load [:a]}}` says `:a` of `f`."
+  {:under  :string                      ; the key it is held under
+   :keyed  [{} Fn Def]                  ; what is held
+   :beside [:* Keyword]})
 
 (defrelation :reaches
   "?a gets to ?b by calls and by what the code between them names: a call, a value read, a function
@@ -365,10 +423,11 @@
 
 (defn extract-definition
   "Build an extracted `Def` InstanceValue from a clj-kondo var-definition `v` that defines no
-   function, and `refer-ids`, the natural-key ids of the functions and definitions its form names."
-  [v refer-ids]
+   function, `refer-ids`, the natural-key ids of the functions and definitions its form names, and
+   `keyword-readings`, what that form does with keywords (`keyword-clauses`)."
+  [v refer-ids keyword-readings]
   (sub/->InstanceValue ::Def (str (:name v)) nil nil
-                       (cond-> []
+                       (cond-> (keyword-clauses keyword-readings)
                          (seq refer-ids) (conj {:rk :refers :card :many
                                                 :targets (mapv sub/->Ref refer-ids)}))
                        false))
