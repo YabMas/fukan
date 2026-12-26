@@ -33,8 +33,9 @@
    `:digest/source` is taken over its `ns` form too, so a verdict traced before the relation was
    extracted stays current.
 
-   `:uses` names the namespace's private functions that its own forms do — a value holding one, a
-   top-level registration, a method supplying another namespace's multimethod. No function calls
+   `:uses` names the private functions that its own forms do — a value holding one, a top-level
+   registration, a method supplying another namespace's multimethod — its own, or another
+   namespace's, named through its var. No function calls
    them there, so `:calls` cannot say it, and without it what the namespace does through such a form
    is read by nobody. It IS in the digest: a verdict on the namespace that was reached before the
    relation existed did not read those functions, and is not current.

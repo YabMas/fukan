@@ -406,22 +406,25 @@
        (reduce (fn [m [c e]] (update m c (fnil conj []) e)) {})))
 
 (defn- own-names
-  "What each form names of its own namespace, one row per usage among `attributed` (the usages with
-   their method owners): `:ns`; the function `:holder` writing it, by id — the enclosing function, or
+  "What each form names, one row per usage among `attributed` (the usages with their method owners)
+   of a function of the project or a value of the form's own namespace: `:ns`, the form's; the function `:holder` writing it, by id — the enclosing function, or
    the multimethod a method of the same namespace supplies (`own-surface`, method id → function id)
    — nil when the form is the namespace's own; the `:value` writing it; and what it names, the value
-   it `:reads` or the function it `:uses`. A value is a var of `values`, by its `[ns name]`: one that
-   is no function."
+   it `:reads` or the function, of any namespace, it `:uses`. A value is a var of `values`, by its
+   `[ns name]`: one that is no function."
   [attributed key->id values own-surface]
   (for [{:keys [from from-var to name] :as u} attributed
-        :when (and to name (= (str from) (str to)) (not (:defmethod u)))
-        :let  [k  [(str to) (str name)]
-               by (when from-var [(str from) (str from-var)])]]
+        :when (and to name (not (:defmethod u)))
+        :let  [k     [(str to) (str name)]
+               by    (when from-var [(str from) (str from-var)])
+               reads (when (= (str from) (str to)) (values k))
+               uses  (key->id k)]
+        :when (or reads uses)]
     {:ns     (str from)
      :holder (or (some-> by key->id) (some-> (::owner u) own-surface))
      :value  (values by)
-     :reads  (values k)
-     :uses   (key->id k)}))
+     :reads  reads
+     :uses   uses}))
 
 (defn- values-within
   "`(fn [value] #{value…})` — `value` and the values it reads in turn, from the rows of `own-names`."
@@ -437,8 +440,9 @@
                    seen))))))
 
 (defn- own-uses
-  "`{id [fn-id…]}` — the private functions of a namespace that a node of it reaches by naming them
-   where no function calls them, which is where `call-graph` has no edge:
+  "`{id [fn-id…]}` — the private functions that a node reaches by naming them where no function
+   calls them, which is where `call-graph` has no edge. They are its own namespace's or another's,
+   which its var puts within reach (`#'other/f`):
 
      · the NAMESPACE, by its id, through its own forms — those that are no function's definition and
        no method of a function it defines itself, the forms `own-text` digests: a value (a table of
