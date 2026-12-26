@@ -37,6 +37,22 @@
     (is (some #(= :unanswered (:because %)) (:why (row 'parted 'c))))
     (is (= [(inst 'parted 'c)] (get-in @report [:flags :computed-unanswered])))))
 
+(deftest a-computed-claim-is-traced-at-the-rule-answering-it
+  (let [rules (fn [g el] (set (filter #(.startsWith ^String % "relation:") (:footprint (row g el)))))
+        digests (liveness/digests @model)]
+    (testing "the rule that answers it, and the relations that rule is stated over, at any depth"
+      (is (every? (rules 'parted 'a) ["relation:reference-parted-holds" "relation:fabric-claim-owner"
+                                      "relation:contains" "relation:child"]))
+      (is (every? (rules 'parted 'b) ["relation:reference-parted-fails" "relation:plays"])))
+    (testing "and no rule answering another, nor the head they all feed"
+      (is (not-any? (rules 'parted 'a) ["relation:reference-parted-fails" "relation:fabric-computed-holds"]))
+      (is (not ((rules 'parted 'b) "relation:reference-parted-holds"))))
+    (testing "each has a digest a verdict can be traced at"
+      (is (every? digests (rules 'parted 'a))))
+    (testing "one no rule answers, and a judged one, rest on none"
+      (is (= #{} (rules 'parted 'c)))
+      (is (= #{} (rules 'logs 'a))))))
+
 (deftest a-judged-generic-beside-it-waits-for-a-judge
   (testing "the judged generic's instances on the same elements are due, never computed"
     (doseq [el '[a b c]]
