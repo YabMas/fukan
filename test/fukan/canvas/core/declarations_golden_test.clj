@@ -618,7 +618,9 @@
 ;; `Ns :requires`.
 ;; 2026-12-24 (code reached without a call): laws 133→135, the target-type checks of `Fn :uses` and
 ;; `Ns :uses`.
-(def ^:private golden-laws  {:count 135 :hash -1973398744})
+;; 2026-12-26 (effects outside functions): laws 135→137, the target-type checks of `Method :performs`
+;; and `Ns :performs`.
+(def ^:private golden-laws  {:count 137 :hash 1976643017})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

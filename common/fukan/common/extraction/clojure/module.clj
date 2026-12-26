@@ -12,7 +12,8 @@
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.query :as cq]
             [fukan.common.extraction.clojure.method :refer [Method]]
-            [fukan.common.extraction.clojure.operation :refer [Fn]]
+            [fukan.common.extraction.clojure.operation :as operation :refer [Fn]]
+            [fukan.common.vocab.code.effect :refer [Effect]]
             [fukan.common.vocab.code.module :as module :refer [Module]]))
 
 ;; ── the FACT vocabulary: a Clojure namespace ─────────────────────────────────
@@ -36,10 +37,16 @@
    top-level registration, a method supplying another namespace's multimethod. No function calls
    them there, so `:calls` cannot say it, and without it what the namespace does through such a form
    is read by nobody. It IS in the digest: a verdict on the namespace that was reached before the
-   relation existed did not read those functions, and is not current."
+   relation existed did not read those functions, and is not current.
+
+   `:performs` names the effects the namespace's own forms perform directly: those written in no
+   function and no method of it — in a value's definition, a top-level call, a type's inline method, a
+   method on a library's multimethod. Without it, what such a form does (start a process, say) is
+   seen by no law. It is in no digest: those forms are the text `:digest/source` is taken over."
   {:child    [:* Fn Method]
    :uses     [:* Fn]
-   :requires [:* {:digest false} Ns]}
+   :requires [:* {:digest false} Ns]
+   :performs [:* {:digest false} Effect]}
 
   ;; ── the correspondence's TEETH, at the ROOT altitude ────────────────────────────────────────
   ;; The law rides `Ns` because `correspond` has no law position of its own: it lowers EXCLUSIVELY
@@ -209,11 +216,12 @@
   "Build an extracted `Ns` InstanceValue named `mname` owning the functions named by `op-ids` (their
    natural-key ids) via `:child`, requiring the namespaces `required` (theirs, which are their
    names), and using in its own forms the private functions `used` (theirs) — `substrate/Ref`s the
-   assembler resolves to the roots.
+   assembler resolves to the roots — and performing in them the effect keywords `effs`.
    Provenance (`:val/extracted`) is stamped by the BUILD at the merge (`substrate/stamp-stratum`), not here."
-  [mname op-ids required used]
+  [mname op-ids required used effs]
   (sub/->InstanceValue ::Ns (str mname) nil nil
                        (cond-> [{:rk :child :card :many :targets (mapv sub/->Ref op-ids)}
                                 {:rk :requires :card :many :targets (mapv sub/->Ref required)}]
-                         (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)}))
+                         (seq used) (conj {:rk :uses :card :many :targets (mapv sub/->Ref used)})
+                         (seq effs) (conj (operation/performs effs)))
                        false))

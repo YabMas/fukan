@@ -25,7 +25,8 @@
             ["demo" "boom"] #{:throws}}
            (clj-effect/op-effects [{:from 'demo :from-var 'load :to 'clojure.core :name 'slurp}
                                    {:from 'demo :from-var 'boom :to 'clojure.core :name 'throw}
-                                   {:from 'demo :from-var 'log :to 'clojure.core :name 'println}])))))
+                                   {:from 'demo :from-var 'log :to 'clojure.core :name 'println}]
+                                  (juxt (comp str :from) (comp str :from-var)))))))
 
 (deftest extracts-functions-as-operations
   (testing "the clj-kondo extractor emits an Fn (the Operation codomain) per defn/defn-, with privacy"

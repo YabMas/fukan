@@ -19,6 +19,16 @@
                            [?e :val/name ?en]]
                   db))))
 
+(defn- performed
+  "`{node-name #{effect-name …}}` for every extracted node of any sort in `path` performing one."
+  [path]
+  (reduce (fn [m [n e]] (update m n (fnil conj #{}) e))
+          {}
+          (cq/q '[:find ?n ?en
+                  :where [?r :rel/kind :performs] [?r :rel/from ?x] [?r :rel/to ?e]
+                         [?x :entity/name ?n] [?e :val/name ?en]]
+                (build/model->cozo [] (tc/extract-roots [path])))))
+
 (def ^:private bb-process (delay (effects "test/fixtures/spawn/babashka_process.clj")))
 
 (deftest babashka-process-process-spawns
@@ -57,3 +67,34 @@
     (is (nil? (get effs "counts-processors")) "another Runtime method starts nothing")
     (is (nil? (get effs "execs-something-else"))
         "an .exec on a receiver whose class the function does not name is not guessed at")))
+
+(deftest a-start-in-no-function-is-its-method-s-or-its-namespace-s
+  (testing "a method performs what its body does; a value's start is its namespace's own"
+    (is (= {"fixtures.spawn.outside-functions/start![:call]@fixtures.spawn.outside-functions"      #{"spawn"}
+            "fixtures.spawn.outside-functions/start![:construct]@fixtures.spawn.outside-functions" #{"spawn"}
+            "fixtures.spawn.outside-functions"                                                     #{"spawn"}}
+           (performed "test/fixtures/spawn/outside_functions.clj"))))
+  (testing "a construction in a value"
+    (is (= {"fixtures.spawn.value-builder" #{"spawn"}} (performed "test/fixtures/spawn/value_builder.clj"))))
+  (testing "a method on a library's multimethod is no node, so what it does is its namespace's"
+    (is (= {"fixtures.spawn.library-method" #{"spawn"}} (performed "test/fixtures/spawn/library_method.clj")))))
+
+(deftest what-never-runs-performs-nothing
+  (is (= {} (performed "test/fixtures/spawn/commented.clj"))
+      "a (comment …) form runs never, and one definition's receiver is not another's"))
+
+(deftest a-start-outside-functions-moves-no-digest
+  ;; the source digests cover the text an effect is read from, so a verdict traced before methods
+  ;; and namespaces carried effects stays current
+  (let [digests (fn [roots]
+                  (cq/q '[:find ?n ?d :where [?x :digest/self ?d] [?x :entity/name ?n]]
+                        (build/model->cozo [] roots)))
+        roots   (tc/extract-roots ["test/fixtures/spawn/outside_functions.clj"])
+        without (update roots :roots
+                        (partial mapv (fn [[id iv]]
+                                        [id (cond-> iv
+                                              (not= :fukan.common.extraction.clojure.operation/Fn (:tag iv))
+                                              (update :clauses (partial filterv #(not= :performs (:rk %)))))])))]
+    (is (seq (digests roots)))
+    (is (not= roots without))
+    (is (= (digests without) (into #{} (filter (into #{} (digests without))) (digests roots))))))
