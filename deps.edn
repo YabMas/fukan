@@ -44,7 +44,8 @@
   :dev {:extra-paths ["." "dev"]
         :jvm-opts ["-Dclj-reload.auto-init=false"]}
   :test {:extra-paths ["test" "."]
-         :extra-deps {io.github.cognitect-labs/test-runner
+         :extra-deps {fukan/resource {:local/root "resource"}
+                      io.github.cognitect-labs/test-runner
                       {:git/tag "v0.5.1" :git/sha "dfb30dd"}
                       org.clojure/test.check {:mvn/version "1.1.1"}}
          ;; `fukan.cache.dir`: the extractions the tests remember stay in this checkout (see

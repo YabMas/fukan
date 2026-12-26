@@ -1,0 +1,1 @@
+{:lint-as {fukan.resource/Resource clojure.core/def}}

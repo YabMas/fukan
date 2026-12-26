@@ -395,6 +395,18 @@ SPECIALIZED vocabulary + its mechanism together, not scattered into general voca
   `clojure/{effect,module,operation}.clj` (the per-element extraction builders). Mints no structures;
   the HOOK for the extraction plug-point; the composition root registers `extract-roots`.
 
+- `common/fukan/common/extraction/resource.clj` (ns `fukan.common.extraction.resource`) — the RESOURCE
+  PRODUCER: what a running system makes once and hands on, read out of a project's source as FORMS.
+  A project defines one with `(Resource Database "doc" {:schema … :start 'ns/fn :stop 'ns/fn})` from
+  `fukan.resource`, a library of one namespace under `resource/` (its own `deps.edn`, so a project
+  takes it with `:deps/root "resource"`; it needs Malli and nothing of fukan, since it runs in the
+  project's production). The canvas names the SAME var under an area's `:resources`, which is why the
+  producer keys an instance `ns/Name`. What a resource needs, whose it is and what it lends are read
+  off signatures, never declared. A signature names a type by its simple name, so two resources may
+  not share one (`:resource/one-name-for-two`).
+  The laws are in `common/fukan/common/vocab/code/part.clj`. `owns-resource` and `uses-resource` are
+  OPEN genera: a project whose code does not hand everything on yet adds its own reading of who has
+  what as `(:sub :uses-resource)`, beside the design and not in it.
 - `common/fukan/common/extraction/lexicon.clj` (ns `fukan.common.extraction.lexicon`) — the LEXICON
   PRODUCER: a project's DOMAIN vocabulary read out of its source. Lexicon is a library a project
   declares its domain in (shapes as Malli maps with `:lexicon/*` properties; VIEWS, the
