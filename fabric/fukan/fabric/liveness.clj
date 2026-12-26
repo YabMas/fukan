@@ -10,7 +10,7 @@
       :generics [{:generic :holder :doc :instances :source :formed :compound} …]
       :decisions [{:decision :question :status :due :revisit} …]
       :flags  {:unassigned :compound :unformed :irrelevant :orphans :computed-unanswered :unaccounted :unread
-               :unresolved :unallocated :accepted-relies :retired :unfit-requirements}
+               :unresolved :unallocated :accepted-relies :cited-premises :retired :unfit-requirements}
       :laws   [{:structure :law :key :vars :offenders} …]   ; the fabric's laws this model breaks — `laws`
       :counts {…}
       :at-stake {…}}   ; only when a change is asked about (`:changed`) — `at-stake`
@@ -45,7 +45,9 @@
    The flags are READINGS in this phase, never laws: unassigned, compound and unformed claims, L10
    relevance, orphan ledger records; requirements nothing below answers for (`:unallocated`) or
    that state no fit (`:unfit-requirements`), relies met only by acceptance (`:accepted-relies`),
-   and what only superseded decisions introduced (`:retired`). An unformed claim carries the MECHANICAL SIGNS a form judge
+   claims citing another claim in brackets in their own text, a premise no argument states
+   (`:cited-premises`, each `{:claim :cites [id]}`), and what only superseded decisions introduced
+   (`:retired`). An unformed claim carries the MECHANICAL SIGNS a form judge
    would look at — several sentences, clauses joined by a conjunction — computed from its text,
    never a verdict.
 
@@ -68,6 +70,7 @@
             [fukan.model.extraction :as extraction]
             [fukan.model.pipeline :as pipeline]
             [fukan.fabric]
+            [fukan.fabric.claim :as claim]
             [fukan.fabric.generic :as generic]
             [fukan.fabric.role :as role]
             [fukan.fabric.calculus :as calculus]
@@ -238,6 +241,19 @@
     (cond-> []
       (re-find sentence-break t) (conj :several-sentences)
       (re-find conjunction t)    (conj :conjunction))))
+
+(defn- cited-premises
+  "Which of `statements` (claims and generics) cite another of them in brackets in their own text:
+   `[{:claim :cites [id]}]`, by claim. A bracketed word naming no statement is no citation."
+  [statements]
+  (let [cite   (re-pattern claim/bracket-cite)
+        named  (update-vals (group-by :entity/name statements) #(mapv :entity/id %))]
+    (vec (sort-by :claim
+                  (for [s statements
+                        :let [names (map #(subs % 1 (dec (count %))) (re-seq cite (or (:entity/doc s) "")))
+                              ids   (into (sorted-set) (comp (mapcat named) (remove #{(:entity/id s)})) names)]
+                        :when (seq ids)]
+                    {:claim (:entity/id s) :cites (vec ids)})))))
 
 (defn- footprints
   "`{claim-eid #{eid}}` — what a judgement of each claim must trace: the elements it reads and the
@@ -535,6 +551,9 @@
                   :unallocated         (named (:unallocated flagged))
                   ;; a rely met only by acceptance — a rely should be discharged
                   :accepted-relies     (named (:accepted-relies flagged))
+                  ;; a claim naming another in its own text: a premise no argument states, so its
+                  ;; verdict rests on what nothing propagates — make it an argument
+                  :cited-premises      (cited-premises (map ent (concat (remove instance-of claims) (map first generics))))
                   ;; what only superseded decisions introduced: remove it, or rehome it
                   :retired             (named (:retired flagged))
                   ;; a requirement stating no fit is not ready to accept
