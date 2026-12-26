@@ -39,13 +39,13 @@
    reads `:calls` alone — but what the function does goes through it.
 
    `:reads-variable` names the variables it reads: the project's vars that keep something while the
-   program runs, a `defonce` or a `^:dynamic` one. It repeats what the function's own text says, so it
+   program runs (`fukan.common.extraction.clojure.variable`). It repeats what the function's own text says, so it
    counts in no digest."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
    :uses         [:* Fn]                         ; private functions reached through a value it reads
-   :reads-variable [:* {:digest false} Variable] ; the defonces and dynamic vars it reads
+   :reads-variable [:* {:digest false} Variable] ; the variables it reads
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)

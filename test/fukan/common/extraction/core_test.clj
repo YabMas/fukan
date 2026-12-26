@@ -334,7 +334,7 @@
         (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
 
 (deftest the-variables-a-function-reads
-  (testing "a defonce and a dynamic var are variables, a def is not. Who names one reads it, from another
+  (testing "a defonce and a dynamic var are variables, a def of a constant is not. Who names one reads it, from another
             namespace too, through a value of its own namespace, and in a method's body"
     (let [dir  (.toFile (java.nio.file.Files/createTempDirectory
                          "fukan-variables" (make-array java.nio.file.attribute.FileAttribute 0)))
@@ -378,4 +378,51 @@
           (is (= {"app.seam/open" #{"app.seam/run"}
                   "app.body/go"   #{"app.seam/run"}}
                  (named :calls))))
+        (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
+
+(deftest what-keeps-something
+  (testing "a definition is a variable by what it says of itself or by what makes it, wherever the call
+            stands but in a function it holds, which runs later"
+    (let [dir  (.toFile (java.nio.file.Files/createTempDirectory
+                         "fukan-kept" (make-array java.nio.file.attribute.FileAttribute 0)))
+          text (str "(ns app.kept (:require [app.lib :as lib])\n"
+                    "  (:import [java.util.concurrent Executors ConcurrentHashMap TimeUnit] [java.net.http HttpClient]))\n"
+                    "(def limit 5)\n(def unit (TimeUnit/valueOf \"DAYS\"))\n(def made (lib/make 1))\n"
+                    "(def later (fn [] (atom 1)))\n(def short #(atom %))\n(def handed (comp deref atom))\n"
+                    "(def object (reify Runnable (run [_] (atom 1))))\n(defn f [] (atom 1))\n"
+                    "(def seen (atom #{}))\n(def threaded (-> {} atom))\n(def fast (memoize inc))\n"
+                    "(def closed (let [n (atom 0)] (fn [] (swap! n inc))))\n"
+                    "(def client (delay (HttpClient/newHttpClient)))\n(def pool (Executors/newFixedThreadPool 2))\n"
+                    "(def ^ConcurrentHashMap table (ConcurrentHashMap. 5))\n"
+                    "(defonce started (lib/start (fn [] (lib/tick))))\n(def ^:dynamic *tx* nil)\n"
+                    "(defonce empty nil)\n(defonce id (when-not (= 1 2) (str (random-uuid))))\n"
+                    "(defn page [] @client)\n")]
+      (try
+        (spit (java.io.File. dir "kept.clj") text)
+        (let [roots  (into {} (:roots (tc/extract-roots [(str dir)])))
+              to     (fn [root rk] (for [c (:clauses root) :when (= rk (:rk c)), t (:targets c)] t))
+              vars   (into {} (for [[id root] roots :when (= :fukan.common.extraction.clojure.variable/Var (:tag root))]
+                                [(:name root) {:id id
+                                               :of   (-> (first (to root :variable)) :scalars :val/value)
+                                               :in   (:id (first (to root :defined-in)))
+                                               :dyn  (:val/dynamic (:scalars root))
+                                               :made (set (map #(str (-> % :scalars :val/in) "/" (-> % :scalars :val/own))
+                                                               (to root :made-with)))}]))]
+          (is (= {"seen"     #{"clojure.core/atom"}
+                  "threaded" #{"clojure.core/atom"}
+                  "fast"     #{"clojure.core/memoize"}
+                  "closed"   #{"clojure.core/atom"}
+                  "client"   #{"clojure.core/delay" "java.net.http.HttpClient/newHttpClient"}
+                  "pool"     #{"java.util.concurrent.Executors/newFixedThreadPool"}
+                  "table"    #{"java.util.concurrent.ConcurrentHashMap/new"}
+                  "started"  #{"app.lib/start"}
+                  "empty"    #{}
+                  "id"       #{"clojure.core/=" "clojure.core/random-uuid" "clojure.core/str"}
+                  "*tx*"     #{}}
+                 (update-vals vars :made)))
+          (is (= {:id "var app.kept/seen" :of "app.kept/seen" :in "app.kept" :dyn nil :made #{"clojure.core/atom"}}
+                 (vars "seen")))
+          (is (= ["*tx*"] (keep (fn [[n v]] (when (:dyn v) n)) vars)))
+          (is (= ["app.kept/client"] (map #(-> % :scalars :val/value) (to (roots "app.kept/page") :reads-variable)))
+              "a def that keeps something is read like any other variable"))
         (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))

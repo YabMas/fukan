@@ -100,6 +100,9 @@
   fukan.common.extraction.clojure.module
   {:linters {:unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}
+  fukan.common.extraction.clojure.variable
+  {:linters {:unused-namespace {:level :off}
+             :unused-referred-var {:level :off}}}
   fukan.common.extraction.clojure.method
   {:linters {:unused-namespace {:level :off}
              :unused-referred-var {:level :off}}}

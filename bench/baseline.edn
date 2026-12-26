@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 856,
-   :rows 182378,
+   :queries 866,
+   :rows 184091,
    :held 28,
-   :held-rows 82873,
-   :laws {"held" 378},
+   :held-rows 83650,
+   :laws {"held" 386},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -95,7 +95,10 @@
     "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
    {:fukan "9189e560baeb",
     :reason
-    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
+   {:fukan "79f1f2936f2c",
+    :reason
+    "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -186,7 +189,10 @@
     "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
    {:fukan "9189e560baeb",
     :reason
-    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
+   {:fukan "79f1f2936f2c",
+    :reason
+    "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -277,13 +283,16 @@
     "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
    {:fukan "9189e560baeb",
     :reason
-    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
+   {:fukan "79f1f2936f2c",
+    :reason
+    "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "dfb6511856cc7812",
    :queries 210,
-   :rows 276130,
+   :rows 278728,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -368,7 +377,10 @@
     "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
    {:fukan "9189e560baeb",
     :reason
-    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
+   {:fukan "79f1f2936f2c",
+    :reason
+    "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -454,11 +466,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "724312bc208bd193",
+   :answer "bf8bb351c66326f4",
    :queries 648,
-   :rows 232752,
+   :rows 234391,
    :held 32,
-   :held-rows 74324,
+   :held-rows 75101,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -533,4 +545,7 @@
     "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
    {:fukan "9189e560baeb",
     :reason
-    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]}}
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
+   {:fukan "79f1f2936f2c",
+    :reason
+    "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}]}}

@@ -48,6 +48,7 @@
             [fukan.common.extraction.clojure.module]
             [fukan.common.extraction.clojure.operation]
             [fukan.common.extraction.clojure.method]
+            [fukan.common.extraction.clojure.variable]
             ;; …and the Lexicon producer, whose three sorts joined the shipped tier 2026-11-17. Its
             ;; first golden (213/108) was taken in a full run and was the same trap again: nothing
             ;; here required it, so the snapshot held only when another test had loaded the index.
@@ -591,7 +592,9 @@
 ;; `Resource :held-in`, `:reads-variable` on `Fn` and `Method`, and `resource-reached-in`.
 ;; 2026-12-26 (areas have resources): `Resource`, `FnName`, `Variable`, the parts of a region, the
 ;; relations their laws read, and `Nameable`, the genus above `NamedType`.
-(def ^:private golden-terms {:count 417 :hash 526779903})
+;; 2026-12-26 (what a variable is made with): terms 417→427, `Var`: its kind rule and the slot rules of
+;; `:variable`, `:defined-in` and `:made-with`, each with its closure pair.
+(def ^:private golden-terms {:count 427 :hash -286591108})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -633,7 +636,9 @@
 ;; 2026-12-26 (areas have resources): laws 137→182: the laws of `Subdomain`, `Mechanism` and
 ;; `Adapter`, the six of `Resource`, and the generated checks of their slots, which `Region` and the
 ;; parts inherit from `Area`, itself among them.
-(def ^:private golden-laws  {:count 182 :hash 1458910095})
+;; 2026-12-26 (what a variable is made with): laws 182→190, all generated: the target-type checks of
+;; `Var`'s three relations, the exactly-one pairs of `:variable` and `:defined-in`, and `:dynamic`'s type.
+(def ^:private golden-laws  {:count 190 :hash 438644093})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

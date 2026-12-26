@@ -81,7 +81,7 @@
    the name alone would make every `.exec` a process start."
   {["java.lang.Runtime" "exec"] :spawn})
 
-(defn- constructs?
+(defn constructs?
   "Is this clj-kondo class usage a CONSTRUCTION — `(C. …)`, `(new C …)`, `(C/new …)`?
 
    A construction is reported as a non-call usage whose form extent is WIDER than the class name
