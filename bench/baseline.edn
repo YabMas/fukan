@@ -86,7 +86,10 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -168,7 +171,10 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -250,7 +256,10 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -332,13 +341,16 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "c48c037359d063ab",
-   :queries 637,
-   :rows 231785,
+   :answer "2c00d07956f64650",
+   :queries 651,
+   :rows 232426,
    :held 32,
    :held-rows 74050,
    :laws {"fired" 5, "held" 159},
@@ -408,13 +420,16 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "e6b00eca56e37d7b",
-   :queries 634,
-   :rows 231177,
+   :answer "2d5a741c15f5554a",
+   :queries 648,
+   :rows 231818,
    :held 32,
    :held-rows 73960,
    :laws {"held" 164},
@@ -482,4 +497,7 @@
     "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
    {:fukan "1631eddd4597",
     :reason
-    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]}}
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
+   {:fukan "64309de33e1d",
+    :reason
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]}}

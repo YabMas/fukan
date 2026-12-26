@@ -59,7 +59,8 @@
    (`:compile`, `:evaluate`, `:over-budget`, `:error`) — and `:reason`. Never a refusal: it does
    not move the verb's exit code (`quiet?`). `:counts` carries `:laws` (laws broken) and
    `:laws-undecided`."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [fukan.canvas.core.assemble :as assemble]
             [fukan.canvas.core.substrate :as sub]
@@ -255,6 +256,58 @@
                         :when (seq ids)]
                     {:claim (:entity/id s) :cites (vec ids)})))))
 
+;; ── the rules a computed claim is answered by ─────────────────────────────────
+
+(defn- names-in
+  "Every relation `form` could name: its symbols and keywords by short name, a closure (`r+`) as the
+   relation it closes."
+  [form]
+  (into #{} (comp (filter #(or (symbol? %) (keyword? %)))
+                  (map #(str/replace (name %) #"(?<=.)\+$" "")))
+        (tree-seq coll? seq form)))
+
+(defn- rules-answering
+  "`{claim-eid #{eid}}` — for each computed claim of `computed`, the relations its answer rests on:
+   every rule feeding `fabric-computed-holds` or `fabric-computed-fails` that answers it now, and
+   every relation those are stated over, at any depth — a relation's own definition, and whatever
+   feeds it. A claim no rule answers has no row.
+
+   A computed claim can carry a judge's verdict too, and that verdict read what the rules check: one
+   traced at the claim's elements alone would outlive the rule it was about."
+  [db computed]
+  (if (empty? computed)
+    {}
+    (let [rel   (fn [attr] (into {} (q db [:find '?n '?v :in '$ '% :where '[?r :structure/of ?t]
+                                           '[?r :entity/id ?i] '[(clojure.string/starts-with? ?i "relation:")]
+                                           '[?r :entity/name ?n] ['?r attr '?v]])))
+          eids  (into {} (q db '[:find ?n ?r :in $ % :where [?r :entity/id ?i]
+                                 [(clojure.string/starts-with? ?i "relation:")] [?r :entity/name ?n]]))
+          rule  (update-vals (rel :val/rule) edn/read-string)
+          expr  (update-vals (rel :val/expr) edn/read-string)
+          incl  (rel :val/incl)
+          ;; what feeds an open head: an inclusion into it, stated bare or as a rule of its own
+          feeds (grouped (for [[n e] expr :when (and (keyword? e) (or (rule n) (= ":sub" (incl n))))]
+                           [(name e) n]))
+          over  (memoize (fn [n]
+                           (into (or (feeds n) #{})
+                                 (filter eids)
+                                 (cond (rule n)            (names-in (:bodies (rule n)))
+                                       (= ":sub" (incl n)) nil
+                                       :else               (names-in (expr n))))))
+          rests (memoize (fn [n]
+                           (loop [seen #{n} todo [n]]
+                             (if-let [r (peek todo)]
+                               (let [nxt (remove seen (over r))]
+                                 (recur (into seen nxt) (into (pop todo) nxt)))
+                               (into #{} (map eids) seen)))))]
+      (reduce (fn [m [c n]] (update m c (fnil into #{}) (rests n)))
+              {}
+              (for [head  ["fabric-computed-holds" "fabric-computed-fails"]
+                    n     (sort (feeds head)) :when (rule n)
+                    [c]   (q db (conj '[:find ?c :in $ % :where] (list (symbol n) '?c '?c)))
+                    :when (computed c)]
+                [c n])))))
+
 (defn- footprints
   "`{claim-eid #{eid}}` — what a judgement of each claim must trace: the elements it reads and the
    ones they contain, the code realizing any of them (a namespace standing for its public
@@ -269,13 +322,15 @@
    node moves when a function's body does (a namespace's digest leaves bodies to its functions).
 
    The claim itself is not included; an instance's generic is, since rewording the generic is
-   rewording every instance.
+   rewording every instance. So are the rules answering a computed claim (`rules-answering`): a
+   rule changed is another check, and a verdict given of the old one says nothing of it.
 
    What an element contains is read from the claim's perspectives (`persp`, `{claim-eid #{perspective}}`):
    a part is traced unless it stands alone from every perspective — declared a boundary from each
    of the claim's, or from all — since a claim held from several is judged from each of them."
-  [db claims persp]
-  (let [reads    (grouped (q db '[:find ?c ?e :in $ % :where (is ?c :fukan.fabric.claim/Claim) (reads ?c ?x)
+  [db claims persp computed]
+  (let [answers  (rules-answering db computed)
+        reads    (grouped (q db '[:find ?c ?e :in $ % :where (is ?c :fukan.fabric.claim/Claim) (reads ?c ?x)
                                   (fabric-resolves ?x ?e)]))
         kids     (grouped (q db '[:find ?e ?k :in $ % :where (contains ?e ?k) (not [?k :val/plane "code"])]))
         bound    (set (map first (q db '[:find ?k :in $ % :where (fabric-boundary ?k ?k)])))
@@ -308,7 +363,9 @@
                    :let [els  (into #{} (mapcat #(cons % (parts c %))) (reads c))
                          code (-> (into #{} (mapcat expand) (mapcat realized els))
                                   (into (mapcat #(cons % (functions %))) (filter code? els)))]]
-               [c (cond-> (into els (close code)) (generic-of c) (conj (generic-of c)))]))))
+               [c (cond-> (into els (close code))
+                    (generic-of c) (conj (generic-of c))
+                    (answers c)    (into (answers c)))]))))
 
 (defn ^{:malli/schema [:=> [:cat :any] [:map-of :string :string]]}
   digests
@@ -360,14 +417,14 @@
         unanswered (one db 'computed-unanswered)
         serves   (q db '[:find ?g ?l ?c :in $ % :where (fabric-serves-obligation ?g ?l ?c)])
         persp    (grouped (q db '[:find ?c ?p :in $ % :where (is ?c :fukan.fabric.claim/Claim) (fabric-perspective-of ?c ?p)]))
-        prints   (when code? (footprints db claims persp))
+        computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
+        prints   (when code? (footprints db claims persp computed))
         ;; what a code reading says of code — its footprints, what each piece realizes, their
         ;; digests — wants only ids and digests, of ten thousand nodes on nido's own model: two
         ;; queries for all of them, not three a node (`ent`)
         id-of    (if code? (into {} (q db '[:find ?n ?i :in $ % :where [?n :entity/id ?i]])) {})
         digest-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/self ?d]])) {})
         before-of (if code? (into {} (q db '[:find ?n ?d :in $ % :where [?n :digest/before ?d]])) {})
-        computed (set (map first (q db '[:find ?c :in $ % :where (is ?c :fukan.fabric.claim/Claim) [?c :val/source "computed"]])))
         instance-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
         generics (q db '[:find ?g ?h :in $ % :where (fabric-generic-holder ?g ?h)])
         generic-formed (set (map first (q db '[:find ?g :in $ % :where (is ?g :fukan.fabric.generic/Generic)
