@@ -23,7 +23,8 @@
    contributes its fact-side edges to."
   (:require [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.common.extraction.clojure.operation :refer [Fn]]
+            [fukan.common.extraction.clojure.operation :as operation :refer [Fn]]
+            [fukan.common.vocab.code.effect :refer [Effect]]
             [fukan.common.vocab.code.module :refer [Module]]
             [fukan.common.vocab.patterns.fulfilment :refer [Fulfilment]]))
 
@@ -33,9 +34,15 @@
    `:fulfils` exactly one surface (the multimethod's `Fn`) and owns the `:calls` its body makes,
    which is the whole of what a satisfier contributes: the surface it supplies, and what supplying
    it costs. A method is a member of the namespace that WRITES it, not of the one that owns the
-   surface — that asymmetry is the entire point of the word."
+   surface — that asymmetry is the entire point of the word.
+
+   `:performs` names the effects its body performs directly, as a function's does. It is in no
+   digest: a method's text is in its multimethod's `:digest/source`, or in that of the namespace
+   writing it where the multimethod is another's, so a verdict traced before methods carried effects
+   stays current."
   {:fulfils Fn                  ; the surface, labelled on the edge with the dispatch value
-   :calls   [:* Fn]}            ; the ACTUAL calls its body makes (the same relation `Fn` feeds)
+   :calls   [:* Fn]             ; the ACTUAL calls its body makes (the same relation `Fn` feeds)
+   :performs [:* {:digest false} Effect]} ; the effects its body performs
 
   ;; ── the correspondence's TEETH, at the FULFILMENT altitude ──────────────────────────────────
   ;; Rides `Method` for the reason the other five ride `Ns`/`Fn`: `correspond` lowers exclusively
@@ -127,8 +134,9 @@
 (defn extract-method
   "Build an extracted `Method` InstanceValue (the fact twin of a design Fulfilment) from its
    natural-key id `mid`, the id of the `Fn` it implements, the `dispatch` value as clj-kondo
-   spells it, and `call-ids` — the natural-key ids of the functions its body calls (a `:calls`
-   clause of `substrate/Ref`s, resolved by the assembler like an authored ref).
+   spells it, `effs` — the effect keywords its body directly performs — and `call-ids` — the
+   natural-key ids of the functions its body calls (a `:calls` clause of `substrate/Ref`s, resolved
+   by the assembler like an authored ref).
 
    `mid` is also the NAME. A satisfier has no simple name of its own — it is identified by the
    triple, and nothing calls it — so the key is the only label a finding can carry.
@@ -136,11 +144,12 @@
    The dispatch value rides the `:fulfils` edge as its `:rel/label` rather than a slot on the
    node, because it is a property of the SUPPLY relation and not of the supplier: it is what
    selects this method for that surface."
-  [mid surface-id dispatch call-ids]
+  [mid surface-id dispatch effs call-ids]
   (sub/->InstanceValue ::Method mid nil nil
                        (cond-> [{:rk :fulfils :card :one
                                  :targets [(sub/->Ref surface-id)]
                                  :labels  [dispatch]}]
+                         (seq effs)     (conj (operation/performs effs))
                          (seq call-ids) (conj {:rk :calls :card :many
                                                :targets (mapv sub/->Ref call-ids)}))
                        false))

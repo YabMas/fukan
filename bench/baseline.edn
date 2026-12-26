@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 830,
-   :rows 181167,
+   :queries 832,
+   :rows 181187,
    :held 28,
    :held-rows 82509,
-   :laws {"held" 360},
+   :laws {"held" 362},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -83,13 +83,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]},
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "1c7ba5fcd8d21aa4",
    :queries 15468,
-   :rows 173630,
+   :rows 173638,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -162,13 +165,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]},
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "7dc67d0461e70123",
    :queries 304,
-   :rows 112715,
+   :rows 112723,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -241,13 +247,16 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]},
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "dfb6511856cc7812",
    :queries 210,
-   :rows 274604,
+   :rows 274644,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -320,11 +329,14 @@
     "a function that reads a value of its namespace is digested with that value, its digest from before kept beside it: one more query and the rows it reads; the liveness answers move by those digests and by fabric-digest-current's own; check, elements and describe answer the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]},
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "b5d49195e1b9f867",
+   :answer "c48c037359d063ab",
    :queries 637,
    :rows 231785,
    :held 32,
@@ -393,11 +405,14 @@
     "a claim that reads a code namespace itself is read with the functions it holds: two more queries, which code is code and which functions each namespace holds; no claim here reads one, so the answers are the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]},
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "bc88f4f419fef767",
+   :answer "e6b00eca56e37d7b",
    :queries 634,
    :rows 231177,
    :held 32,
@@ -464,4 +479,7 @@
     "a claim that reads a code namespace itself is read with the functions it holds: two more queries, which code is code and which functions each namespace holds; no claim here reads one, so the answers are the same"}
    {:fukan "967a7b781398",
     :reason
-    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}]}}
+    "The corpus moves from nido 8e1ff37b to nido main a778d239, whose canvas has grown: that is nearly all of the growth. The new law (no claim cited in brackets in an element's docstring) adds one held law, one liveness query and under 1% of its rows, measured on the old tree."}
+   {:fukan "1631eddd4597",
+    :reason
+    "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}]}}

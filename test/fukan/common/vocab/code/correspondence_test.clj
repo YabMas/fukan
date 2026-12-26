@@ -233,7 +233,9 @@
 ;; the effect-coverage reading: a design op whose twin REACHES an effect (the `calls*·performs` roll-up)
 ;; that the design op does NOT itself declare. Identity is by the shared content-deduped Effect node.
 (defn- effect-drift [db]
-  (read-names db '[(realized-performs ?a ?e)
+  ;; an Operation's: a Module realized by a namespace that performs an effect in its own forms has
+  ;; no slot to declare it in
+  (read-names db '[(Operation ?a) (realized-performs ?a ?e)
                    (not-join [?a ?e] (performs ?a ?e))
                    [?a :entity/name ?n]]))
 

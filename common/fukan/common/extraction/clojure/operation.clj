@@ -226,6 +226,14 @@
       (let [arrows (mapv (fn [[params o]] (arity-signature params o)) arities)]
         (if (= 1 (count arrows)) (first arrows) (into [:function] arrows))))))
 
+(defn performs
+  "The `:performs` clause of a node that directly performs the effect keywords `effs`, or nil for
+   none: one way of writing it for every sort of code node that carries effects."
+  [effs]
+  (when (seq effs)
+    {:rk :performs :card :many
+     :targets (mapv #(s/value-literal->iv effect-tag %) (sort effs))}))
+
 (defn extract-operation
   "Build an extracted `Fn` InstanceValue (the fact twin of a design Operation) from a clj-kondo
    var-definition `v`, the set of effect keywords `effs` directly attributed to it, and `call-ids` — the
@@ -262,9 +270,7 @@
                            (:test-support (:meta v)) (assoc :val/test-support true)
                            (:observational (:meta v)) (assoc :val/observational true))
                          (cond-> []
-                           (seq effs)     (conj {:rk :performs :card :many
-                                                 :targets (mapv #(s/value-literal->iv effect-tag %)
-                                                                (sort effs))})
+                           (seq effs)     (conj (performs effs))
                            fn-sig?        (conj {:rk :signature :card :optional
                                                  :targets [sig-iv]})
                            (seq call-ids) (conj {:rk :calls :card :many

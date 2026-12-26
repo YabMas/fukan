@@ -330,20 +330,60 @@
                 u))))
         var-usages))
 
-(defn- var-owner
-  "`(fn [file [row col]])` → the `[ns-str name-str]` of the function definition in `vdefs` whose
-   form holds that position (the innermost, should definitions nest), or nil. The extent is
-   clj-kondo's own for the definition, so no file is re-read. For the analysis entries that name
-   no enclosing var — Java interop usages."
-  [vdefs]
-  (let [by-file (group-by :filename
-                          (for [v vdefs
-                                :when (and (:row v) (:end-row v))]
-                            {:line (:row v) :column (:col v) :end-line (:end-row v)
-                             :end-column (:end-col v) :filename (:filename v)
-                             ::key [(str (:ns v)) (str (:name v))]}))]
+(defn- kondo-extent
+  "The source extent clj-kondo gives entry `e` — a definition, a call — or nil where it gives none."
+  [e]
+  (when (and (:row e) (:end-row e))
+    {:line (:row e) :column (:col e) :end-line (:end-row e) :end-column (:end-col e)}))
+
+(defn- commented-out
+  "`(fn [file [row col]])` → whether that position lies in a `(comment …)` form, which runs never."
+  [var-usages]
+  (let [by-file (reduce (fn [m u] (if-let [e (and (= 'comment (:name u)) (= 'clojure.core (:to u)) (kondo-extent u))]
+                                    (update m (:filename u) (fnil conj []) e)
+                                    m))
+                        {} var-usages)]
     (fn [file pos]
-      (::key (innermost (by-file file) pos)))))
+      (boolean (and (first pos) (some #(within? % pos) (by-file file)))))))
+
+(defn- usage-holder
+  "`(fn [usage])` → the id of what performs the call `usage` of the attributed usages is, or nil: the
+   extracted function writing it, by `key->id`; else the method (`::owner`); else the namespace whose
+   own form it is — a value's definition, a top-level call, a method on a library's multimethod —
+   unless `commented?` it out."
+  [key->id commented?]
+  (fn [{:keys [from from-var filename row col] ::keys [owner]}]
+    (or (when from-var (key->id [(str from) (str from-var)]))
+        owner
+        (when (and from (not (commented? filename [row col])))
+          (str from)))))
+
+(defn- position-holder
+  "`(fn [file [row col]])` → `[holder definition]` of the analysis entries that name no enclosing var
+   — Java interop usages: the id of what performs what is written there, as `usage-holder` has it, and
+   the definition holding the position — the innermost function, else the innermost of the rest, as a
+   function answers for what it defines — or the namespace itself for a form that defines nothing.
+   Extents are clj-kondo's own for each of `vdefs`, and `per-file`'s (`method-extents`) for each
+   method, whose id `method-id` gives by its marker. nil where nothing holds it: a file of no
+   namespace, or a form `commented?` out."
+  [namespace-definitions vdefs per-file key->id method-id commented?]
+  (let [by-file (reduce (fn [m [file e]] (update m file (fnil conj []) e))
+                        {}
+                        (concat
+                         (for [v vdefs :let [e (kondo-extent v), k [(str (:ns v)) (str (:name v))]] :when e]
+                           [(:filename v) (assoc e ::held [(or (key->id k) (first k)) k])])
+                         (for [[file ms] per-file, [e m] ms]
+                           [file (assoc e ::held [(or (method-id m) (str (:from m))) [(:row m) (:col m) file]])])))
+        nses    (group-by :filename namespace-definitions)
+        ns-at   (fn [file [row _]]
+                  (some->> (nses file) (filter #(<= (or (:row %) 0) row)) (sort-by :row) last :name str))]
+    (fn [file pos]
+      (let [[holder _ :as held] (or (::held (innermost (filter #(str/includes? (first (::held %)) "/") (by-file file)) pos))
+                                    (::held (innermost (by-file file) pos))
+                                    (when-let [n (ns-at file pos)] [n n]))]
+        ;; a function's own effects are read as they always were, commented out or not
+        (when (and holder (or (str/includes? holder "/") (not (commented? file pos))))
+          held)))))
 
 (defn- call-graph
   "The intra-project call graph as `{caller-id [callee-op-id…]}` over the natural-key ids, from the
@@ -663,10 +703,10 @@
    links the whole graph the same way it links authored var-refs (dedup by id), with no post-build
    eid-arithmetic pass.
 
-   Operations carry their DIRECT effects; a defmulti is a polymorphic Operation. A method carries
-   none, as it never did: effects are attributed by ENCLOSING VAR (`op-effects` reads the raw
-   usages, before positional attribution runs) and a method body has no enclosing var. The build
-   stamps stratum provenance at the merge (`stamp-stratum`)."
+   Operations carry their DIRECT effects; a defmulti is a polymorphic Operation. So does a method,
+   and a namespace those of its own forms (`usage-holder`, `position-holder`): every effect the
+   source writes outside a `(comment …)` is some node's. The build stamps stratum provenance at the
+   merge (`stamp-stratum`)."
   [paths]
   (let [{:keys [namespace-definitions namespace-usages var-definitions var-usages
                 java-class-usages instance-invocations]} (analyze paths)
@@ -675,10 +715,6 @@
         module-names (distinct (concat (map :name namespace-definitions)
                                        (keys ops-by-ns)))
         required     (requires namespace-usages (into #{} (map str) module-names))
-        op-effs      (merge-with into
-                                 (clj-effect/op-effects var-usages)
-                                 (clj-effect/op-interop-effects java-class-usages instance-invocations
-                                                                (var-owner fn-defs)))
         inline-sigs  (inline-signatures var-definitions)
         ;; EVERY var definition, not only the ones `fn-defining` keeps: a form defining an extracted
         ;; function's name under another macro (a `.cljc`'s `cljs.core/defn` branch) is its text too
@@ -690,6 +726,13 @@
         own-marker?  (fn [m] (and (by-marker m) (= (str (:from m)) (str (:to m)))))
         attributed   (attribute-defmethod-bodies var-usages methods (comp :id by-marker))
         calls        (call-graph attributed by-key)
+        commented?   (commented-out var-usages)
+        effects      (merge-with into
+                                 (clj-effect/op-effects attributed (usage-holder by-key commented?))
+                                 (clj-effect/op-interop-effects
+                                  java-class-usages instance-invocations
+                                  (position-holder namespace-definitions var-definitions methods by-key
+                                                   (comp :id by-marker) commented?)))
         names        (own-names attributed by-key
                                 (into #{} (comp (map (juxt (comp str :ns) (comp str :name))) (remove by-key))
                                       var-definitions)
@@ -707,7 +750,7 @@
         per-module   (for [mname module-names
                            :let [op-roots (for [v (ops-by-ns mname)
                                                 :let [oid  (op-id mname (:name v))
-                                                      effs (cond-> (get op-effs [(str mname) (str (:name v))])
+                                                      effs (cond-> (get effects oid)
                                                              (:observational (:meta v)) clj-effect/unobserved)]]
                                             [oid (-> (clj-operation/extract-operation
                                                       v effs (get calls oid) (get uses oid)
@@ -717,11 +760,11 @@
                                                        (get-in src-digests [:fn-read [(str mname) (str (:name v))]])))])
                                  sat-roots (for [{:keys [id surface dispatch]} (sats-by-ns (str mname))]
                                              [id (clj-method/extract-method
-                                                  id surface dispatch (get calls id))])
+                                                  id surface dispatch (get effects id) (get calls id))])
                                  members  (concat op-roots sat-roots)]]
                        {:module [(str mname) (with-source-digest
                                                (clj-module/extract-module mname (mapv first members) (required (str mname))
-                                                                          (uses (str mname)))
+                                                                          (uses (str mname)) (get effects (str mname)))
                                                (get-in src-digests [:ns (str mname)]))]
                         :ops    members})]
     {:roots (vec (concat (map :module per-module)

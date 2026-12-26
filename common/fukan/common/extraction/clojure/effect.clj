@@ -2,8 +2,8 @@
   "Clojure grounding for the generic code `Effect` vocabulary.
 
    This namespace is the PL-specific classifier: given clj-kondo var-usages — and, for Java
-   interop, its class usages and instance invocations — it attributes direct effects to caller
-   Operations. The generic `Effect` structure
+   interop, its class usages and instance invocations — it attributes direct effects to what holds
+   them: a function, a method, or a namespace's own forms, as the caller's `holder-of` says. The generic `Effect` structure
    and direct `effectful` predicate live in `fukan.common.vocab.code.effect`; consumers
    express transitive reach with path composition."
   (:refer-clojure :exclude []))
@@ -74,7 +74,7 @@
   "[receiver class, instance method name] -> the effect calling it performs.
 
    clj-kondo reports an instance invocation by METHOD NAME alone — it knows no receiver type — so
-   one of these is recognised only in a function that also NAMES the receiver class: a call on it
+   one of these is recognised only in a definition that also NAMES the receiver class: a call on it
    (`(Runtime/getRuntime)`), a type hint (`^Runtime rt`), a construction. That reads
    `(.exec (Runtime/getRuntime) …)` and `(.exec ^Runtime rt …)`, and cannot read an `.exec` whose
    receiver's class is known only somewhere else (a parameter typed by its caller); guessing from
@@ -93,14 +93,16 @@
     (boolean (and name-row (or (not= row name-row) (not= col name-col))))))
 
 (defn op-interop-effects
-  "Map {[caller-ns-str caller-fn-str] #{effect-kw ...}} from clj-kondo's `java-class-usages` and
-   `instance-invocations`, neither of which names its enclosing var. `owner-of` places one: it maps
-   a file and a `[row col]` position to the `[ns-str fn-str]` of the function whose form holds it,
-   or nil. A construction of a classified class, and a classified instance method called in a
-   function that names its receiver class (see `effect-by-instance-method`), attribute that effect."
-  [java-class-usages instance-invocations owner-of]
+  "Map {holder #{effect-kw ...}} from clj-kondo's `java-class-usages` and
+   `instance-invocations`, neither of which names its enclosing var. `holder-of` places one: it maps
+   a file and a `[row col]` position to `[holder definition]` — what performs what is written there,
+   and the one form of it that holds the position — or nil. A construction of a classified class, and
+   a classified instance method called in a definition that names its receiver class (see
+   `effect-by-instance-method`), attribute that effect. The receiver is looked for in the one
+   definition, not the whole holder: a namespace's forms say nothing of each other's receivers."
+  [java-class-usages instance-invocations holder-of]
   (let [owned  (fn [pos us]
-                 (keep (fn [u] (when-let [o (and (first (pos u)) (owner-of (:filename u) (pos u)))]
+                 (keep (fn [u] (when-let [o (and (first (pos u)) (holder-of (:filename u) (pos u)))]
                                  [o u]))
                        us))
         cls-us (owned (juxt :row :col) java-class-usages)
@@ -113,15 +115,16 @@
                      [[cls m] e] effect-by-instance-method
                      :when (and (= m (:method-name u)) (contains? (names o) cls))]
                  [o e])]
-    (reduce (fn [acc [o e]] (update acc o (fnil conj #{}) e)) {} (concat ctors meths))))
+    (reduce (fn [acc [[holder _] e]] (update acc holder (fnil conj #{}) e)) {} (concat ctors meths))))
 
 (defn op-effects
-  "Map {[caller-ns-str caller-fn-str] #{effect-kw ...}} from clj-kondo var-usages.
-   Every resolvable call to a classified-effectful callee attributes that effect to
-   the calling op. These are direct effects; transitive reach is a graph reading."
-  [var-usages]
-  (reduce (fn [acc {:keys [from from-var to name]}]
-            (if-let [eff (and from from-var to name (callee-effect to name))]
-              (update acc [(str from) (str from-var)] (fnil conj #{}) eff)
+  "Map {holder #{effect-kw ...}} from clj-kondo var-usages. Every resolvable call to a
+   classified-effectful callee attributes that effect to what holds the call, as `holder-of` a usage
+   says (nil: nothing does). These are direct effects; transitive reach is a graph reading."
+  [var-usages holder-of]
+  (reduce (fn [acc {:keys [to name] :as u}]
+            (if-let [[h eff] (when-let [eff (and to name (callee-effect to name))]
+                               (when-let [h (holder-of u)] [h eff]))]
+              (update acc h (fnil conj #{}) eff)
               acc))
           {} var-usages))
