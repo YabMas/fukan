@@ -82,7 +82,7 @@
 
 ;; ── derived sorts: the pin where there is no triple to pin with ──────────────
 ;; A derived sort's members carry no tag of its own, so pinning it can only go through its kind
-;; RULE. Registered as sdef maps rather than authored: a defstructure takes its tag from `*ns*`,
+;; RULE. Registered as shapes rather than authored: a defstructure takes its tag from `*ns*`,
 ;; and what is under test is precisely two namespaces.
 
 (defstructure Marked
@@ -95,9 +95,9 @@
 (defn- derived-tagged
   "A derived sort `Tagged` declared in `ns-nm`, whose members are the Marked nodes on `side`."
   [ns-nm side]
-  {:tag (keyword ns-nm "Tagged") :ns ns-nm :slots [] :laws []
-   :doc (str "Fixture: " ns-nm "'s Tagged.")
-   :eq [['?e :structure/of ::Marked] ['?e :val/side side]]})
+  [:map {:lexicon/name (keyword (str ns-nm ".Tagged"))
+         :lexicon/doc  (str "Fixture: " ns-nm "'s Tagged.")
+         :fukan/eq     [['?e :structure/of ::Marked] ['?e :val/side side]]}])
 
 (s/register-structure! (derived-tagged "probe.alpha" "alpha"))
 (s/register-structure! (derived-tagged "probe.beta"  "beta"))

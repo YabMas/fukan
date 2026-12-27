@@ -164,8 +164,10 @@
   (testing "the slot-inheritance walk cannot terminate on a cycle, so it refuses one"
     ;; registered directly: reaching a cycle through defstructure alone would need the genus to be
     ;; redefined under a species that already names it, which is a REPL move, not a file.
-    (s/register-structure! {:tag ::CycA :ns (str *ns*) :slots [] :laws [] :sub ::CycB})
-    (s/register-structure! {:tag ::CycB :ns (str *ns*) :slots [] :laws [] :sub ::CycA})
+    (s/register-structure! [:map {:lexicon/name :fukan.canvas.core.refinement-test.CycA
+                                   :lexicon/sub  :fukan.canvas.core.refinement-test.CycB}])
+    (s/register-structure! [:map {:lexicon/name :fukan.canvas.core.refinement-test.CycB
+                                   :lexicon/sub  :fukan.canvas.core.refinement-test.CycA}])
     (is (refuses? #"refinement cycle"
                   '(fukan.canvas.core.structure/defstructure Descendant "d"
                      {}

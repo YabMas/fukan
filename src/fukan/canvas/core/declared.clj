@@ -67,14 +67,19 @@
 
 (def ^:private cardinality (into {} (map (fn [[k v]] [v k])) plural))
 
-(defn- slot->entry [owner {:keys [rel card target type-form? alts] :as slot}]
-  [(keyword (subs (str owner) 1) (name rel))
-   (cond-> (dissoc slot :rel :card :target :type-form? :alts)
-     (= :optional card) (assoc :optional true)
-     (not type-form?)   (assoc :lexicon/ref (if alts (mapv shape-name alts) (shape-name target))))
-   (cond type-form?              target
-         (contains? plural card) (plural card)
-         :else                   :string)])
+(defn ^{:malli/schema [:=> [:catn [:tag :keyword] [:rel :keyword] [:card :keyword] [:target :any] [:options :any]] :any]}
+  slot
+  "The attribute sort `tag` declares by its slot `rel`: `target` a type form, or `{:sorts [tag …]}`,
+   the sorts it holds instances of; `options` the slot's own, carried."
+  [tag rel card target options]
+  (let [sorts (when (map? target) (mapv shape-name (:sorts target)))]
+    [(keyword (subs (str (shape-name tag)) 1) (name rel))
+     (cond-> (or options {})
+       (= :optional card) (assoc :optional true)
+       sorts              (assoc :lexicon/ref (if (next sorts) sorts (first sorts))))
+     (cond (nil? sorts)            target
+           (contains? plural card) (plural card)
+           :else                   :string)]))
 
 (defn- attribute->slot [{:keys [key kind to optional? schema properties]}]
   (let [rel (keyword (name key))]
@@ -92,15 +97,18 @@
 
 ;; ── laws ──────────────────────────────────────────────────────────────────────
 
-(defn- law->invariant [{:keys [key desc where] :as law}]
-  (merge {:name key :doc desc :violation where}
-         (into {} (filter (comp some? val)) (dissoc law :key :desc :where :owner))))
-
 (defn- invariant->law [tag {:keys [name doc violation] :as invariant}]
   (merge {:key name :desc doc :where violation :owner tag}
          (dissoc invariant :name :doc :violation)))
 
 ;; ── the whole ─────────────────────────────────────────────────────────────────
+
+(defn ^{:malli/schema [:=> [:catn [:tag :keyword] [:said :any] [:slots :any]] :any]}
+  shape
+  "The shape sort `tag` declares: what it says of itself, less what it leaves unsaid, and its slots'
+   attributes."
+  [tag said slots]
+  (into [:map (into {:lexicon/name (shape-name tag)} (filter (comp some? val)) said)] slots))
 
 (defn- named
   "The function `sym` names, looked up at every call: a reload replaces it."
@@ -109,23 +117,6 @@
     (apply (or (requiring-resolve sym)
                (throw (ex-info (str "no function " sym ", which a declaration names") {:symbol sym})))
            args)))
-
-(defn ^{:malli/schema [:=> [:cat :any] :any]}
-  sdef->shape
-  "The Lexicon shape structure definition `sdef` declares: its own slots, its genus by name."
-  [{:keys [tag doc value? sub slots authored-slots laws eq reader syntax statement?]}]
-  (let [n (shape-name tag)]
-    (into [:map (cond-> {:lexicon/name n}
-                  doc        (assoc :lexicon/doc doc)
-                  value?     (assoc :lexicon/value true)
-                  sub        (assoc :lexicon/sub (shape-name sub))
-                  (seq laws) (assoc :lexicon/invariants (mapv law->invariant laws))
-                  statement? (assoc :fukan/statement true)
-                  eq         (assoc :fukan/eq eq)
-                  reader     (assoc :fukan/reader reader)
-                  syntax     (assoc :fukan/syntax syntax))]
-          (map #(slot->entry n %))
-          (or authored-slots slots))))
 
 (defn ^{:malli/schema [:=> [:cat :any] :any]}
   read-shape

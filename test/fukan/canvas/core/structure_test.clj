@@ -459,14 +459,16 @@
     ;; A rule-calls-rule shape (the kind datascript could not evaluate). Registered directly as
     ;; a compact test-only structure; defstructure would accept it now too (the guard is gone).
     (s/register-structure!
-     {:tag ::Diverge :doc "test-only" :slots []
-      :laws [{:desc "pathological reachability" :key :structure-test/pathological-reachability :scope :global
-              :offenders '[?a ?b] :where '[(hreach ?a ?b)]
+     [:map
+      {:lexicon/name :fukan.canvas.core.structure-test.Diverge
+       :lexicon/invariants
+            [{:name :structure-test/pathological-reachability :doc "pathological reachability" :scope :global
+              :offenders '[?a ?b] :violation '[(hreach ?a ?b)]
               :rules '[[(hstep ?a ?b)
                         [?r1 :rel/from ?e] [?r1 :rel/kind :h-from] [?r1 :rel/to ?a]
                         [?r2 :rel/from ?e] [?r2 :rel/kind :h-to]   [?r2 :rel/to ?b]]
                        [(hreach ?a ?b) (hstep ?a ?b)]
-                       [(hreach ?a ?b) (hstep ?a ?z) (hreach ?z ?b)]]}]})
+                       [(hreach ?a ?b) (hstep ?a ?z) (hreach ?z ?b)]]}]}])
     ;; n1 -> n2 -> n1 as an INDIRECT graph (edges via e1/e2 reified rels), the
     ;; shape that diverged under a helper-rule recursion.
     (let [db (build/maps->cozo

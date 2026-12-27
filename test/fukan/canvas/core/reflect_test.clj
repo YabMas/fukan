@@ -158,14 +158,15 @@
     (let [tag  :fukan.canvas.core.reflect-test.shifting/Shifting
           ids  (fn [laws]
                  (try
-                   (s/register-structure! {:tag tag :doc "d" :slots [] :laws laws})
+                   (s/register-structure! [:map {:lexicon/name :fukan.canvas.core.reflect-test.shifting.Shifting
+                                                  :lexicon/invariants laws}])
                    (->> (:nodes (reflect/reflect [] ["fukan.canvas.core.reflect-test.shifting"]))
                         (filter #(= :fukan.canvas.core.reflect/Law (:structure/of %)))
                         (map :entity/id)
                         (filter #(str/starts-with? % (str tag "#")))
                         set)
                    (finally (swap! @#'s/structures dissoc tag))))
-          law  (fn [k] {:desc (name k) :key k :offenders '[?x] :where '[[?x :val/never true]]})
+          law  (fn [k] {:name k :doc (name k) :offenders '[?x] :violation '[[?x :val/never true]]})
           base ":fukan.canvas.core.reflect-test.shifting/Shifting#law/"]
       (is (= #{(str base "shift/b")} (ids [(law :shift/b)])))
       (is (= #{(str base "shift/a") (str base "shift/b")} (ids [(law :shift/a) (law :shift/b)]))

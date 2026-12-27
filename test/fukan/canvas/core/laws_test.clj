@@ -234,22 +234,20 @@
                                      (law "stringly" {:key "k" :offenders [?x] :where [[?x :val/a 1]]})))))))
 
 (deftest a-law-key-names-one-law
-  (let [law (fn [d k] {:desc d :key k :offenders '[?x] :where '[[?x :val/never true]]})]
+  (let [law   (fn [d k] {:name k :doc d :offenders '[?x] :violation '[[?x :val/never true]]})
+        shape (fn [nm laws] [:map {:lexicon/name (keyword (str "fukan.canvas.core.laws-test." nm)) :lexicon/invariants laws}])]
     (testing "two laws of one structure sharing a key are refused, naming both"
       (is (thrown-with-msg? clojure.lang.ExceptionInfo
                             #"declares 2 laws keyed :laws-test/twice — .*\"one\", \"two\""
-            (s/register-structure! {:tag ::TwiceKeyed :doc "d" :slots []
-                                    :laws [(law "one" :laws-test/twice) (law "two" :laws-test/twice)]})))
+            (s/register-structure! (shape "TwiceKeyed" [(law "one" :laws-test/twice) (law "two" :laws-test/twice)]))))
       (is (nil? (s/structure-by-tag ::TwiceKeyed)) "and nothing is registered"))
     (testing "a key another structure's law holds is refused, naming the holder"
       (is (thrown-with-msg? clojure.lang.ExceptionInfo
                             #"is keyed :laws-test/every-flagged-doc-is-approved-by, which .*LDoc's law"
-            (s/register-structure! {:tag ::Elsewhere :doc "d" :slots []
-                                    :laws [(law "twin" (:key (first (:laws (s/structure-by-tag ::LDoc)))))]})))
+            (s/register-structure! (shape "Elsewhere" [(law "twin" (:key (first (:laws (s/structure-by-tag ::LDoc)))))]))))
       (is (nil? (s/structure-by-tag ::Elsewhere))))
     (testing "re-registering a structure (a REPL reload) keeps its own keys"
-      (let [sdef (s/structure-by-tag ::LDoc)]
-        (is (= ::LDoc (s/register-structure! sdef)))))))
+      (is (= ::LDoc (s/register-structure! (s/declaration-of ::LDoc)))))))
 
 (deftest combinator-laws-keep-their-authored-src
   (testing "the authored combinator form survives parsing (the print-dual renders it)"

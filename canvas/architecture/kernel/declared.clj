@@ -10,9 +10,13 @@
     "The shape a sort's tag names. Throws for a sort whose own name holds a dot."
     {:signature [:=> [:cat :keyword] :keyword]
      :performs  [:throws]})
-  (Operation sdef->shape
-    "The shape a structure definition declares."
-    {:signature [:=> [:cat :any] :any]
+  (Operation slot
+    "The attribute a sort declares by one of its slots."
+    {:signature [:=> [:catn [:tag :keyword] [:rel :keyword] [:card :keyword] [:target :any] [:options :any]] :any]
+     :performs  [:throws]})
+  (Operation shape
+    "The shape a sort declares: what it says of itself, and its slots' attributes."
+    {:signature [:=> [:catn [:tag :keyword] [:said :any] [:slots :any]] :any]
      :performs  [:throws]})
   (Operation read-shape
     "The structure definition a shape declares."
