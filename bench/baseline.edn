@@ -3,7 +3,7 @@
   {:exit 0,
    :answer "6215d87fcc49224a",
    :queries 856,
-   :rows 182373,
+   :rows 182378,
    :held 28,
    :held-rows 82873,
    :laws {"held" 378},
@@ -92,7 +92,10 @@
     "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
    {:fukan "ff2f5cd64ce3",
     :reason
-    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -180,7 +183,10 @@
     "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
    {:fukan "ff2f5cd64ce3",
     :reason
-    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -268,13 +274,16 @@
     "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
    {:fukan "ff2f5cd64ce3",
     :reason
-    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "dfb6511856cc7812",
    :queries 210,
-   :rows 276120,
+   :rows 276130,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -356,15 +365,18 @@
     "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
    {:fukan "ff2f5cd64ce3",
     :reason
-    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "2c00d07956f64650",
+   :answer "2fa8e3ba15a53c46",
    :queries 651,
-   :rows 232426,
+   :rows 233360,
    :held 32,
-   :held-rows 74050,
+   :held-rows 74414,
    :laws {"fired" 5, "held" 159},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -435,13 +447,16 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "c388d2b1ab9be870",
+   :answer "724312bc208bd193",
    :queries 648,
-   :rows 232747,
+   :rows 232752,
    :held 32,
    :held-rows 74324,
    :laws {"held" 164},
@@ -515,4 +530,7 @@
     "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
    {:fukan "ff2f5cd64ce3",
     :reason
-    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]}}
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}
+   {:fukan "9189e560baeb",
+    :reason
+    "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}]}}

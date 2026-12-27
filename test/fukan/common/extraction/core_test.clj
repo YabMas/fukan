@@ -354,3 +354,28 @@
                   "app.pool/kind[:page]@app.page" #{"app.pool/pool"}}
                  reads)))
         (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
+
+(deftest a-private-function-of-another-namespace-is-used-by-who-names-it
+  (testing "a private function is within reach of any namespace through its var. A form that is no
+            function's names it as it names one of its own namespace, and a function reaches it
+            through the value it reads. A function that names it outright has a call"
+    (let [dir  (.toFile (java.nio.file.Files/createTempDirectory
+                         "fukan-reach" (make-array java.nio.file.attribute.FileAttribute 0)))
+          text {"seam" "(ns app.seam)\n(defn- run [x] x)\n(defn- idle [x] x)\n(defn open [x] (run x))\n"
+                "table" "(ns app.table (:require [app.seam :as seam]))\n(def table {:run #'seam/run})\n(defn pick [k] (get table k))\n"
+                "top" "(ns app.top (:require [app.seam :as seam]))\n(println (seam/run 1))\n"
+                "body" "(ns app.body (:require [app.seam :as seam]))\n(defn go [x] (#'seam/run x))\n"
+                "entry" "(ns app.entry (:require [app.seam :as seam]))\n(def table {:open seam/open})\n"}]
+      (try
+        (doseq [[nm t] text] (spit (java.io.File. dir (str nm ".clj")) t))
+        (let [roots (:roots (tc/extract-roots [(str dir)]))
+              named (fn [rk] (into {} (for [[id root] roots, c (:clauses root) :when (= rk (:rk c))]
+                                        [id (set (map :id (:targets c)))])))]
+          (is (= {"app.table"      #{"app.seam/run"}
+                  "app.table/pick" #{"app.seam/run"}
+                  "app.top"        #{"app.seam/run"}}
+                 (named :uses)))
+          (is (= {"app.seam/open" #{"app.seam/run"}
+                  "app.body/go"   #{"app.seam/run"}}
+                 (named :calls))))
+        (finally (run! #(.delete ^java.io.File %) (reverse (file-seq dir))))))))
