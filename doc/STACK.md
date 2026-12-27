@@ -100,21 +100,25 @@ and laws, is read from it (`fukan.canvas.core.declared`) and written nowhere.
 | containment (`:child`) | an ordinary slot; `:lexicon/parent` is an entity's own |
 | `:payload`, `:form`, `:enclosing`, `:digest` | the attribute's own properties, carried |
 
-What only fukan means it carries in keys of its own: `^:statement`, `(eq …)`, `(reader f)` and
-`(syntax f)` as `:fukan/*` properties of the shape; a relation whose head counts or sums
+What only fukan means it carries in keys of its own: `^:statement`, `(eq …)`, `(reader f)`,
+`(syntax f)` and `(pass :slot f)` as `:fukan/*` properties of the shape; a relation whose head counts or sums
 (`:fukan/aggregates`), and one defined by a path expression (`:fukan/inclusion`), on the query.
 `correspond` is no Lexicon declaration: it says how two planes are matched. The instance forms,
 nesting, generated laws, rule names and closures are the kernel's reading, not part of what is declared.
 
 **A function is named, not held.** `(reader f)` is the symbol of `f`, found when first called, so a
-declaration stays plain data and can name what evaluates it without requiring it.
+declaration stays plain data and can name what evaluates it without requiring it. `(pass :slot f)`
+names what evaluates a slot over a whole build: a role's description, a generic's selection. A build
+holding an instance that fills the slot, of that sort or a species of it, runs the pass, and is
+refused where nothing defines it, so no model is short of what a statement asks for without saying so.
 
 **Words that differ.** `:lexicon/many` is a reference seen from its other end, never a plural slot. A
 Lexicon value is nested in what holds it, a fukan value structure is a node others point at.
 `:lexicon/requirements` are guards, nothing to do with the fabric's `Requirement`.
 
 Lexicon has yet to grow, each when a species needs it:
-- **authored instances** (it declares types; scenarios are its only data);
+- **authored instances** (it declares types; scenarios are its only data). Nothing needs them yet: a
+  facts file holds an instance as plain data, checked against its sort's declaration;
 - **roles**;
 - **planes and provenance** (which producer an instance came from);
 - **pure operations** (inputs, output, conditions that hold of them), generalizing `:lexicon/derived q`.
@@ -267,7 +271,8 @@ language.
    it (`:cited-premises`), and it becomes an argument area by area. Look-back about 2027-01-05.
 5. **The declaring language converges.** Lexicon moves into the repository as the declaring
    layer, and fukan's canvas declares the three layers as bands with the layer laws. The
-   attribute-scope decision (§10) is implemented. `defstructure` declares in Lexicon (§3). The fabric's species are re-declared in it (small by then).
+   attribute-scope decision (§10) is implemented. `defstructure` declares in Lexicon (§3), and the
+   fabric's species with it.
 
    **Done, 2026-12-27:** the attribute scope (§10); Lexicon and verdict in the repository
    (`lexicon/`, `lexicon/verdict/`), each a deps root that requires nothing of fukan; every structure
@@ -280,28 +285,28 @@ language.
    calculus and its reading. The projections, the explorer and the command line use the layers and
    belong to none. Building the model a reading is taken over moved out of the reasoning for it.
 
-   **Not separated yet,** and declared as regions outside the layers, so that nothing is hidden:
+   The fabric's species needed no landing of their own: they are `defstructure`s, so each is a
+   Lexicon shape since that declares in Lexicon (`fukan.canvas.core.declared-test` holds every shipped
+   shape to one Lexicon vocabulary). A generic and a role name the pass that evaluates them (§3), so
+   they only declare. And reasoning reads what code shows and hides in the core's own words
+   (`fukan.common.vocab.interior`), which the extractor feeds; `fukan.fabric.package-words-test` holds
+   its source to naming no package's word, which no dependency shows.
 
-   - *Three statements carry their evaluation* (`fukan.fabric.claim`, `.generic`, `.role`). A
-     generic and a role register the pass that runs their selection when they load, and loading them
-     is the only thing that makes a build run it. A declaration can name a function without
-     requiring it (§3), as a reader is named. Separating them needs that for the pass, and a build which
-     lacks it refused rather than quietly short of nodes.
+   **Not separated,** and declared as regions outside the layers, so that nothing is hidden:
+
    - *The type dialect* (`fukan.common.typing.malli`) declares the type vocabulary and checks values
-     against it and renders it, registered by the one load. The same need.
+     against it and renders it, registered by the one load. A build that needs a dialect and has none
+     is refused, so nothing is silently missing; there is one dialect, and nothing yet asks for the
+     two halves apart.
    - *`Claim` and the prefix groupings* (`fukan.common.vocab.code.region`, and `Band` and `Part`
-     through it) hand the engine its own spelling of a predicate or a rule. That is step 6's: with one
-     condition language the evaluator owns the spelling.
-
-   And one breach no dependency shows: the calculus and the liveness reading name the Clojure
-   extractor's `Fn` by its keyword, to tell a public function from a private one. Reasoning may know
-   no package's vocabulary (§2), so the visibility has to reach it as something the core declares.
-
-   **Left:** the fabric's species re-declared in Lexicon's own words.
+     through it) hand the engine its own spelling of a predicate or a rule. That is step 6's.
 6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
    graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
-   domain-model run reports evaluations into the fabric. Admission's Waiter lifecycle is declared
-   with the ordering invariant verdict holds `decide` to.
+   domain-model run reports evaluations into the fabric. The evaluator owns the spelling of the
+   predicates and the rule `Claim`, `Region`, `Band` and `Part` hand it today (step 5).
+   `:lexicon/requirements` is renamed (§4), `:lexicon/guards` proposed, both keys read until nido has
+   moved. Admission's Waiter lifecycle is declared with the ordering invariant verdict holds `decide`
+   to.
 7. **Given and made.** Actor generalized into the given quality; the Rely/Assumption law;
    `Control` realized below the domain.
 
