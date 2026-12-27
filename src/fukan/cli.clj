@@ -765,7 +765,7 @@
   (when (empty? ledger)
     (throw (ex-info "`liveness` needs `--ledger <file>` — the records it reads" {:flag "--ledger"})))
   (binding [*out* *err*]
-    (let [build  (requiring-resolve 'fukan.fabric.liveness/build)
+    (let [build  (requiring-resolve 'fukan.fabric.model/build)
           report (requiring-resolve 'fukan.fabric.liveness/report)
           quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
           text   (requiring-resolve 'fukan.fabric.liveness/text)
@@ -792,7 +792,7 @@
   (let [read-ledger (requiring-resolve 'fukan.fabric.ledger/read-ledger)
         carried     (requiring-resolve 'fukan.fabric.ledger/carried)
         moved       (binding [*out* *err*]
-                      ((requiring-resolve 'fukan.fabric.liveness/moved-digests)
+                      ((requiring-resolve 'fukan.fabric.model/moved-digests)
                        {:spec-dirs spec-dirs} (into {} rename)))
         out         (carried (read-ledger ledger) (into {} rename) moved)]
     {:ok true

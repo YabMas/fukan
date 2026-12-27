@@ -200,7 +200,7 @@
    A rename moves more than the renamed node's id: a node RELATING to it — an argument resting on
    a claim that moved, a link cancelling one — counts its relations' targets by id, so its digest
    moves too, its content otherwise the same. `moved` (`{id {digest-before digest-now}}`,
-   `fukan.fabric.liveness/moved-digests`) says, for each such node, which digest it had before the
+   `fukan.fabric.model/moved-digests`) says, for each such node, which digest it had before the
    rename — read with its targets' old ids — and which it has now; a record traced at the one is
    copied traced at the other, and a record that names no renamed id but traces such a node is
    carried too. Every other digest is the original's.

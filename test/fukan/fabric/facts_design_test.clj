@@ -9,6 +9,7 @@
             [fukan.model.extraction :as extraction]
             [fukan.fabric.facts :as facts]
             [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.fabric.support :as f]
             [fukan.infra.model]))
 
@@ -81,7 +82,7 @@
                           {:sort :fukan.fabric.claim/Claim :id "runs-ids" :doc "runs returns only runs with an id."
                            :slots {:owner "store-runs" :reads ["store-runs"] :kind "guarantee" :source "judged"}}])
         ldg  (doto (io/file dir "ledger.edn") (spit ""))
-        rep  (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
+        rep  (liveness/report (model/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
                                                :facts {"design" [(str dsg)]}})
                               {:code? true})]
     (is (= ["shop.store/clear"] (get-in rep [:flags :unaccounted]))
@@ -94,7 +95,7 @@
       (is (every? (:digests rep) (:footprint row)) "each traced at the reading's digest"))
     (testing "the code read as chosen files rather than a root answers the same"
       (spit (io/file src "shop" "other.clj") "(ns shop.other)\n(defn unrelated [] 1)\n")
-      (let [rep2 (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"]
+      (let [rep2 (liveness/report (model/build {:spec-dirs ["no-canvas-here"]
                                                    :src (str (io/file src "shop" "store.clj"))
                                                    :ledger [(str ldg)] :facts {"design" [(str dsg)]}})
                                   {:code? true})]
@@ -120,7 +121,7 @@
         ldg  (doto (io/file dir "ledger.edn") (spit ""))
         read (fn [t]
                (spit file t)
-               (let [rep (liveness/report (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src)
+               (let [rep (liveness/report (model/build {:spec-dirs ["no-canvas-here"] :src (str src)
                                                            :ledger [(str ldg)] :facts {"design" [(str dsg)]}})
                                           {:code? true})
                      fp  (fn [c] (:footprint (some #(when (= c (:node %)) %) (:nodes rep))))]
@@ -184,7 +185,7 @@
                                        {:sort :fukan.fabric.claim/Claim :id c :doc (str c ".")
                                         :slots {:owner "rules" :reads [code] :kind "guarantee" :source "judged"}}))))
         ldg (doto (io/file dir "ledger.edn") (spit (str/join "\n" (map pr-str records))))
-        db  (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
+        db  (model/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
                              :facts {"design" [(str dsg)]}})
         rep (liveness/report db {:code? true})]
     {:digests (:digests rep)
@@ -319,7 +320,7 @@
                           {:sort :fukan.fabric.claim/Claim :id "store-keeps" :doc "The store keeps every run."
                            :slots {:owner "store" :reads ["store"] :kind "guarantee" :source "judged"}}])
         ldg  (doto (io/file dir "ledger.edn") (spit ""))
-        db   (liveness/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
+        db   (model/build {:spec-dirs ["no-canvas-here"] :src (str src) :ledger [(str ldg)]
                               :facts {"design" [(str dsg)]}})
         stake (fn [& ids] (liveness/at-stake db (vec ids)))
         claims (fn [r] (set (map :claim (:claims r))))]

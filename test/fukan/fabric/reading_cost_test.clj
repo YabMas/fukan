@@ -8,6 +8,7 @@
             [fukan.cozo.db :as db]
             [fukan.model.extraction :as extraction]
             [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.infra.model]))
 
 ;; The code plane is read by the composition's extractor; install it for the run, as
@@ -55,7 +56,7 @@
                                       :slots {:owner "store-runs" :target "ob" :premises [(str "runs-" (mod i n))]
                                               :form "fulfilment"}}))))))
         ldg  (doto (io/file dir "ledger.edn") (spit ""))
-        cdb  (liveness/build {:spec-dirs ["no-canvas-here"] :src (str (io/file dir "src"))
+        cdb  (model/build {:spec-dirs ["no-canvas-here"] :src (str (io/file dir "src"))
                               :ledger [(str ldg)] :facts {"design" [(str dsg)]}})
         {:keys [value stats]} (db/with-stats #(liveness/report cdb {:code? true}))]
     {:footprint (count (:footprint (some #(when (= "runs-0" (:node %)) %) (:nodes value))))

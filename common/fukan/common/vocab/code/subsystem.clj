@@ -6,11 +6,10 @@
    concern the Module graph + clustering, which Subsystem is the natural holder for. (They were
    rehomed from the retired `canvas.principles.layered-architecture` when the principles layer was
    cut to focus scope on vocab + verification.) The module-graph RELATIONS those laws read —
-   `module-owns`/`module-depends` (the derived dependency graph) + the `module-dependencies` reader —
-   live here too: their only consumers are these architecture laws + readers (a cross-module analysis,
-   not part of what a single Module IS), so they moved off `module` to sit with what uses them."
+   `module-owns`/`module-depends` (the derived dependency graph) — live here too: a cross-module
+   analysis, not part of what a single Module IS, so they sit with the laws that use them. Asking a
+   model for that graph is a reading (`fukan.common.readings`), and this namespace makes none."
   (:require [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.cozo.query :as cq]
             [fukan.common.vocab.code.module :refer [Module]]))
 
 ;; ── the module-graph relations the architecture laws read ─────────────────────
@@ -18,8 +17,8 @@
 ;; need them reference them BY NAME instead of each re-inlining a copy (the compiler emits only the
 ;; rules a query reaches). `in-subsystem`/`module-owns` are `contains` restricted to a container kind;
 ;; `module-depends` is the module→module dependency graph the `:may-depend` laws are checked against.
-;; They live here (not on the elements) because their only consumers are Subsystem's architecture laws
-;; + readers — a cross-module analysis, which Subsystem is the natural holder for.
+;; They live here (not on the elements) because they are a cross-module analysis, which Subsystem is
+;; the natural holder for.
 
 ;; in-subsystem — Subsystem membership: the `contains` union restricted to a Subsystem container.
 ;; (`::Subsystem` — the ns-precise `(is …)` sort pin; the keyword form because the defstructure
@@ -42,7 +41,7 @@
    owns an op whose SIGNATURE mentions a ref-Schema naming a Kind ?n owns), and SUPPLY (?m fulfils
    a surface ?n owns). `signature-type` is the dialect's — it reaches parameter and result types
    through an arrow directly and through each arity of a multi-arity function, which is one place
-   this file no longer has to know the shape of a function type. The reader `module-dependencies`
+   this file no longer has to know the shape of a function type. `fukan.common.readings`
    and the layering laws below read this by name.
 
    Supply rides a SECOND rule body rather than the or-join, because its edge leaves the module
@@ -118,29 +117,3 @@
      :where [(is ?_s Subsystem) (is ?mod Module)
              (not (fact ?mod))
              (not-join [?mod] (in-subsystem ?mod ?_sub))]}))
-
-(defn module-dependencies
-  "The complete module→module dependency graph (calls ∪ data-adoption) as a set of
-   [caller-name callee-name] pairs. A pure read over the reified code graph."
-  [db]
-  (set (cq/q '[:find ?mn ?nn :in $
-               :where (module-depends ?m ?n) [?m :entity/name ?mn] [?n :entity/name ?nn]]
-             db)))
-
-(defn unrealized-dependencies
-  "The declared `:may-depend` edges the code does NOT realize — a Subsystem ?s that declares it may
-   depend on ?t, but NO Module in ?s actually depends (`module-depends`: calls ∪ data-adoption) on a
-   Module in ?t. As a set of [from-subsystem to-subsystem] name pairs.
-
-   The DUAL of the conformance law: conformance catches CODE that outruns the declared DAG
-   (an undeclared cross-subsystem dependency — a violation); this catches a declared DAG that outruns
-   the CODE (a declared edge with no realizing dependency — over-declaration: intentional headroom or
-   stale intent). A SIGNAL, not a violation — headroom is a
-   legitimate choice, so an unrealized declared dependency reports rather than fails a check."
-  [db-arg]
-  (set (cq/q '[:find ?sn ?tn :in $ %
-               :where (is ?s ::Subsystem) (may-depend ?s ?t)
-                      [?s :entity/name ?sn] [?t :entity/name ?tn]
-                      (not-join [?s ?t]
-                        (module-depends ?m ?n) (in-subsystem ?m ?s) (in-subsystem ?n ?t))]
-             db-arg (s/vocab-rules))))

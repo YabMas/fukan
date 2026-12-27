@@ -1,7 +1,7 @@
 (ns fukan.fabric.ledger-trim-test
   "Loading a large ledger with its STALE evidence left out — cut down to the entry that shows it
    stale where its subject is gone, since that is an orphan
-   (`ledger/trimmed`, `liveness/with-ledger`): the calculus answers exactly what it answers over the
+   (`ledger/trimmed`, `model/with-ledger`): the calculus answers exactly what it answers over the
    whole ledger, and where what decided a cut is not so in the model the ledger is loaded into, the
    whole ledger is loaded instead."
   (:require [clojure.test :refer [deftest is testing]]
@@ -9,7 +9,7 @@
             [fukan.cozo.db :as db]
             [fukan.fabric.carry-model]
             [fukan.fabric.ledger :as ledger]
-            [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.fabric.support :as f]))
 
 (def ^:private nss '[fukan.fabric.carry-model])
@@ -79,8 +79,8 @@
       (is (= [gone] relied))
       (testing "an entry naming a ledger record is not one naming a node that is gone"
         (is (= (remove #(= "e-part" (:id %)) records) kept)))
-      (with-redefs [liveness/trim-from 0]
-        (is (= (answers (f/build nss records)) (answers (#'liveness/with-ledger model records))))))))
+      (with-redefs [model/trim-from 0]
+        (is (= (answers (f/build nss records)) (answers (#'model/with-ledger model records))))))))
 
 (deftest a-failure-and-an-objection-read-the-same-where-the-code-they-name-is-not-read
   (testing "a model of part of the code holds no node for the rest: a verdict that read some of it
@@ -91,7 +91,7 @@
           fails  #(f/evidence db %1 (i %2) :fails %3 :trace %4)
           object (fn [id s] {:id id :aim (i s) :against :truth :by "test" :at (f/at 20) :text "It does not."})
           reads  (fn [records]
-                   (let [db (#'liveness/with-ledger model records)]
+                   (let [db (#'model/with-ledger model records)]
                      (try (into {} (for [rel [:holds :valid :orphan :open :rebutted :broken :met :live :due :rootcause]]
                                      [rel (f/names db rel)]))
                           (finally (db/close db)))))
@@ -108,8 +108,8 @@
                              :trace [["r-goal" "whatever"] gone]}]}
               :let [records (into held more)]]
         (testing what
-          (let [whole (with-redefs [liveness/trim-from Long/MAX_VALUE] (reads records))]
-            (is (= whole (with-redefs [liveness/trim-from 0] (reads records))))
+          (let [whole (with-redefs [model/trim-from Long/MAX_VALUE] (reads records))]
+            (is (= whole (with-redefs [model/trim-from 0] (reads records))))
             (is (< (count (:records (ledger/trimmed records (digests db)))) (count records))
                 "something was left out")))))))
 
@@ -117,9 +117,9 @@
   (let [records (ledger (f/build nss []))]
     (reworded 'part-holds "The part keeps every record it is given."
       (fn []
-        (with-redefs [liveness/trim-from 0]
+        (with-redefs [model/trim-from 0]
           (let [whole (f/build nss records)
-                cut   (#'liveness/with-ledger model records)]
+                cut   (#'model/with-ledger model records)]
             (testing "the trimmed ledger is the one loaded: a stale record is not in it"
               (is (some? (f/digest whole "e-part")))
               (is (nil? (f/digest cut "e-part"))))
@@ -140,8 +140,8 @@
                          (stale "x-here" (i 'part-holds))
                          {:id "r-goal" :aim (i 'goal-met) :against :truth :by "test" :at (f/at 20) :text "It is not."}
                          (stale "x-finding" "r-goal")])
-          orphans (fn [from] (with-redefs [liveness/trim-from from]
-                               (let [db (#'liveness/with-ledger model records)]
+          orphans (fn [from] (with-redefs [model/trim-from from]
+                               (let [db (#'model/with-ledger model records)]
                                  (try (f/names db :orphan) (finally (db/close db))))))]
       (is (= #{"x-gone" "x-half"} (set (orphans Long/MAX_VALUE)) (set (orphans 0))))
       (is (= #{"x-gone" "x-half"} (into #{} (comp (map :id) (filter #(re-find #"^x-" %)))
@@ -165,8 +165,8 @@
                     (if (seq roots)
                       (reworded 'goal-met "The goal is met, mostly." #(model roots))
                       (reworded 'part-holds "The part keeps every record it is given." #(model roots))))]
-      (with-redefs [liveness/trim-from 0]
-        (let [db (#'liveness/with-ledger skewed records)]
+      (with-redefs [model/trim-from 0]
+        (let [db (#'model/with-ledger skewed records)]
           (is (not (contains? (f/names db :valid) "e-part")))
           (is (= (reworded 'goal-met "The goal is met, mostly." #(answers (f/build nss records)))
                  (answers db))))))))

@@ -6,6 +6,7 @@
             [clojure.java.io :as io]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.model.extraction :as extraction]
             [fukan.infra.model]))
 
@@ -49,7 +50,7 @@
 
 (deftest a-held-design-reading-accepts-a-role-fact
   (let [ledger (doto (io/file (System/getProperty "java.io.tmpdir") (str "held-role-ledger-" (System/nanoTime) ".edn")) (spit ""))
-        db     (liveness/build {:spec-dirs ["no-such-spec-dir"] :ledger [(str ledger)]
+        db     (model/build {:spec-dirs ["no-such-spec-dir"] :ledger [(str ledger)]
                                 :facts {"design" [(str (facts-file held))]}})
         r      (liveness/report db {:code? false})]
     (testing "the role fact is read, and the generic selecting through it makes its instance"
@@ -65,7 +66,7 @@
           _      (spit (io/file src "board.clj") "(ns sim.board \"The board.\")\n(defn render \"Every run.\" [runs] runs)\n")
           nodes  (conj held {:sort :fukan.fabric.realizes/Realizes :id "x-in-code" :slots {:lower "sim.board" :upper "x"}})
           ledger (doto (io/file (System/getProperty "java.io.tmpdir") (str "held-role-ledger-" (System/nanoTime) ".edn")) (spit ""))
-          db     (liveness/build {:spec-dirs ["no-such-spec-dir"] :src (str (.getParentFile src)) :ledger [(str ledger)]
+          db     (model/build {:spec-dirs ["no-such-spec-dir"] :src (str (.getParentFile src)) :ledger [(str ledger)]
                                   :facts {"design" [(str (facts-file nodes))]}})
           r      (liveness/report db {:code? true})
           row    (first (filter #(= "logs@x" (:node %)) (:nodes r)))]

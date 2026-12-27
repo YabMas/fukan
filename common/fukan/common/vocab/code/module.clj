@@ -5,7 +5,7 @@
    The design↔code CORRESPONDENCE — how a Module finds its code twin — maps into a specific
    language's constructs, so it rides that language's extractor
    (`fukan.common.extraction.clojure.module`), not this vocabulary. The module-dependency graph
-   (`module-owns`/`module-depends`/`module-dependencies`) — a cross-module analysis consumed
+   (`module-owns`/`module-depends`) — a cross-module analysis consumed
    entirely by Subsystem's architecture laws — lives with those laws in
    `fukan.common.vocab.code.subsystem`."
   (:require [fukan.canvas.core.structure :refer [defstructure]]
