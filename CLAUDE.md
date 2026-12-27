@@ -1097,16 +1097,28 @@ fukan, `(:require [fukan.common])` (or the specific `fukan.common.vocab.*` eleme
 your own code-root (the default composition in `fukan.infra.model` registers the Clojure extractor +
 malli dialect; write your own composition to vary either).
 
-**`lexicon/` is on no fukan classpath.** It holds Lexicon, the declaring language, and
-`lexicon/verdict/`, which evaluates what it declares: two deps roots of their own, brought in from
-YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Fukan reads a Lexicon domain from SOURCE
-(`fukan.common.extraction.lexicon`) and requires neither, and neither requires fukan, because a
-consumer loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this
-repository. So fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on
-purpose: it defines no structure and holds no engine state. Its tests run as `clojure -M:lexicon`
+**Fukan depends on `lexicon/`, and on nothing of `lexicon/verdict/`.** The first holds Lexicon, the
+declaring language, the second evaluates what it declares: two deps roots of their own, brought in
+from YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Neither requires fukan, because a consumer
+loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this repository. A
+project's Lexicon domain is still read from SOURCE (`fukan.common.extraction.lexicon`), never loaded.
+Fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on purpose: it defines no
+structure and holds no engine state. Its tests run as `clojure -M:lexicon`
 (each suite in its own root, on both supported Mallis and on babashka; needs `bb`), and it lints as
 `clojure -M:lint --lint lexicon/src lexicon/test lexicon/verdict/src lexicon/verdict/test`. CI runs
 the bench alone, for fukan and for these. Read `lexicon/CLAUDE.md` before changing either.
+
+**Which Lexicon fukan runs over.** `deps.edn` names it `io.github.YabMas/lexicon {:local/root
+"lexicon"}`, which resolves for a consumer by `:local/root` and by `:git/url` alike. A project that
+pins Lexicon itself has its own pin win, so that pin must be of the fukan it runs with, or newer. Where
+an alias brings fukan to a project it does not control (nido's `:fukan` alias in `~/.clojure/deps.edn`,
+over worktrees of any age), the alias names Lexicon beside fukan, which wins over the project's pin:
+
+    :extra-deps {fukan/fukan              {:local/root "<fukan>"}
+                 io.github.YabMas/lexicon {:local/root "<fukan>/lexicon"}}
+
+Every pin uses that library name: under another, two Lexicons stand on one classpath and either may
+be the one loaded.
 
 ## Performance — measure, then reuse only where the architecture allows
 

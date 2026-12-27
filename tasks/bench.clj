@@ -100,7 +100,11 @@
         stats (java.io.File/createTempFile "fukan-bench" ".edn")
         args  (resolved-args args)
         alias (pr-str {:aliases {:fk {:extra-paths ["."]
-                                      :extra-deps  {'fukan/fukan {:local/root (str root)}}
+                                      ;; Lexicon too: a tree's own pin of it is of its day, and
+                                      ;; would win over fukan's
+                                      :extra-deps  {'fukan/fukan {:local/root (str root)}
+                                                    'io.github.YabMas/lexicon
+                                                    {:local/root (str (io/file root "lexicon"))}}
                                       :jvm-opts    ["-Dclj-reload.auto-init=false"
                                                     (str "-Dfukan.cache.dir=" (io/file root ".cpcache" "fukan-bench"))]}}})
         t0    (System/nanoTime)

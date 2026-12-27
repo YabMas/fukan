@@ -6,6 +6,10 @@
         cheshire/cheshire {:mvn/version "5.12.0"}
         dev.data-star.clojure/http-kit {:mvn/version "1.0.0-RC7"}
         metosin/malli {:mvn/version "0.16.4"}
+        ;; The declaring language, a deps root of its own in this repository. Named as consumers name
+        ;; it, so that a classpath holds one Lexicon; a consumer's own pin of it wins over this one
+        ;; (CLAUDE.md, "Which Lexicon fukan runs over").
+        io.github.YabMas/lexicon {:local/root "lexicon"}
         instaparse/instaparse {:mvn/version "1.5.0"}
         org.babashka/sci {:mvn/version "0.8.41"}
         ;; The reader, for TOP-LEVEL FORM BOUNDS in the extraction seam. clj-kondo's analysis
