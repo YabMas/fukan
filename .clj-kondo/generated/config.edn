@@ -25,6 +25,9 @@
    fukan.canvas.core.composition-test/Sum hooks.fukan.structure/instance
    fukan.canvas.core.correspond-test/CTDesign hooks.fukan.structure/instance
    fukan.canvas.core.correspond-test/CTFact hooks.fukan.structure/instance
+   fukan.canvas.core.declared-test/Holding hooks.fukan.structure/instance
+   fukan.canvas.core.declared-test/Shelf hooks.fukan.structure/instance
+   fukan.canvas.core.declared-test/Volume hooks.fukan.structure/instance
    fukan.canvas.core.laws-test/IsAudit hooks.fukan.structure/instance
    fukan.canvas.core.laws-test/IsSelf hooks.fukan.structure/instance
    fukan.canvas.core.laws-test/IsThing hooks.fukan.structure/instance

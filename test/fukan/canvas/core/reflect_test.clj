@@ -149,7 +149,9 @@
            (:entity/id e))
         "a law's id is its structure's id and its KEY, never its position among the structure's laws")
     (is (= "reflect-test/no-node-may-be-titled-bad" (:val/key e))
-        "the key rides the Law node, so the print-dual renders it back")))
+        "the key rides the Law node, so the print-dual renders it back")
+    (is (= "{:offenders [?n], :where [[?n :val/title \"bad\"]], :rules nil}" (:val/form e))
+        "a law with no :rules says so: the node's digest is of this text")))
 
 (deftest a-laws-id-survives-its-siblings-moving
   (testing "adding a law before another, or reordering them, renames neither: the id is the key"

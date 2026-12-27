@@ -24,6 +24,7 @@
   (:require [clojure.string :as str]
             [clojure.walk :as walk]
             [fukan.canvas.core.attribute :as attribute]
+            [fukan.canvas.core.declared :as declared]
             [fukan.canvas.core.rules :as rules]
             ;; the node substrate this grammar sits on (the InstanceValue the macro emits,
             ;; node identity, the empty db) lives one layer down
@@ -45,7 +46,62 @@
 
 ;; ── structure registry (vocabulary as data: slots + laws, no family/payload) ──
 
-(defonce ^{:private true :fukan/state "the structure registry — the vocabulary itself, the input every vocabulary-scope cache keys on"} structures (atom {}))
+(defonce ^{:private true :fukan/state "the structure registry — the vocabulary itself, the input every vocabulary-scope cache keys on"} structures
+  ;; tag → `{:declared … :read …}`: the Lexicon shape a sort declares, and the definition read from
+  ;; it once, which nothing else writes. A relation element is held as `:read` alone.
+  (atom {}))
+
+(defn ^:export ^{:malli/schema [:=> [:cat :any] :any]}
+  authored-slots
+  "The slots a declaration WROTE — its own, without those it inherits by refining a genus. `:slots`
+   carries the EFFECTIVE set (inherited then own), which is what lowering, law generation and
+   instantiation need to be complete; the print-dual needs this one, so that rendering a species
+   yields the declaration somebody wrote rather than that declaration with its genus's slots
+   spliced in — a form that would no longer be the form it renders.
+
+   Falls back to `:slots` for an sdef built by hand (a relation element, a test fixture): it
+   inherits nothing, so the two sets cannot differ."
+  [sdef]
+  (or (:authored-slots sdef) (:slots sdef)))
+
+(defn- with-ancestry
+  "`sdef` as read from its own shape, completed by its genera in `held`: their slots before its own,
+   root-most first, so that a species is constrained by everything it is, and a statement sort's
+   species is one too. The walk stops at a genus that is not registered, or that reaches back to
+   where it began, and hands that one along as `:broken`. A definition of a value with one slot, a
+   scalar, and no reader named is a LITERAL ATOM: a bare scalar fills the slot, verbatim."
+  [held {:keys [tag sub reader value?] :as sdef}]
+  (let [[slots statement? broken]
+        (loop [g sub, seen #{tag}, slots (:slots sdef), statement? (:statement? sdef)]
+          (let [genus (when-not (seen g) (:read (get held g)))]
+            (cond (nil? g)     [slots statement?]
+                  (nil? genus) [slots statement? g]
+                  :else (recur (:sub genus) (conj seen g)
+                               (into (vec (authored-slots genus)) slots)
+                               (or statement? (:statement? genus))))))
+        [slot & more] slots
+        atom? (and value? (nil? reader) slot (empty? more) (scalar-slot? slot))]
+    (cond-> (assoc sdef :slots slots)
+      statement? (assoc :statement? true)
+      broken     (assoc :broken broken)
+      atom?      (assoc :literal-atom? true
+                        :reader (fn [literal] [(list (symbol (name (:rel slot))) literal)])))))
+
+(defn- effective
+  "What entry `e` of registry `held` declares, as the kernel reads it. Asked of the genera as they
+   stand, since one may have been declared again since."
+  [held {:keys [read]}]
+  (if (:sub read) (with-ancestry held read) read))
+
+(defn ^{:malli/schema [:=> [:cat] [:vector :any]]}
+  all-structures [] (let [held @structures] (map #(effective held %) (vals held))))
+(defn ^{:malli/schema [:=> [:cat :keyword] :any]}
+  structure-by-tag [tag] (let [held @structures] (some->> (get held tag) (effective held))))
+(defn ^{:malli/schema [:=> [:cat :keyword] :any]}
+  declaration-of
+  "The Lexicon declaration registered under `tag`, as data: the one thing `structure-by-tag` is read
+   from. nil for a relation element."
+  [tag] (:declared (get @structures tag)))
 
 ;; ── the vocabulary generation ────────────────────────────────────────────────
 ;; `vocab-rules` is a pure function of the two registries below, and an engine that compiles it
@@ -83,8 +139,8 @@
                          "identified by its key, so each key names one law: "
                          (str/join ", " (map (comp pr-str :desc) ls)))
                     {:structure (:tag sdef) :key k :laws (mapv :desc ls)})))
-  (let [held (into {} (for [[tag other] @structures :when (not= tag (:tag sdef))
-                            law (:laws other)]
+  (let [held (into {} (for [[tag {:keys [read]}] @structures :when (not= tag (:tag sdef))
+                            law (:laws read)]
                         [(:key law) [tag (:desc law)]]))]
     (doseq [law (:laws sdef)]
       (when-let [[tag desc] (held (:key law))]
@@ -94,7 +150,8 @@
                         {:structure (:tag sdef) :key (:key law) :held-by tag}))))))
 
 (defn ^:export register-structure!
-  "Register `sdef` under its tag. A structure's tag is QUALIFIED (identity = defining ns + name),
+  "Register what `sdef` declares under its tag: a sort's Lexicon shape, and the definition read back
+   from it, which is what every reader is given. A structure's tag is QUALIFIED (identity = defining ns + name),
    so structures sharing a short name coexist. A RELATION element's tag is UNQUALIFIED — its
    datalog rule name is global — so its NAME is global presentation identity: re-declaring the same relation
    tag from a DIFFERENT namespace would silently replace the first declaration (the registry keys
@@ -104,23 +161,26 @@
   [sdef]
   (check-law-keys! sdef)
   (when-not (namespace (:tag sdef))
-    (when-let [prior (get @structures (:tag sdef))]
+    (when-let [prior (:read (get @structures (:tag sdef)))]
       (when (not= (:ns prior) (:ns sdef))
         (throw (ex-info (str "relation " (:tag sdef) " is already declared by " (:ns prior)
                              " — a relation's rule name is global, so a re-declaration by "
                              (:ns sdef) " would silently shadow it. Rename one of the two.")
                         {:tag (:tag sdef) :declared-by (:ns prior) :redeclared-by (:ns sdef)})))))
-  (swap! structures assoc (:tag sdef) sdef)
-  (swap! sub/statement-sorts (if (:statement? sdef) conj disj) (:tag sdef))
-  (swap! sub/undigested-slots
-         (fn [held] (into (into #{} (remove #(= (:tag sdef) (first %))) held)
-                          (for [slot (:slots sdef) :when (false? (:digest slot))] [(:tag sdef) (:rel slot)]))))
-  (swap! generation inc)
-  (:tag sdef))
-(defn ^{:malli/schema [:=> [:cat] [:vector :any]]}
-  all-structures [] (vals @structures))
-(defn ^{:malli/schema [:=> [:cat :keyword] :any]}
-  structure-by-tag [tag] (get @structures tag))
+  (let [tag   (:tag sdef)
+        shape (when (namespace tag) (declared/sdef->shape sdef))
+        read  (if shape
+                (let [own (declared/read-shape shape)]
+                  (if (:sub own) own (with-ancestry {} own)))
+                sdef)
+        _     (swap! structures assoc tag (cond-> {:read read} shape (assoc :declared shape)))
+        {:keys [statement? slots]} (structure-by-tag tag)]
+    (swap! sub/statement-sorts (if statement? conj disj) tag)
+    (swap! sub/undigested-slots
+           (fn [held] (into (into #{} (remove #(= tag (first %))) held)
+                            (for [slot slots :when (false? (:digest slot))] [tag (:rel slot)]))))
+    (swap! generation inc)
+    tag))
 
 (defn- stored-membership?
   "True when `sdef`'s instances carry its tag themselves (a `:structure/of` triple), as against a
@@ -132,7 +192,7 @@
 (defn- species-of
   "Every registered sort that directly names `tag` as its genus."
   [tag]
-  (into #{} (comp (filter #(= tag (:sub %))) (map :tag)) (vals @structures)))
+  (into #{} (comp (map :read) (filter #(= tag (:sub %))) (map :tag)) (vals @structures)))
 
 (defn- genus?
   "True when some registered sort names `tag` as its genus. A genus cannot be pinned by a triple: a species'
@@ -1306,39 +1366,31 @@
 ;; names, and whether that sort's own membership is STORED (a tag on its instances, a constructor
 ;; interned) or DERIVED (whatever its rule derives, no constructor).
 
-(defn ^:export ^{:malli/schema [:=> [:cat :any] :any]}
-  authored-slots
-  "The slots a declaration WROTE — its own, without those it inherits by refining a genus. `:slots`
-   carries the EFFECTIVE set (inherited then own), which is what lowering, law generation and
-   instantiation need to be complete; the print-dual needs this one, so that rendering a species
-   yields the declaration somebody wrote rather than that declaration with its genus's slots
-   spliced in — a form that would no longer be the form it renders.
-
-   Falls back to `:slots` for an sdef built by hand (a relation element, a test fixture): it
-   inherits nothing, so the two sets cannot differ."
-  [sdef]
-  (or (:authored-slots sdef) (:slots sdef)))
-
 (defn- inherited-slots
-  "The slots a sort tagged `tag` inherits by refining `genus` — every ancestor's AUTHORED slots,
-   root-most first, so a species is constrained by everything it is.
-
-   It WALKS the chain rather than reading the genus's already-resolved set, because the walk is
-   also what refuses a CYCLE. A chain that closes on itself has no slot set to resolve, and the
-   walk cannot terminate on one; refusing it here means no seam above — neither `terms-of` nor
-   `laws-of`, which a caller reaches independently — can ever read an incoherent registry."
+  "The slots a sort tagged `tag` inherits by refining `genus`. A chain that closes on itself, or that
+   names a sort nothing registered, has no slot set to resolve: refused here, so no seam above can
+   ever read an incoherent registry."
   [tag genus]
-  (loop [g genus, seen #{tag}, acc ()]
-    (if (nil? g)
-      (vec (apply concat acc))
-      (do
-        (when (seen g)
-          (throw (ex-info (str "refinement cycle: " tag " has genus " g ", which reaches back to it")
-                          {:structure tag :genus g})))
-        (let [sd (or (structure-by-tag g)
-                     (throw (ex-info (str tag " names genus " g ", which is not a registered sort")
-                                     {:structure tag :genus g})))]
-          (recur (:sub sd) (conj seen g) (cons (authored-slots sd) acc)))))))
+  (let [{:keys [slots broken]} (with-ancestry @structures {:tag tag :sub genus :slots []})]
+    (when broken
+      (throw (ex-info (if (structure-by-tag broken)
+                        (str "refinement cycle: " tag " has genus " broken ", which reaches back to it")
+                        (str tag " names genus " broken ", which is not a registered sort"))
+                      {:structure tag :genus broken})))
+    slots))
+
+(defn- named-function
+  "The qualified name of the function a `(reader f)` or `(syntax f)` form names. A declaration holds
+   the name, which is data, so a function written in place is refused."
+  [sname kind f]
+  (when-not (symbol? f)
+    (throw (ex-info (str "defstructure " sname ": (" kind " …) names a function — give " (pr-str f)
+                         " a defn of its own and name that")
+                    {:structure sname :form f})))
+  (let [v (resolve f)]
+    (cond (var? v)      (symbol v)
+          (namespace f) f
+          :else         (symbol (str *ns*) (name f)))))
 
 (defn- declared-genus
   "The tag named by the single `(sub Genus)` form in `body`, or nil. Throws on a second one or
@@ -1436,10 +1488,9 @@
   (let [value?  (boolean (:value (meta sname)))
         tag     (keyword (str (ns-name *ns*)) (name sname))   ; identity = defining ns + name
         sub     (declared-genus sname body)
-        ;; a STATEMENT sort's docstring is what its instances say, so it is their content: marked
-        ;; `^:statement`, or a species of a statement sort
-        statement? (or (boolean (:statement (meta sname)))
-                       (boolean (some-> sub structure-by-tag :statement?)))
+        ;; a STATEMENT sort's docstring is what its instances say, so it is their content. Marked
+        ;; `^:statement`; a species of one is one by its genus
+        statement? (boolean (:statement (meta sname)))
         own     (mapv (fn [[rel v]] (parse-slot-entry rel v)) (or (first (filter map? body)) {}))
         ;; the walk that resolves the inheritance is also the one that refuses a cycle
         inherited (when sub (inherited-slots tag sub))
@@ -1467,29 +1518,22 @@
                            {:structure sname :slot (:rel s) :card (:card s)}))))
         laws   (binding [*self-tag* tag]
                  (mapv #(assoc (parse-law slots %) :owner tag) (filter #(= 'law (first %)) body)))
-        explicit-reader (some (fn [f] (when (= 'reader (first f)) (second f)))
-                              (filter #(= 'reader (first %)) body))
-        ;; a ^:value structure with exactly one scalar slot and no explicit (reader …) is a
-        ;; LITERAL ATOM: authoring a bare scalar (`:io`) fills that slot. The synthesized reader
-        ;; is VERBATIM — the kernel stores the literal as-is (it knows no scalar types, so it
-        ;; cannot coerce), hence the slot's declared type must match the authored literal. The
-        ;; degenerate-case dual of the auto-generated scalar type-check law.
-        reader-form (or explicit-reader
-                        (when (and value? (= 1 (count slots)) (scalar-slot? (first slots)))
-                          (let [slot-sym (symbol (name (:rel (first slots))))]
-                            `(fn [lit#] [(list '~slot-sym lit#)]))))
+        named-in (fn [kind] (when-let [form (some #(when (= kind (first %)) %) (remove map? body))]
+                              (named-function sname kind (second form))))
+        ;; how a literal is read as an instance: a ^:value structure's. One with a single scalar slot
+        ;; and no reader reads a bare scalar into it (`with-ancestry`)
+        reader (named-in 'reader)
         ;; an instance-level authoring-syntax fn (the reader's analogue, raised from a single
         ;; slot's literal to the whole instance arg-tail): applied to the body before clause
         ;; parsing, so a structure owns its surface sugar (e.g. Operation's `->`) — NOT core.
-        syntax-form (some (fn [f] (when (= 'syntax (first f)) (second f)))
-                          (filter #(= 'syntax (first %)) body))
+        syntax (named-in 'syntax)
         eq       (some (fn [f] (when (= 'eq (first f)) (resolve-sorts (unquote-lit (second f)))))
                        (filter #(= 'eq (first %)) body))
         ;; DERIVED membership means the sort has no instances of its own: nothing carries its tag,
         ;; so it can hold no slot value and intern no constructor. Laws it may declare — they scope
         ;; through its membership rule, which is exactly what a derived sort has.
         _      (when eq
-                 (when (or (seq own) value? reader-form)
+                 (when (or (seq own) value? reader)
                    (throw (ex-info (str "defstructure " sname
                                         ": a derived sort (eq) is pure derived membership —"
                                         " its members are instances of other sorts, so it may not also"
@@ -1498,18 +1542,15 @@
                  (when (> (count (filter #(and (seq? %) (= 'eq (first %))) body)) 1)
                    (throw (ex-info (str "defstructure " sname ": multiple (eq …) forms")
                                    {:structure sname}))))
-        ;; recorded so a print-dual can render the node back as the bare literal it was authored as
-        atom?  (and value? (not explicit-reader) (= 1 (count slots)) (scalar-slot? (first slots)))
         sdef   (cond-> {:tag tag :doc docstring :slots slots :laws laws :value? value?
                         :eq eq}
-                 atom? (assoc :literal-atom? true)
                  statement? (assoc :statement? true)
-                 sub   (assoc :sub sub :authored-slots own))
+                 sub        (assoc :sub sub :authored-slots own)
+                 reader     (assoc :reader reader)
+                 syntax     (assoc :syntax syntax))
         _      (check-attributes! sdef)]
     `(do
-       (register-structure! (cond-> '~sdef
-                              ~reader-form (assoc :reader ~reader-form)
-                              ~syntax-form (assoc :syntax ~syntax-form)))
+       (register-structure! '~sdef)
        ~(cond
           eq       nil                                   ; derived sort: no constructor
           value?   `(defmacro ~sname ~docstring [& body#]

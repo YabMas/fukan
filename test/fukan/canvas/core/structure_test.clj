@@ -117,10 +117,12 @@
 
 ;; data-literal reader: a bare Int authors a Wrapped value (exercises the generic
 ;; per-structure :reader — a literal arg is expanded to construction clauses).
+(defn- read-wrapped [n] [(list 'v n)])
+
 (defstructure ^:value Wrapped
   "A value with a data-literal reader: the literal `5` authors `(v 5)`."
   {:v :int}
-  (reader (fn [n] [(list 'v n)])))
+  (reader read-wrapped))
 
 (defstructure Holder2
   "An entity holding Wrapped values authored via the Int literal."
@@ -304,10 +306,12 @@
 (Carry ^{:name "c3"} pl-c3 {:text ["hi" '(fn [x] x)]})
 
 ;; ── positional body via (syntax …) — Task 1 ──────────────────────────────────
+(defn- thing-body [b] (if (map? b) b {:thing b}))
+
 (defstructure PBody
   "A test structure whose syntax hook lifts a positional body into its one slot."
   {:thing [:? :int]}
-  (syntax (fn [b] (if (map? b) b {:thing b}))))
+  (syntax thing-body))
 
 (PBody pb-pos 42)                  ; def-emitting, positional body
 (PBody pb-expr 42)                 ; named entity, positional sugar
@@ -455,7 +459,7 @@
     ;; A rule-calls-rule shape (the kind datascript could not evaluate). Registered directly as
     ;; a compact test-only structure; defstructure would accept it now too (the guard is gone).
     (s/register-structure!
-     {:tag :Diverge :doc "test-only" :slots []
+     {:tag ::Diverge :doc "test-only" :slots []
       :laws [{:desc "pathological reachability" :key :structure-test/pathological-reachability :scope :global
               :offenders '[?a ?b] :where '[(hreach ?a ?b)]
               :rules '[[(hstep ?a ?b)

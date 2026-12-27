@@ -31,6 +31,9 @@
 (Operation structure-by-tag
   "Look up a registered structure definition (slots + laws) by its tag."
   {:signature [:=> [:catn [:tag :keyword]] :any]})
+(Operation declaration-of
+  "The Lexicon declaration registered under a tag, which its definition is read from."
+  {:signature [:=> [:catn [:tag :keyword]] :any]})
 (Operation value-literal->iv
   "Build a ^:value InstanceValue for a value-structure tag from a data literal — the one
    value-construction path; the kernel's `typing/reflect-type` builds a dialect's type
@@ -76,7 +79,7 @@
   {:signature [:=> [:catn [:sym :any]] :string]})
 (Module core-structure
   "The defstructure grammar — the registry + value-construction + laws → violations over the graph."
-  {:child [vocab-rules vocabulary-generation structure-by-tag value-literal->iv scalar-slot? all-structures
+  {:child [vocab-rules vocabulary-generation structure-by-tag declaration-of value-literal->iv scalar-slot? all-structures
            all-corresponds correspond-by-pair pairing-relation
            laws-of pin-clause rule-name
            Violation Form                         ; check-output SHAPE (cozo-law produces it) + the print-dual code-form (projections produce it)

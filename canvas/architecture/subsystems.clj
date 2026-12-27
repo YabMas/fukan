@@ -8,6 +8,7 @@
   (:require [fukan.common.vocab.code.subsystem :refer [Subsystem]]
             [canvas.architecture.kernel.substrate :refer [core-substrate]]
             [canvas.architecture.kernel.attribute :refer [core-attribute]]
+            [canvas.architecture.kernel.declared :refer [core-declared]]
             [canvas.architecture.kernel.structure :refer [core-structure]]
             [canvas.architecture.kernel.rules :refer [core-rules]]
             [canvas.architecture.kernel.lens :refer [core-lens]]
@@ -46,7 +47,7 @@
    nothing: no module here queries, checks or knows which engine does. Depends on nothing, and that
    empty `:may-depend` is what keeps the engine out: a kernel module reaching for the query layer is a
    cross-subsystem dependency the conformance law reports."
-  {:child [core-substrate core-attribute core-structure core-rules core-reflect assemble-faculty typing]
+  {:child [core-substrate core-attribute core-declared core-structure core-rules core-reflect assemble-faculty typing]
    :may-depend []})
 
 (Subsystem ingestion

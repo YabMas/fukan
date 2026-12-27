@@ -281,8 +281,12 @@
                            :val/desc  (:desc law)
                            :val/query (pr-str (:where law))
                            ;; :src = the authored combinator form, when the law was
-                           ;; authored through one (the print-dual renders it back)
-                           :val/form  (select-keys law [:offenders :where :rules :src])}
+                           ;; authored through one (the print-dual renders it back). A law
+                           ;; written out says its :rules though it has none: the node's
+                           ;; digest is of this text, and a judgement holds by the digest
+                           :val/form  (if (:src law)
+                                        (select-keys law [:offenders :where :rules :src])
+                                        {:offenders (:offenders law) :where (:where law) :rules (:rules law)})}
                     (:scope law) (assoc :val/scope (str (:scope law))))
             :rel  {:rel/id   (str sid "|law|" (key-text (:key law)))
                    :rel/from [:entity/id sid] :rel/kind :law
