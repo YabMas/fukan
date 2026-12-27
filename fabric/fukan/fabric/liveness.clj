@@ -513,7 +513,7 @@
      ;; every role with a description: how many players it has, and how many of them its
      ;; description found (`fukan.fabric.role`)
      :roles  (vec (for [[r rid] (sort-by second (q db '[:find ?r ?rid :in $ % :where
-                                                        [?r :structure/of :fukan.common.vocab.role/Role]
+                                                        (is ?r :fukan.common.vocab.role/Role)
                                                         [?r :val/derive ?d] [?r :entity/id ?rid]]))]
                     {:role    rid
                      :players (count (q db '[:find ?x :in $ % ?r :where (plays ?r ?x)] r))

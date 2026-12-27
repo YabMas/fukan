@@ -123,7 +123,7 @@
    its genus is the registry's to add."
   [shape]
   (let [{:keys [name value? sub doc invariants properties attributes]} (lexicon/describe-shape shape)
-        {:fukan/keys [statement eq reader syntax]} properties
+        {:fukan/keys [statement eq reader syntax passes]} properties
         tag   (sort-tag name)
         slots (mapv attribute->slot attributes)]
     (cond-> {:tag tag :doc doc :slots slots :value? (boolean value?) :eq eq
@@ -131,7 +131,8 @@
       statement (assoc :statement? true)
       sub       (assoc :sub (sort-tag sub) :authored-slots slots)
       reader    (assoc :reader (named reader))
-      syntax    (assoc :syntax (named syntax)))))
+      syntax    (assoc :syntax (named syntax))
+      passes    (assoc :passes passes))))
 
 ;; ── relations ─────────────────────────────────────────────────────────────────
 ;; A relation is a query that belongs to no sort. Two things one may say are fukan's own, carried in

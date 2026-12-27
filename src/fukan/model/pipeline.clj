@@ -12,14 +12,43 @@
    `fukan.model.extraction` plug-point (fukan-on-itself registers its Clojure extractor over
    `src/` in `fukan.infra.model`)."
   (:require [clojure.java.io :as io]
+            [fukan.canvas.core.structure :as structure]
+            [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.ingestion.canvas-source :as canvas-source]
             [fukan.model.extraction :as extraction]
             [fukan.cozo.build :as cozo-build]
             [fukan.cozo.db :as db]))
 
-(defn- wanted-producers
+(defn- declared-instances
+  "Every instance the namespaces `ns-syms` declare or the facts `planes` hold, by name."
   [ns-syms planes]
-  (filter (fn [[_ {:keys [wants?]}]] (wants? ns-syms planes)) (extraction/design-producers-registered)))
+  (concat (for [n ns-syms, [_ v] (ns-interns n)
+                :let [iv (when (bound? v) @v)] :when (sub/instance-value? iv)]
+            [(sub/var-id v) iv])
+          (mapcat val planes)))
+
+(defn- pass-named
+  "What the declaration of the sort `tag` names as its pass, `by`, for its instance `id`. A build
+   that cannot find it is refused: without it the model would be short of nodes and say nothing."
+  [tag id by]
+  (or (try (some-> (requiring-resolve by) deref)
+           (catch java.io.FileNotFoundException _ nil))
+      (throw (ex-info (str id " is evaluated by " by ", which its sort " tag " names and nothing on the"
+                           " classpath defines — the model would be missing what it derives")
+                      {:sort tag :instance id :pass by}))))
+
+(defn- wanted-producers
+  "The passes a build of `ns-syms` and the facts `planes` runs, by name: a sort's declaration names
+   the pass that evaluates one of its slots (`(pass :slot f)`), and an instance filling that slot, of
+   the sort or a species of it, is what asks for it. A pass is `{:produce (fn [db] {plane roots}) :verify (fn [read-db full-db] nil)
+   :stratum :code}`: `:stratum` and what it reads in `produce`; `:verify`, optional, refuses by
+   throwing what it derived that the whole model would answer otherwise."
+  [ns-syms planes]
+  (into (sorted-map)
+        (for [[id {:keys [tag scalars]}] (declared-instances ns-syms planes)
+              {:keys [slot by]} (:passes (structure/structure-by-tag tag))
+              :when (some? (get scalars (keyword "val" (name slot))))]
+          [by (pass-named tag id by)])))
 
 (defn- run-stage
   "Build `facts` over `ns-syms`, hand it to each producer of `stage`, and answer `[db made]` — the
@@ -64,7 +93,7 @@
 (defn ^{:malli/schema [:function [:=> [:cat [:vector :symbol] :map] :map]
                        [:=> [:cat [:vector :symbol] :map :map] :map]]}
   produced-planes
-  "The planes the registered design producers derive: the instance-vars of `ns-syms`, the facts
+  "The planes the passes a build runs derive: the instance-vars of `ns-syms`, the facts
    `planes` (`{label roots}`) and — for the producers of the code stratum — the `code`
    (`{:roots :planes}`, none by default), built only when some producer wants them, and handed to
    each producer that does. `{}` when none does, without building anything. A producer whose
@@ -77,7 +106,7 @@
 (defn ^{:malli/schema [:function [:=> [:cat [:vector :symbol] :map :map] :CozoDb]
                        [:=> [:cat [:vector :symbol] :map :map :map] :CozoDb]]}
   build-produced
-  "The full model of `ns-syms` and `facts` (`{:roots :planes}`), with what the design producers
+  "The full model of `ns-syms` and `facts` (`{:roots :planes}`), with what the passes
    derive (`produce`: the code stratum over `ns-syms`, the facts `design-planes` and the `code` —
    `facts` itself by default; the design stratum over the design and what the code stratum made)
    and each producer's `:verify` run against the build it read and the full model before it is
@@ -105,7 +134,7 @@
    resolved in the one assembly pass, and the grammar reflected. Pass nil (or build with no extractor
    registered) for the design model alone. `code-root` may also be several paths, as a vector: those
    that exist are handed to the extractor together, and none existing builds the design alone.
-   What a registered design producer derives from the design joins it (`build-produced`)."
+   What a pass derives from the design joins it (`build-produced`)."
   [code-root]
   (let [nss   (canvas-source/require-canvas-namespaces!)
         roots (if (sequential? code-root)

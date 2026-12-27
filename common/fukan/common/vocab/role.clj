@@ -32,4 +32,5 @@
    elements of any sort, each of which may play other roles too — and `:derive`, a selection
    binding `?n`, describes more of them."
   {:plays  [:* Any]
-   :derive [:? {:form true} :any]})
+   :derive [:? {:form true} :any]}
+  (pass :derive fukan.fabric.players/pass))

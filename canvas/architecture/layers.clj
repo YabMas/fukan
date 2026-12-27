@@ -10,7 +10,7 @@
    here.
 
    Three regions stand outside the layers, because each declares and evaluates in one namespace:
-   `SelectingStatements`, `TypeDialect` and `Areas`. Each says what holds it back. A layer that
+   `ClaimStatement`, `TypeDialect` and `Areas`. Each says what holds it back. A layer that
    reaches one of them reaches an evaluator through it; every other edge the layers have is theirs."
   (:require [fukan.common.vocab.code.region :refer [Region]]))
 
@@ -27,12 +27,18 @@
             "fukan.fabric.level" "fukan.fabric.produced"
             "lexicon"]})
 
-(declare SelectingStatements TypeDialect)
+(declare ClaimStatement TypeDialect)
+
+(Region SelectingStatements
+  "The fabric's statements made of whatever a selection chooses: the generic, and the player a role's
+   description found. Each selecting slot's sort names the pass that evaluates it and requires none."
+  {:prefix     ["fukan.fabric.generic" "fukan.fabric.role"]
+   :may-depend [Language]})
 
 (Region Statements
-  "The fabric's statements that only state: the realization link, the justification, the decision."
+  "The fabric's statements that rest on a claim: the realization link, the justification, the decision."
   {:prefix     ["fukan.fabric.realizes" "fukan.fabric.justification" "fukan.fabric.decision"]
-   :may-depend [Language SelectingStatements]})
+   :may-depend [Language ClaimStatement]})
 
 (Region SoftwareVocabulary
   "The software package's words: Module, Operation, Kind, Effect and the rest, its patterns, and the
@@ -42,7 +48,7 @@
 
 (Region Declaring
   "The declaring layer: it states, and holds no truth value."
-  {:child [Language Statements SoftwareVocabulary]})
+  {:child [Language SelectingStatements Statements SoftwareVocabulary]})
 
 ;; ── evaluating ───────────────────────────────────────────────────────────────
 
@@ -66,10 +72,16 @@
   {:prefix     ["fukan.common.extraction" "fukan.common.readings"]
    :may-depend [Language Conditions SoftwareVocabulary TypeDialect]})
 
+(Region Passes
+  "What evaluates a statement by adding to the model: the players a role's description finds and the
+   claims a generic's selection makes. The statement names its pass and requires none of this."
+  {:prefix     ["fukan.fabric.players" "fukan.fabric.instantiation"]
+   :may-depend [SelectingStatements ClaimStatement Conditions Observing]})
+
 (Region Evaluating
   "The evaluating layer: one statement against the world. It combines no statements, so nothing here
    reaches the reasoning."
-  {:child [Conditions Observing SoftwareExtraction]})
+  {:child [Conditions Observing SoftwareExtraction Passes]})
 
 ;; ── reasoning ────────────────────────────────────────────────────────────────
 
@@ -78,19 +90,14 @@
    calculus and its reading. It is handed a model and queries it. It reaches neither what reads the
    world nor any package."
   {:prefix     ["fukan.fabric.calculus" "fukan.fabric.liveness"]
-   :may-depend [Language Statements SelectingStatements Conditions]})
+   :may-depend [Language SelectingStatements Statements ClaimStatement Conditions]})
 
 ;; ── in no one layer ──────────────────────────────────────────────────────────
 
-(Region SelectingStatements
-  "The fabric's statements that also carry their evaluation: a generic and a role with a description
-   each register, as they load, the pass that runs their selection over a build, and a claim
-   registers the engine's spelling of a predicate its law uses. They declare, so they belong in
-   `Statements`; what holds them back is that loading the declaration is the only thing that makes a
-   build run its pass, so a pass in a namespace of its own would be silently absent from a model that
-   declares a generic."
-  {:prefix     ["fukan.fabric.claim" "fukan.fabric.generic" "fukan.fabric.role"]
-   :may-depend [Language Conditions Observing]})
+(Region ClaimStatement
+  "The claim, which also carries the engine's spelling of a predicate its law uses."
+  {:prefix     ["fukan.fabric.claim"]
+   :may-depend [Language SelectingStatements Conditions]})
 
 (Region TypeDialect
   "The malli dialect: the vocabulary a type is written in, which declares, beside checking a value
@@ -115,5 +122,5 @@
    (`fukan.layers-test`)."
   {:prefix     ["fukan.canvas.projection" "fukan.web" "fukan.cli" "fukan.repl" "fukan.core"
                 "fukan.infra" "fukan.common" "fukan.fabric" "fukan.fabric.model"]
-   :may-depend [Language Statements SoftwareVocabulary Conditions Observing SoftwareExtraction
-                Reasoning SelectingStatements TypeDialect Areas]})
+   :may-depend [Language SelectingStatements Statements SoftwareVocabulary Conditions Observing SoftwareExtraction
+                Reasoning ClaimStatement TypeDialect Areas Passes]})

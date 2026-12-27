@@ -10,7 +10,7 @@
             [fukan.canvas.core.structure :as s]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
-            [fukan.fabric.generic :as generic]
+            [fukan.fabric.instantiation :as instantiation]
             [fukan.fabric.facts :as facts]
             [fukan.fabric.liveness :as liveness]
             [fukan.fabric.support :as f]
@@ -107,7 +107,7 @@
 (deftest a-selection-reads-the-design-alone
   (doseq [sel ['[(fabric-wanted ?n)] '[(is ?n :fukan.fabric.claim/Claim)] '[(instance-of ?n ?g)]]]
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"selects through"
-          (generic/instance-nodes
+          (instantiation/instance-nodes
            (f/build '[] [] {"design" (facts/nodes->roots "test" [{:sort :fukan.common.vocab.grouping/Grouping :id "h"}
                                                                  {:sort :fukan.fabric.generic/Generic :id "g" :doc "x"
                                                                   :slots {:owner "h" :kind "guarantee" :source "judged" :select sel}}]
@@ -128,7 +128,7 @@
                  {:sort :fukan.common.vocab.grouping/Grouping :id "fn"}]
                 #{})]
     (testing "from the design alone it chooses nothing — and that is not left to read as satisfied"
-      (is (empty? (generic/instance-nodes (f/build '[] [] {"design" design})))))
+      (is (empty? (instantiation/instance-nodes (f/build '[] [] {"design" design})))))
     (testing "the build refuses it, naming the generic and what only the whole model offers"
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"the generic g chooses 1 element\(s\) from the whole model but 0 from the design alone.*\"ns\""
             (pipeline/build-produced '[] {:planes {"design" design "code" code}} {"design" design}))))
