@@ -284,7 +284,9 @@ separate seam, `common/fukan/common/extraction/`; the type dialect is
   language's FACT vocabulary. The codomains are real `defstructure`s in that language's extractor —
   `Operation ↦ Fn` (a Clojure function: `:calls` graph + `:private`/`:export`/`:test-support` metadata
   conventions), `Module ↦ Ns` (a namespace) — in
-  `common/fukan/common/extraction/clojure/{operation,module}.clj`, declared from outside via the
+  `common/fukan/common/extraction/clojure/{operation,module}.clj` (`variable.clj` beside them holds `Var`,
+  a definition that keeps something while the program runs, and what it is made with; no design sort
+  pairs with it), declared from outside via the
   external `(correspond [Design ?d Fact ?f] match realization-map)` hook. The two strata are DISTINCT
   tags: the pairing is a genuine cross-tag relation, not the Operation-tag-with-a-provenance-flag graft
   it was before. Keeping the fact vocabulary here means the shipped, language-neutral vocab exports no

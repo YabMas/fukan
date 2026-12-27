@@ -6,6 +6,7 @@
      ns                      → Module      (a cohesion boundary)
      defn / defn- / defmulti → Operation   (a unit of computation — defmulti is a dispatch point)
      defmethod               → Fulfilment  (a satisfier — the supply half of a call)
+     defonce / ^:dynamic, and a def made by what makes state → Var (what keeps something)
 
    The extraction seam is its OWN area (`fukan.common.extraction/`), NOT part of the code vocabulary it
    populates: it mints no structures, it realizes the `fukan.model.extraction` plug-point. The
@@ -29,6 +30,7 @@
             [fukan.common.extraction.clojure.method :as clj-method]
             [fukan.common.extraction.clojure.module :as clj-module]
             [fukan.common.extraction.clojure.operation :as clj-operation]
+            [fukan.common.extraction.clojure.variable :as clj-variable]
             [fukan.common.generated-names :refer [printed]]))
 
 (def ^:private max-shares
@@ -470,17 +472,50 @@
                 {} names)
         (update-vals vec))))
 
-(defn- kept-under
-  "The `[ns name]` of every var of `var-definitions` that keeps something while the program runs: a
-   `defonce`, made once and kept over reloads, and a `^:dynamic` one, rebound for a call."
-  [var-definitions]
-  (into #{} (keep (fn [{:keys [ns name defined-by meta]}]
-                    (when (or (= 'clojure.core/defonce defined-by) (:dynamic meta))
-                      [(str ns) (str name)])))
-        var-definitions))
+(def ^:private runs-later
+  "The forms whose body runs when something calls it, not where it is written."
+  #{'fn 'fn* 'reify})
+
+(defn- made-with
+  "`(fn [definition])` → the qualified names of what a definition that is no function calls as it is
+   made, from the usages its text holds. One inside a function it holds (`runs-later`) is none:
+   `(def f (fn [] (atom nil)))` keeps nothing. Neither is a function handed on without a call, nor a
+   macro or a special form, but for a macro that makes state (`clj-variable/makes-state?`)."
+  [var-usages java-class-usages]
+  (let [by-var  (group-by (juxt (comp str :from) (comp str :from-var)) (filter :from-var var-usages))
+        by-file (group-by :filename (filter :row java-class-usages))]
+    (fn [{:keys [ns name filename] :as definition}]
+      (let [usages (by-var [(str ns) (str name)])
+            later  (keep #(when (and (= 'clojure.core (:to %)) (runs-later (:name %))) (kondo-extent %)) usages)
+            now?   (fn [{:keys [row col]}] (and row (not-any? #(within? % [row col]) later)))
+            whole  (kondo-extent definition)]
+        (into (sorted-set)
+              (concat (for [u usages
+                            :let  [callee (str (:to u) "/" (:name u))]
+                            :when (and (:arity u) (now? u)
+                                       (or (clj-variable/makes-state? callee)
+                                           (not (or (:macro u) (special-symbol? (:name u))))))]
+                        callee)
+                      (for [u (by-file filename)
+                            :let  [built (clj-effect/constructs? u)]
+                            :when (and (or (:call u) built) whole (within? whole [(:row u) (:col u)]) (now? u))]
+                        (str (:class u) "/" (if built "new" (:method-name u))))))))))
+
+(defn- kept
+  "`{\"ns/name\" {:ns :dynamic :made-with}}` — every var of `var-definitions` that keeps something while
+   the program runs: a `defonce`, made once and kept over reloads, a `^:dynamic` one, rebound for a
+   call, and a `def` made by what makes state (`clj-variable/makes-state?`)."
+  [var-definitions made-with]
+  (into {} (for [{:keys [ns name defined-by meta] :as v} var-definitions
+                 :let  [once?   (= 'clojure.core/defonce defined-by)
+                        def?    (contains? #{'clojure.core/def 'schema.core/def} defined-by)
+                        dynamic (boolean (:dynamic meta))
+                        makers  (when (or once? def?) (made-with v))]
+                 :when (or once? dynamic (some clj-variable/makes-state? makers))]
+             [(str ns "/" name) {:ns (str ns) :dynamic dynamic :made-with (vec makers)}])))
 
 (defn- variable-reads
-  "`{id [\"ns/name\"…]}` — the variables (`variables`, `kept-under`'s answer) each function and each
+  "`{id [\"ns/name\"…]}` — the variables (`variables`, those of `kept`, by `[ns name]`) each function and each
    method names, in any namespace of the project: in its own form, or through a value of its namespace
    it reads and those that reads in turn (`within`), as a table of handlers does. What a variable is
    made from is read by whoever loads the file, not by who reads the variable. A form that is no
@@ -786,7 +821,10 @@
                                      (read-values defining names within (set/map-invert by-key)))
         uses         (own-uses names within
                                (into #{} (keep #(when (:private %) (op-id (:ns %) (:name %)))) fn-defs))
-        variables    (variable-reads attributed by-key (kept-under var-definitions) within)
+        keeps        (kept var-definitions (made-with var-usages java-class-usages))
+        variables    (variable-reads attributed by-key
+                                     (into #{} (map (fn [[q v]] [(:ns v) (subs q (inc (count (:ns v))))])) keeps)
+                                     within)
         ;; `distinct` because a duplicate `defmethod` in one file is two markers for ONE satisfier
         ;; (the triple is the same), and a namespace must not list it twice among its members
         sats-by-ns   (group-by :ns (distinct (vals by-marker)))
@@ -811,4 +849,7 @@
                                                (get-in src-digests [:ns (str mname)]))]
                         :ops    members})]
     {:roots (vec (concat (map :module per-module)
-                         (mapcat :ops per-module)))}))
+                         (mapcat :ops per-module)
+                         (for [[qualified v] (sort-by key keeps)]
+                           [(clj-variable/variable-id qualified)
+                            (clj-variable/extract-variable qualified (:ns v) v)])))}))
