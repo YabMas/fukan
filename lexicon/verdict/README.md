@@ -6,8 +6,8 @@ consequences, obligations, invariants, actors and scenarios
 (`lexicon.core/domain`). Verdict gives all of that its meaning, executes
 it, and holds a system to it with generated steps.
 
-It is kept in Lexicon's repository while it is an experiment, as a module
-of its own (DECISIONS.md, 2026-12-13). Lexicon never requires it. Like
+It is kept beside Lexicon as a module of its own (DECISIONS.md,
+2026-12-27). Lexicon never requires it. Like
 Lexicon it runs on JVM Clojure and on babashka, against Malli 0.16.4 and
 newer.
 

@@ -1241,3 +1241,25 @@ two paths are reached in none of 2000 cases: an ask binding the calls of
 two units' jobs (both asked, neither call settled), and a unit held while
 an ask binds its job's call. Scenarios cover both. Reaching them by default
 needs search aimed at a named state, which this does not do.
+
+## 2026-12-27: Lexicon and verdict live in fukan's repository
+
+**Decision:** both move, unchanged, from YabMas/lexicon at
+`1103b861d6d6` into fukan's repository, as `lexicon/` and
+`lexicon/verdict/`. Lexicon is the declaring layer of the stack
+`doc/STACK.md` describes, and verdict one of its evaluators. Each keeps
+its own `deps.edn` and `bb.edn`. A consumer names this repository with
+`:deps/root "lexicon"` or `"lexicon/verdict"`, both at one sha.
+
+**What does not change:** the namespaces, the rules in `CLAUDE.md`, and
+what each requires. Neither requires fukan, which the layering test now
+holds, because a consumer loads them under babashka, where fukan does not
+load.
+
+**Why:** one repository holds the three layers, so that the design check
+that holds fukan's code to them can hold these too, and a change to the
+language and to what reads it is one change.
+
+**Supersedes** the "Revisit when" of 2026-12-13 ("verdict, the evaluating
+layer, lives beside the library while it is an experiment"): verdict moves
+neither to a repository of its own nor into the core.

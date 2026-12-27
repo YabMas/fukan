@@ -1011,7 +1011,7 @@ removing a structure, run `clojure -M:kondo` to regenerate; the `*-file-is-curre
 `tasks.kondo-test` guard drift in both.
 Editor `not-a-function` / `unused-public-var` flashes on defstructure bodies are false
 positives without the hook cache; the canonical full-classpath
-`clojure -M:lint --lint src common canvas test` is authoritative (the `:lint` alias carries the
+`clojure -M:lint --lint src common fabric canvas test tasks` is authoritative (the `:lint` alias carries the
 `.` root so `hooks.fukan.structure` resolves — a bare `-M` misses it now that `.` is off the base
 `:paths`).
 
@@ -1078,6 +1078,17 @@ fukan, `(:require [fukan.common])` (or the specific `fukan.common.vocab.*` eleme
 `fukan.canvas.ingestion.canvas-source/*spec-dirs*` to your own spec dir, and call `build-model` with
 your own code-root (the default composition in `fukan.infra.model` registers the Clojure extractor +
 malli dialect; write your own composition to vary either).
+
+**`lexicon/` is on no fukan classpath.** It holds Lexicon, the declaring language, and
+`lexicon/verdict/`, which evaluates what it declares: two deps roots of their own, brought in from
+YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Fukan reads a Lexicon domain from SOURCE
+(`fukan.common.extraction.lexicon`) and requires neither, and neither requires fukan, because a
+consumer loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this
+repository. So fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on
+purpose: it defines no structure and holds no engine state. Its tests run as `clojure -M:lexicon`
+(each suite in its own root, on both supported Mallis and on babashka; needs `bb`), and it lints as
+`clojure -M:lint --lint lexicon/src lexicon/test lexicon/verdict/src lexicon/verdict/test`. CI runs
+the bench alone, for fukan and for these. Read `lexicon/CLAUDE.md` before changing either.
 
 ## Performance — measure, then reuse only where the architecture allows
 

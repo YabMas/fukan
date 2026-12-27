@@ -30,4 +30,10 @@
     (is (= [] (for [f (.listFiles (java.io.File. "src/lexicon"))
                     n (requires (.getPath f))
                     :when (.startsWith (str n) "verdict")]
+                [(.getName f) n]))))
+  (testing "nor does either require anything of fukan, which a consumer under babashka cannot load"
+    (is (= [] (for [dir ["src/lexicon" "verdict/src/verdict"]
+                    f   (.listFiles (java.io.File. dir))
+                    n   (requires (.getPath f))
+                    :when (.startsWith (str n) "fukan")]
                 [(.getName f) n])))))

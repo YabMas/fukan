@@ -1,5 +1,9 @@
 # Working on Lexicon
 
+Lexicon is the declaring layer of the stack this repository holds
+(`doc/STACK.md`), kept as a deps root of its own: it requires nothing of
+fukan, and loads without it.
+
 Read `README.md` first; it states the principles a change is judged
 against. Record a decision in `DECISIONS.md` and an unresolved question in
 `OPEN-QUESTIONS.md` in the same change that raises it.
@@ -10,13 +14,13 @@ against. Record a decision in `DECISIONS.md` and an unresolved question in
   reads them back as data. It reads no value, decides no condition,
   encodes nothing and writes nothing. A change that needs any of that
   belongs to a layer built on the vocabulary, outside the library: in
-  `verdict/` (below), or outside this repository.
+  `verdict/` (below), or outside `lexicon/`.
 - **Verdict is beside the library, never in it.** `verdict/` evaluates
   what Lexicon declares: conditions, operations, invariants and the checks
   that hold a system to them. It is its own module, with its own `deps.edn`
   and `bb.edn`, and namespaces `verdict.*`. Nothing under `src/lexicon`
-  requires it (`lexicon.layering-test`). It is kept here while it is an
-  experiment (DECISIONS.md, 2026-12-13). Its own rules are those below,
+  requires it (`lexicon.layering-test`). It is the stack's evaluator
+  of a declared domain (DECISIONS.md, 2026-12-27). Its own rules are those below,
   except that it evaluates.
 - **No storage.** No table, column, SQL or json fact.
 - **The core is one namespace with one require.** `lexicon.core` is the
@@ -37,6 +41,9 @@ against. Record a decision in `DECISIONS.md` and an unresolved question in
   that only running code reveals.
 - **No domain names.** The library names no entity; the code that uses it
   declares its own. Examples use the toy vocabulary of the tests.
+- **Nothing of fukan.** Neither library requires a `fukan.*` namespace
+  (`lexicon.layering-test`): nido loads both under babashka, where fukan
+  does not load.
 - **No knowledge of code.** Aggregates, contexts and context maps are not
   declared here (see DECISIONS.md, 2026-11-17).
 
@@ -51,6 +58,9 @@ clojure -M:test              # JVM Clojure, oldest supported Malli
 clojure -M:malli-new:test    # JVM Clojure, newest Malli tested
 bb test                      # babashka
 ```
+
+All six runs, these and verdict's below, from the repository's root:
+`clojure -M:lexicon`.
 
 A new test namespace is listed in `lexicon.test-runner`.
 
