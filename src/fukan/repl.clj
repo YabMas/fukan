@@ -18,7 +18,7 @@
             [fukan.canvas.projection.instance :as inst]
             [fukan.canvas.projection.architecture :as arch]
             [fukan.canvas.core.structure :as s]
-            [fukan.common.vocab.code.subsystem :as code-subsystem]
+            [fukan.common.readings :as readings]
             [fukan.common.extraction.clojure.module :as clj-module]
             [fukan.infra.model :as infra-model]
             [fukan.web.explorer :as explorer]))
@@ -322,9 +322,9 @@
    :may-depend edges the code does NOT realize (over-declaration: intended headroom or stale intent)."
   []
   (if-let [c (infra-model/get-model)]
-    (do (doseq [[a b] (sort (code-subsystem/module-dependencies c))]
+    (do (doseq [[a b] (sort (readings/module-dependencies c))]
           (println (format "%-24s ⟶ %s" a b)))
-        (let [unreal (code-subsystem/unrealized-dependencies c)]
+        (let [unreal (readings/unrealized-dependencies c)]
           (if (empty? unreal)
             (println "\nEvery declared :may-depend edge is realized by code.")
             (do (println "\nDECLARED :may-depend edges NOT realized by code (over-declared — headroom/stale):")

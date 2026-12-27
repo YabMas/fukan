@@ -11,6 +11,7 @@
             [fukan.common.vocab.code.module :as module]
             [fukan.common.vocab.patterns.fulfilment :as fulfilment]
             [fukan.common.vocab.patterns.plug-point :as plug-point]
+            [fukan.common.readings :as readings]
             [fukan.common.vocab.code.subsystem :as subsystem]))
 
 (module/Module ^{:name "fx-impl"}  t-fx-impl  "a fixture module")
@@ -38,7 +39,7 @@
             below owns nothing at all, so its edge can have come from nothing else."
     (let [db (build/vars->cozo [#'DShape #'t-b-op #'t-a-op #'t-c-op #'t-ful-e
                                #'t-mod-a #'t-mod-b #'t-mod-c #'t-mod-d #'t-mod-e])
-          deps (subsystem/module-dependencies db)]
+          deps (readings/module-dependencies db)]
       (is (contains? deps ["A" "B"]) "call dependency: A's op delegates to B's op")
       (is (contains? deps ["C" "D"]) "data-adoption: C's op adopts a Kind D owns")
       (is (contains? deps ["E" "B"]) "supply: E declares it fulfils an Operation B owns")

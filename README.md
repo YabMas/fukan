@@ -146,9 +146,11 @@ is meant to be and what it actually is.
 
 Fukan is exercised by modelling — including **modelling itself**. `canvas/architecture/`
 models fukan as a *built* system: one self-spec per `src/` module, grouped by area and
-clustered into five subsystems (`canvas/architecture/subsystems.clj`) with a declared
+clustered into six subsystems (`canvas/architecture/subsystems.clj`) with a declared
 `:may-depend` DAG that the vocabulary's architecture laws enforce against the actual
-extracted code graph. Spec files under the configured spec-dirs (`*spec-dirs*`, default
+extracted code graph. `canvas/architecture/layers.clj` declares the stack's three layers,
+declaring, evaluating and reasoning, over every namespace of the repository, and what each may
+reach. Spec files under the configured spec-dirs (`*spec-dirs*`, default
 `["canvas"]`) are auto-discovered and assembled into one structure db — the model.
 
 The reusable vocabulary is the shipped **`fukan.common` tier** (`common/`, its own
@@ -197,7 +199,10 @@ consumer recipe.
 ```
 common/               the shipped fukan.common tier: the vocabulary (grouping, code/*,
                       patterns/*), the malli type dialect, the Clojure extraction seam
-canvas/architecture/  fukan's self-model: per-module specs + subsystems + the :may-depend DAG
+canvas/architecture/  fukan's self-model: per-module specs + subsystems + the :may-depend DAG,
+                      and the three layers over the whole repository
+lexicon/              Lexicon, the declaring language, a deps root of its own; lexicon/verdict/
+                      evaluates what it declares
 src/fukan/
   repl.clj            the shipped cockpit — the reader commands a project drives its model with
   canvas/core/        the defstructure primitive, derived rules, typing plug-point,

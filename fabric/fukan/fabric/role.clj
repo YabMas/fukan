@@ -29,13 +29,13 @@
    its player is still in the model: one deleted was not fixed out of its role."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
-            [fukan.canvas.core.lens :as lens]
             [fukan.canvas.core.structure :refer [defstructure defrelation]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
             [fukan.common.vocab.role]
-            [fukan.fabric.produced :as produced]
+            [fukan.fabric.produced]
+            [fukan.fabric.selection :as selection]
             [fukan.fabric.facts :as facts]))
 
 (defstructure Plays
@@ -87,7 +87,7 @@
                                db)
               :let [form (cond-> form (string? form) edn/read-string)]]
           (do (refuse-description! rid form)
-              [rid (into (sorted-set) (keep #(produced/id-of db %)) (lens/focus-nodes db form))]))))
+              [rid (selection/chosen db form)]))))
 
 (defn ^{:malli/schema [:=> [:cat :any :any] :nil]}
   verify-derivations

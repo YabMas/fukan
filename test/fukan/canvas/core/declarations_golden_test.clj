@@ -52,7 +52,9 @@
             ;; …and the Lexicon producer, whose three sorts joined the shipped tier 2026-11-17. Its
             ;; first golden (213/108) was taken in a full run and was the same trap again: nothing
             ;; here required it, so the snapshot held only when another test had loaded the index.
-            [fukan.common.extraction.lexicon]))
+            [fukan.common.extraction.lexicon]
+            ;; …and the domain read beside it (2026-12-15), required here for the same reason
+            [fukan.common.extraction.lexicon.domain]))
 
 (defn self-model-structures
   "The registered structures defined in the self-model vocabulary — stable regardless of which test
@@ -594,7 +596,18 @@
 ;; relations their laws read, and `Nameable`, the genus above `NamedType`.
 ;; 2026-12-26 (what a variable is made with): terms 417→427, `Var`: its kind rule and the slot rules of
 ;; `:variable`, `:defined-in` and `:made-with`, each with its closure pair.
-(def ^:private golden-terms {:count 427 :hash -1414551719})
+;; 2026-12-27 (the Lexicon producer reads a domain): the vocabulary's lifecycles become `State`
+;; and `Edge` sorts on `Attribute` (`:state`, `:edge`), and the domain's behaviour eleven sorts of
+;; its own (`fukan.common.extraction.lexicon.domain`: Domain, Actor, Query, Requirement, Outcome,
+;; Action, Consequence, Obligation, Invariant, Scenario, Unresolved). Terms 427→503, none removed:
+;; each sort's kind rule, and each new reference slot's rule and closure (`:requires` had its own,
+;; from `Ns`).
+;; 2026-12-27 (a command realized by a method): `Action` and `Consequence` gain `:realized-by`, the
+;; `defmethod`s carrying out the command they enact. Terms 503→506, the slot's rule and closure pair.
+;; 2026-12-27 (what a decider emits and writes): `Event`, `StatePath`, `Fold` and
+;; `AdapterDerived` (`fukan.common.extraction.lexicon.decider`). Terms 506→531, none removed:
+;; each sort's kind rule, and each reference slot's rule and closure.
+(def ^:private golden-terms {:count 531 :hash 371625502})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -643,7 +656,19 @@
 ;; 2026-12-27 (a slot is the attribute of the structure that declares it): counts unchanged, both
 ;; hashes move. Every `:val/<slot>` in an emitted rule or law is now the slot under its declaring
 ;; structure; with those names shortened again, nothing differs.
-(def ^:private golden-laws  {:count 190 :hash -1991700582})
+;; 2026-12-27 (the Lexicon producer reads a domain): laws 190→263, all generated: the
+;; target-type and cardinality checks of the new sorts' slots and of `Attribute`'s new ones. The
+;; producer authors none.
+;; 2026-12-27 (the domain's laws): laws 263→269, verdict's six static laws over a domain read from
+;; source — a word unresolved, an edge no action or consequence takes, a state with no way out, a
+;; requirement nothing requires, an obligation its actor cannot discharge, an ill-formed
+;; multiplicity — authored on `Unresolved`. Terms unchanged: their rules are local to each law.
+;; 2026-12-27 (a command realized by a method): laws 269→272, `:realized-by`'s generated
+;; target-type checks on the two sorts, and `:domain/command-unrealized`, authored.
+;; 2026-12-27 (what a decider emits and writes): laws 272→285, all generated: the type and
+;; cardinality checks of the four new sorts' slots. No law reads them: the paths a fold writes are
+;; read in part, so what they leave out is a reading (`decider/reading`), not a finding.
+(def ^:private golden-laws  {:count 285 :hash 995689983})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

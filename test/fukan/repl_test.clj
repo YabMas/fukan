@@ -49,7 +49,8 @@
             back intact. Drives a REAL reload — touches every canvas/**/*.clj mtime (never
             content, so `jj st` stays clean), calls `refresh`, and rebuilds."
     (repl/go {:src nil :reload-dirs ["dev"]})                  ; force a state clj-reload must re-init from
-    (repl/go {:src "src" :reload-dirs ["src" "dev" "canvas"]}) ; real re-init — fresh mtime baseline
+    (repl/go {:src ["src" "common" "fabric" "resource/src" "lexicon/src" "lexicon/verdict/src"]
+              :reload-dirs ["src" "dev" "canvas"]})            ; real re-init — fresh mtime baseline
     (let [future-mtime (+ (System/currentTimeMillis) 60000)]
       (doseq [f (file-seq (io/file "canvas"))
               :when (str/ends-with? (str f) ".clj")]

@@ -1,5 +1,5 @@
 (ns canvas.architecture.subsystems
-  "fukan's code-side SUBSYSTEMS — the five capability clusters its Modules form, and the intended
+  "fukan's code-side SUBSYSTEMS — the six capability clusters its Modules form, and the intended
    architecture DAG (`:may-depend`). The architecture-quality laws (in `fukan.common.vocab.code.subsystem`,
    auto-active with the vocab) enforce that fukan's actual `module-depends` graph conforms to this
    declared DAG and that the DAG stays acyclic. This is the modelled reorganization of the flat module
@@ -28,7 +28,7 @@
             [canvas.architecture.orchestration.pipeline :refer [model-pipeline]]
             [canvas.architecture.orchestration.infra :refer [infra-model]]
             [canvas.architecture.orchestration.repl :refer [repl]]
-            [canvas.architecture.orchestration.core :refer [core]]
+            [canvas.architecture.orchestration.core :refer [fukan-core]]
             [canvas.architecture.orchestration.cli :refer [cli]]
             [canvas.architecture.cozo.db :refer [cozo-db]]
             [canvas.architecture.cozo.mirror :refer [cozo-mirror]]
@@ -86,4 +86,4 @@
    cockpit's read commands (`repl`) render the held model back out through those same print-duals
    (architecture/grammar/instance). On web because the cockpit is what starts the explorer and
    hands it the held model."
-  {:child [model-pipeline infra-model repl core cli] :may-depend [kernel ingestion cozo projection web]})
+  {:child [model-pipeline infra-model repl fukan-core cli] :may-depend [kernel ingestion cozo projection web]})

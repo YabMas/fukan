@@ -275,7 +275,8 @@
 (deftest slice-1-self-model-is-clean
   (testing "with :calls grounded, delegation realized (over the roll-up), and membership scoped, the
             merged design+code self-model has zero LAW violations (the parity gate)"
-    (let [model (pipeline/build-model "src")]
+    ;; every source root: the layers the self-model declares cover the whole repository
+    (let [model (pipeline/build-model ["src" "common" "fabric" "resource/src" "lexicon/src" "lexicon/verdict/src"])]
       (is (empty? (delegate-drift model)) "delegation realization is green")
       (is (empty? (law/check model))
           (str "no law violations on the merged self-model; got: " (mapv :law (law/check model)))))))

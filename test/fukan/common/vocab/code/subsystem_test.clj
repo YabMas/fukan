@@ -9,6 +9,7 @@
             [fukan.model.pipeline :as pipeline]
             [fukan.common.vocab.code.operation :as operation]
             [fukan.common.vocab.code.module :as module]
+            [fukan.common.readings :as readings]
             [fukan.common.vocab.code.subsystem :as subsystem]))
 
 (defn- offenders
@@ -79,16 +80,16 @@
 (deftest unrealized-dependency-fires-on-an-over-declared-edge
   (testing "V declares :may-depend T but M-V depends on no module in T → [V T] is an unrealized dependency"
     (let [db (build/vars->cozo [#'t-op-v #'t-cm-v #'t-sub-V #'t-op-t #'t-cm-t #'t-sub-T])]
-      (is (= #{["V" "T"]} (subsystem/unrealized-dependencies db))))))
+      (is (= #{["V" "T"]} (readings/unrealized-dependencies db))))))
 
 (deftest unrealized-dependency-green-when-the-declared-dep-is-realized
   (testing "S-ok declares :may-depend T AND M-S depends on M-T → nothing is reported unrealized"
     (let [db (build/vars->cozo [#'t-op-t #'t-op-s #'t-cm-s #'t-cm-t #'t-sub-S-ok #'t-sub-T])]
-      (is (empty? (subsystem/unrealized-dependencies db))))))
+      (is (empty? (readings/unrealized-dependencies db))))))
 
 (deftest fukan-has-no-unrealized-declared-dependencies
   (testing "after tightening ingestion to :may-depend [], every declared :may-depend edge is realized by code"
-    (is (empty? (subsystem/unrealized-dependencies (pipeline/build-model "src"))))))
+    (is (empty? (readings/unrealized-dependencies (pipeline/build-model "src"))))))
 
 ;; ── acyclicity fixtures: a 2-cycle in :may-depend ──
 (declare t-sub-cy-b)

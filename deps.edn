@@ -57,6 +57,14 @@
   ;; removing a structure; the `generated-config-file-is-current` test guards drift.
   :kondo {:main-opts ["-m" "tasks.kondo"]
           :extra-paths ["."]}
+  ;; Fukan's design check of itself, over every source root of the repository.
+  :fukan-check {:extra-paths ["."]
+                :jvm-opts ["-Dclj-reload.auto-init=false"]
+                :main-opts ["-m" "fukan.cli" "check" "--spec-dirs" "canvas"
+                            "--src" "src,common,fabric,resource/src,lexicon/src,lexicon/verdict/src"]}
+  ;; Lexicon's and verdict's own tests, each in its own deps root (`tasks.lexicon`).
+  :lexicon {:main-opts ["-m" "tasks.lexicon"]
+            :extra-paths ["."]}
   ;; Full-classpath lint (ground truth): `clojure -M:lint --lint src common canvas test`.
   ;; Needs the `.` root so the defstructure `hooks.fukan.structure` hook resolves; a bare
   ;; `-M` (base :paths only) would miss it and flag false positives on defstructure bodies.

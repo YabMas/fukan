@@ -10,7 +10,7 @@
             [fukan.common.extraction.clojure.module :as clj-module]))
 
 ;; Register fukan's FACT extractor so build-model's unified build runs it (the proof).
-(extraction/register-fact-extractor! (fn [root] (tc/extract-roots [root])))
+(extraction/register-fact-extractor! (fn [root] (tc/extract-roots (if (vector? root) root [root]))))
 
 (defn- extract
   "The extraction FACTS for `paths` assembled into a code-only Cozo substrate (no canvas nss)

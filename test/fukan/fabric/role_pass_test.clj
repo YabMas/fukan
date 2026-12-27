@@ -10,6 +10,7 @@
             [fukan.cozo.db :as db]
             [fukan.cozo.query :as cq]
             [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.model.extraction :as extraction]
             [fukan.infra.model]))
 
@@ -67,7 +68,7 @@
   ([roles files records]
    (let [facts  (doto (tmp "role-pass-design-") (spit (pr-str (design roles))))
          ledger (doto (tmp "role-pass-ledger-") (spit (str/join "\n" (map pr-str records))))]
-     (liveness/build {:spec-dirs ["no-such-spec-dir"] :src (src-tree files) :ledger [(str ledger)]
+     (model/build {:spec-dirs ["no-such-spec-dir"] :src (src-tree files) :ledger [(str ledger)]
                       :facts {"design" [(str facts)]}}))))
 
 (defn- instances [d]
@@ -138,7 +139,7 @@
                                                             :slots {:owner "holder" :kind "guarantee" :source "judged"
                                                                     :select reaches-db}}))))
                               ledger (doto (tmp "role-pass-ledger-") (spit ""))]
-                          (liveness/build {:spec-dirs ["no-such-spec-dir"] :src (src-tree code) :ledger [(str ledger)]
+                          (model/build {:spec-dirs ["no-such-spec-dir"] :src (src-tree code) :ledger [(str ledger)]
                                            :facts {"design" [(str facts)]}})))
       "a selection naming the code itself chooses from the whole model what the design does not hold"))
 

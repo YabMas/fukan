@@ -199,6 +199,7 @@
             [fukan.canvas.projection.instance :as inst]
             [fukan.cozo.db :as db]
             [fukan.common.extraction.lexicon :as lexicon]
+            [fukan.common.extraction.lexicon.decider :as decider]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
             [fukan.infra.model :as infra-model]
@@ -764,7 +765,7 @@
   (when (empty? ledger)
     (throw (ex-info "`liveness` needs `--ledger <file>` — the records it reads" {:flag "--ledger"})))
   (binding [*out* *err*]
-    (let [build  (requiring-resolve 'fukan.fabric.liveness/build)
+    (let [build  (requiring-resolve 'fukan.fabric.model/build)
           report (requiring-resolve 'fukan.fabric.liveness/report)
           quiet? (requiring-resolve 'fukan.fabric.liveness/quiet?)
           text   (requiring-resolve 'fukan.fabric.liveness/text)
@@ -791,7 +792,7 @@
   (let [read-ledger (requiring-resolve 'fukan.fabric.ledger/read-ledger)
         carried     (requiring-resolve 'fukan.fabric.ledger/carried)
         moved       (binding [*out* *err*]
-                      ((requiring-resolve 'fukan.fabric.liveness/moved-digests)
+                      ((requiring-resolve 'fukan.fabric.model/moved-digests)
                        {:spec-dirs spec-dirs} (into {} rename)))
         out         (carried (read-ledger ledger) (into {} rename) moved)]
     {:ok true
@@ -846,7 +847,8 @@
                                          {:ns n :fn f :vocabularies vs})))
           :unread-claims (lexicon/unread-claims db)
           :coverage      coverage
-          :unspoken      (lexicon/unspoken db coverage)})))))
+          :unspoken      (lexicon/unspoken db coverage)
+          :decider       (decider/reading db)})))))
 
 (defn- domain-text
   "The domain answer as a few lines for a person: each vocabulary, how much of it is spoken (and

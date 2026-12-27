@@ -36,13 +36,13 @@
      an instance from anywhere else (`fukan.fabric.claim`)."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
-            [fukan.canvas.core.lens :as lens]
             [fukan.canvas.core.structure :refer [defstructure defrelation]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.cozo.query :as cq]
             [fukan.model.extraction :as extraction]
             [fukan.fabric.level]
-            [fukan.fabric.produced :as produced]
+            [fukan.fabric.produced]
+            [fukan.fabric.selection :as selection]
             [fukan.fabric.facts :as facts]))
 
 (defstructure ^:statement Generic
@@ -103,7 +103,7 @@
                               db)
               :let [form (cond-> sel (string? sel) edn/read-string)]]
           (do (refuse-selection! gid form)
-              [gid (set (keep #(produced/id-of db %) (lens/focus-nodes db form)))]))))
+              [gid (selection/chosen db form)]))))
 
 (defn ^{:malli/schema [:=> [:cat :any :any] :nil]}
   verify-selections
@@ -144,7 +144,7 @@
          :let [form (cond-> sel (string? sel) edn/read-string)
                doc  (or (:entity/doc (cq/entity db g)) "")
                _    (refuse-selection! gid form)]
-         tid  (sort (distinct (keep #(produced/id-of db %) (lens/focus-nodes db form))))]
+         tid  (selection/chosen db form)]
      {:sort  :fukan.fabric.claim/Claim
       :id    (str gid "@" tid)
       :doc   doc

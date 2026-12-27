@@ -226,9 +226,9 @@ layer laws let the layers be built in any order, so the order goes by value and 
 comes first, because the admission problem and test selection need it and it doesn't wait on the
 language.
 
-1. **Establish the direction.** This note lands in fukan's `doc/`. Declaring the three layers as
-   bands in fukan's own canvas waits for step 5, when the code is arranged along them; declaring
-   them earlier would only state violations.
+1. **Establish the direction.** This note lands in fukan's `doc/`. Declaring the three layers in
+   fukan's own canvas waited for step 5, when the code is arranged along them; declaring
+   them earlier would only have stated violations.
 2. **The fabric's species, on today's `defstructure` (fukan).** Claim splits into Guarantee and
    Rely; Requirement, Assumption and Decision are added; refinement becomes an argument form;
    status readings (due / standing / superseded, orphans, one standing decision per question).
@@ -246,6 +246,35 @@ language.
 5. **The declaring language converges.** Lexicon moves into the repository as the declaring
    layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is implemented. `defstructure` is re-expressed in Lexicon
    or compiled from it. The fabric's species are re-declared in it (small by then).
+
+   **Done, 2026-12-27:** the attribute scope (§10); Lexicon and verdict in the repository
+   (`lexicon/`, `lexicon/verdict/`), each a deps root that requires nothing of fukan; a Lexicon
+   domain read from source with its lifecycles, behaviour and deciders; and the layers declared in
+   `canvas/architecture/layers.clj` over every namespace of the repository, as `Region`s rather than
+   `Band`s, since a `Band`'s prefixes cannot put a namespace in exactly one. Declaring takes in the
+   language, the fabric's statements and the software package's words; evaluating the graph store and
+   its conditions, verdict, the reading of the world, and the package's extractors; reasoning the
+   calculus and its reading. The projections, the explorer and the command line use the layers and
+   belong to none. Building the model a reading is taken over moved out of the reasoning for it.
+
+   **Not separated yet,** and declared as regions outside the layers, so that nothing is hidden:
+
+   - *Three statements carry their evaluation* (`fukan.fabric.claim`, `.generic`, `.role`). A
+     generic and a role register the pass that runs their selection when they load, and loading them
+     is the only thing that makes a build run it. Separating them needs a way for a declaration to
+     name its evaluator without requiring it, so that a build which lacks it is refused rather than
+     quietly short of nodes.
+   - *The type dialect* (`fukan.common.typing.malli`) declares the type vocabulary and checks values
+     against it and renders it, registered by the one load. The same need.
+   - *`Claim` and the prefix groupings* (`fukan.common.vocab.code.region`, and `Band` and `Part`
+     through it) hand the engine its own spelling of a predicate or a rule. That is step 6's: with one
+     condition language the evaluator owns the spelling.
+
+   And one breach no dependency shows: the calculus and the liveness reading name the Clojure
+   extractor's `Fn` by its keyword, to tell a public function from a private one. Reasoning may know
+   no package's vocabulary (§2), so the visibility has to reach it as something the core declares.
+
+   **Left:** `defstructure` over Lexicon, and the species re-declared in it.
 6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
    graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
    domain-model run reports evaluations into the fabric. Admission's Waiter lifecycle is declared

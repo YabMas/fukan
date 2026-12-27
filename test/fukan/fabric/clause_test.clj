@@ -17,6 +17,7 @@
             [fukan.fabric.admission-model :as am]
             [fukan.fabric.ledger :as ledger]
             [fukan.fabric.liveness :as liveness]
+            [fukan.fabric.model :as model]
             [fukan.fabric.support :as f]))
 
 ;; ── the admission model, with its clauses written in their owners' forms ─────
@@ -283,7 +284,7 @@
         renames {was is-now}]
     (remove-ns away)
     (let [nss   (into (eval-in! home claim-at-home) (eval-in! arg argument-after))
-          moved (liveness/moved-digests {:nss nss} renames)
+          moved (model/moved-digests {:nss nss} renames)
           db    (f/build nss (ledger/carried [ev] renames moved))]
       (is (= #{j} (set (keys moved))) "only the argument relates to what moved")
       (testing "carried with its digest before and now, the argument's verdict is current"

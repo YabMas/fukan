@@ -503,6 +503,11 @@ brian's 529 unresolved names would resolve.) What made it work, and what is stil
   stays pure and the producer still recognises its calls inside those.
 - `speaks-of` follows every part of a schema — a map's fields and an `:orn` branch as much as a
   collection's element — through the dialect's `schema-part` (2026-11-19).
+- THE DOMAIN OVER A VOCABULARY (`common/fukan/common/extraction/lexicon/domain.clj`): a
+  `lexicon.core/domain` call read from source — lifecycles (`State`, `Edge`), queries, requirements,
+  actions, consequences, obligations, invariants, actors, scenarios — with verdict's static checks as
+  laws; and `lexicon/decider.clj`, the `defmethod` that carries out the command an action `:enacts`,
+  what it emits and writes, and where the domain places its attributes in the state.
 - SEVERAL VOCABULARIES (2026-11-19): a vocabulary is the language of ONE domain, and a system
   speaks several. Request handling is one in its own right, not plumbing; `reference/web` is
   that, as a library shared between systems, with its longer namespaces (`:web.request/path`).
@@ -790,7 +795,10 @@ unowned `Relation` nodes. ⚠ REPL: MOVING a defrelation to another ns trips the
 A second shipped tier beside `fukan.common`, at `fabric/fukan/fabric/**` (root `fabric/`, a base
 `:path`), loaded by REQUIRE of its index ns `fukan.fabric` — never by discovery, and never by the
 kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends on the kernel and on
-`fukan.common.vocab.grouping`, nothing else.
+`fukan.common.vocab.grouping` and `fukan.common.vocab.role`, nothing else. Its namespaces are in
+different layers (`canvas/architecture/layers.clj`): the statements declare, `selection` evaluates a
+declared selection and `ledger` holds evaluations, `facts` reads the world, and `calculus` and
+`liveness` reason.
 
 - `level.clj` — `Level` (one ladder of exactly three; `:produced-on` names the plane whose produced
   nodes sit on that rung — not `:plane`, which is the kernel's produced-plane attribute),
@@ -837,7 +845,7 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   any number of generics.
   ⚠ INSTANCES ARE PRODUCED, NEVER AUTHORED. Datalog mints no node, so the INSTANTIATION PASS
   (`generic/instances`) makes them: a DESIGN PRODUCER (`fukan.model.extraction/register-design-producer!`,
-  run by `pipeline/produced-planes` — from `build-model` and from `liveness/build`) assembles the
+  run by `pipeline/produced-planes` — from `build-model` and from `fukan.fabric.model/build`) assembles the
   design ALONE (declaration + facts; no code, no ledger, no instance), evaluates every `:select`
   (as `lens/focus-nodes` does), and adds one `Claim` `<generic>@<element>` per choice on the
   `"instances"` plane — the generic's text, kind and source, owned by the element and reading it
@@ -904,11 +912,15 @@ kernel: `fukan.cli` resolves it only when the `liveness` verb runs. It depends o
   PREMISES of every argument for a wanted claim or obligation (any form), so a neighbour's
   guarantee discharging a wanted rely is due or live, never moot, though nothing wants the
   neighbour. A premise of an argument nothing wants stays moot; one with no owner stays unassigned.
-- `liveness.clj` — the reading the verb prints, and its exit rule. `build` loads a ledger holding
-  `trim-from` (50k) trace entries or more trimmed (`with-ledger`): it pays one more build, without
+- `selection.clj` — which nodes a declared selection chooses, by identity: shared by the role and
+  instantiation passes.
+- `model.clj` — the model the readings are taken over (`build`), and what a rename does to its
+  digests (`moved-digests`): the one part of the reading that reads files and code. `build` loads a
+  ledger holding `trim-from` (50k) trace entries or more trimmed (`with-ledger`): it pays one more build, without
   the ledger, to find what moved, and loads the whole ledger instead when an entry it cut on reads
   current in the model it loads into. Load is what a reading's memory follows — nido's 54 MB ledger
   read in 5.5 GiB whole and 3.0 GiB trimmed, in half the time.
+- `liveness.clj` — the reading the verb prints, over a model it is handed, and its exit rule.
   A claim row read from a
   perspective carries `:perspectives`, and its `:footprint` stops at a part that stands alone from
   all of them (or from every perspective).
@@ -963,8 +975,14 @@ Laid out by **tier** (shipped library vs fukan's own use) and, within a tier, by
 - `canvas/architecture/<area>/…` — fukan as a *built* system: one self-spec per `src/`
   module, grouped by area (`kernel`/`ingestion`/`cozo`/`projection`/`orchestration`), plus
   `subsystems.clj` (the capability clusters + the declared `:may-depend` DAG the
-  architecture-quality laws enforce). Models ONLY fukan's `src/` — the vocab, dialect, and
-  extractor are tools fukan *uses*, not part of its built design.
+  architecture-quality laws enforce). The Modules model ONLY fukan's `src/` — the vocab, dialect, and
+  extractor are tools fukan *uses*, not part of its built design. `layers.clj` covers the whole
+  repository: the stack's three layers (`doc/STACK.md` §2) as `Region`s over `src`, `common`,
+  `fabric`, `resource/src`, `lexicon/src` and `lexicon/verdict/src`, each namespace in exactly one, their
+  `:may-depend` the layer laws. Three regions stand outside the layers because their namespaces both
+  declare and evaluate; each says what holds it back. So fukan's check of itself reads every root:
+  `clojure -M:fukan-check` (`fukan.layers-test` runs the same, and refuses a declared reach no code
+  uses). Over `src` alone the regions of the other roots claim nothing and are reported.
 - `.legacy-allium/` — pre-canvas Allium/Boundary specs (read-only archive; not on
   the classpath; not loaded).
 
@@ -1011,7 +1029,7 @@ removing a structure, run `clojure -M:kondo` to regenerate; the `*-file-is-curre
 `tasks.kondo-test` guard drift in both.
 Editor `not-a-function` / `unused-public-var` flashes on defstructure bodies are false
 positives without the hook cache; the canonical full-classpath
-`clojure -M:lint --lint src common canvas test` is authoritative (the `:lint` alias carries the
+`clojure -M:lint --lint src common fabric canvas test tasks` is authoritative (the `:lint` alias carries the
 `.` root so `hooks.fukan.structure` resolves — a bare `-M` misses it now that `.` is off the base
 `:paths`).
 
@@ -1078,6 +1096,17 @@ fukan, `(:require [fukan.common])` (or the specific `fukan.common.vocab.*` eleme
 `fukan.canvas.ingestion.canvas-source/*spec-dirs*` to your own spec dir, and call `build-model` with
 your own code-root (the default composition in `fukan.infra.model` registers the Clojure extractor +
 malli dialect; write your own composition to vary either).
+
+**`lexicon/` is on no fukan classpath.** It holds Lexicon, the declaring language, and
+`lexicon/verdict/`, which evaluates what it declares: two deps roots of their own, brought in from
+YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Fukan reads a Lexicon domain from SOURCE
+(`fukan.common.extraction.lexicon`) and requires neither, and neither requires fukan, because a
+consumer loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this
+repository. So fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on
+purpose: it defines no structure and holds no engine state. Its tests run as `clojure -M:lexicon`
+(each suite in its own root, on both supported Mallis and on babashka; needs `bb`), and it lints as
+`clojure -M:lint --lint lexicon/src lexicon/test lexicon/verdict/src lexicon/verdict/test`. CI runs
+the bench alone, for fukan and for these. Read `lexicon/CLAUDE.md` before changing either.
 
 ## Performance — measure, then reuse only where the architecture allows
 
@@ -1165,8 +1194,8 @@ mixing them corrupts history.
   relations are ELEMENTS here: the `contains` genus + `:child` + the derived by-name `:within`, all
   in `grouping.clj` (`code/module.clj` declares no relation element — membership is `:child` with a
   union target; the pattern tier's derived `offers` rides `patterns/plug_point.clj`). The
-  module-dependency-graph relations + readers (`module-owns`/`module-depends`/`module-dependencies`)
-  live with the architecture laws that consume them in `code/subsystem.clj`
+  module-dependency-graph relations (`module-owns`/`module-depends`) live with the architecture laws
+  that consume them in `code/subsystem.clj`; asking a model for that graph is `fukan.common.readings`
 - `common/fukan/common/extraction/clojure/` — the FACT vocabulary + the design↔Clojure bridge:
   `operation.clj` holds the `Fn` codomain and the essential correspondence
   `(correspond [Operation ?op Fn ?fn] match {:signature nil :performs … :delegates …})`, whose
