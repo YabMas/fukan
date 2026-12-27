@@ -148,7 +148,7 @@
 (clj-module/Ns ^{:name "app.domain.hello.ai"} ns-ai {:child [complete]})
 (resource/Resource ^{:name "Models"} models {})
 (defrelation :reads-models "for this test" (:sub :uses-resource) [?f ?r]
-  [(reads-variable ?f ?v) [?v :val/value "app.ai.router/router"] (is ?r ::resource/Resource) [?r :entity/name "Models"]])
+  [(reads-variable ?f ?v) (is ?v :fukan.common.vocab.code.variable/Variable) [?v :val/value "app.ai.router/router"] (is ?r ::resource/Resource) [?r :entity/name "Models"]])
 
 (deftest a-project-says-who-else-has-a-resource
   (is (= #{["app.domain.hello.ai" "Models" "complete"]}

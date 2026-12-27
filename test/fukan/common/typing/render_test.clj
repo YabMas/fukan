@@ -30,12 +30,12 @@
 (RenderHolder h-may   {:schema [:maybe :string]})
 
 (defn- db [] (build/vars->cozo [#'Socket #'h-port #'h-addr #'h-color #'h-tags #'h-kw #'h-ref #'h-or #'h-tup #'h-may]))
-(defn- root [db kind] (ffirst (cq/q '[:find ?s :in $ ?k :where [?s :val/kind ?k]] db kind)))
+(defn- root [db kind] (ffirst (cq/q '[:find ?s :in $ ?k :where (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind ?k]] db kind)))
 
 (deftest renders-scalar-with-constraints
   (let [d*  (db)
         ;; pick the constrained int specifically — h-or contributes a bare :int
-        eid (ffirst (cq/q '[:find ?s :where [?s :val/kind "int"] [?s :val/min _]] d*))]
+        eid (ffirst (cq/q '[:find ?s :where (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "int"] [?s :val/min _]] d*))]
     (is (= [:int {:min 1 :max 65535}] (typing/render-type d* eid)))))
 
 (deftest renders-collection

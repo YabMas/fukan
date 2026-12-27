@@ -139,7 +139,7 @@
      :key :resource/no-such-function
      :offenders [?r ?in ?own]
      :rules [[(run-by ?r ?n) (start ?r ?n)] [(run-by ?r ?n) (stop ?r ?n)]]
-     :where [(is ?r :fukan.common.vocab.code.resource/Resource) (run-by ?r ?n) [?n :val/in ?in] [?n :val/own ?own]
+     :where [(is ?r :fukan.common.vocab.code.resource/Resource) (run-by ?r ?n) [?n :val/in ?in] (is ?n :fukan.common.vocab.code.resource/FnName) [?n :val/own ?own]
              (not-join [?n] (fn-named ?n ?_f))]})
 
   (law "no code starts a resource itself"
@@ -174,7 +174,7 @@
   "Part ?r claims namespace ?ns by the prefix ?p, as `region-claims` reads a Region's. `claimable` is
    fukan's: the namespaces a prefix claims, looked up."
   [?ns ?r ?p]
-  [(region-part ?r) (prefix ?r ?px) [?px :val/value ?p] (claimable ?p ?ns)])
+  [(region-part ?r) (prefix ?r ?px) [?px :val/value ?p] (is ?px ::region/NsPrefix) (claimable ?p ?ns)])
 
 (defrelation :part-claim-outranked
   "The claim prefix ?p makes on namespace ?ns is outranked: a longer prefix claims ?ns too, for
@@ -199,12 +199,12 @@
 (defrelation :injects-resources
   "Namespace ?ns is where resources are taken out of the running system and handed on."
   [?ns]
-  [(in-region ?ns ?r) [?r :val/injects true]])
+  [(in-region ?ns ?r) [?r :val/injects true] (is ?r ::region/Region)])
 
 (defrelation :fn-named
   "The function ?f is the one the name ?n is of."
   [?n ?f]
-  [[?n :val/in ?in] [?n :val/own ?own] [?ns :entity/name ?in] (child ?ns ?f) [?f :entity/name ?own]])
+  [[?n :val/in ?in] (is ?n :fukan.common.vocab.code.resource/FnName) [?n :val/own ?own] [?ns :entity/name ?in] (child ?ns ?f) [?f :entity/name ?own]])
 
 (defrelation :starts-resource
   "The function ?f makes the resource ?r."
@@ -256,19 +256,19 @@
    that function a ?t."
   [?r ?t]
   [(takes-resource ?g ?r) (child ?ns ?g) (area-of ?ns ?a) (owns-resource ?a ?r)
-   (signature ?g ?sig) (signature-in ?sig ?work) (signature-in ?work ?s) [?s :val/ref ?t] (not (is-resource-name ?t))])
+   (signature ?g ?sig) (signature-in ?sig ?work) (signature-in ?work ?s) [?s :val/ref ?t] (is ?s :fukan.common.typing.malli/Schema) (not (is-resource-name ?t))])
 
 (defrelation :lends-resource
   "The function ?g opens the resource ?r: it is of the area that owns it, and takes a function that takes
    what the resource lends."
   [?g ?r]
-  [(lent-type ?r ?t) [?s :val/ref ?t] (signature-in ?work ?s) (signature-in ?sig ?work)
+  [(lent-type ?r ?t) [?s :val/ref ?t] (is ?s :fukan.common.typing.malli/Schema) (signature-in ?work ?s) (signature-in ?sig ?work)
    (signature ?g ?sig) (child ?ns ?g) (area-of ?ns ?a) (owns-resource ?a ?r)])
 
 (defrelation :borrows-resource
   "The signature of the function ?f takes what the resource ?r lends."
   [?f ?r]
-  [(lent-type ?r ?t) [?s :val/ref ?t] (signature-in ?sig ?s) (signature ?f ?sig)])
+  [(lent-type ?r ?t) [?s :val/ref ?t] (is ?s :fukan.common.typing.malli/Schema) (signature-in ?sig ?s) (signature ?f ?sig)])
 
 (defrelation :opens-resource
   "The function ?f opens the resource ?r through ?g, from outside the area that owns it."

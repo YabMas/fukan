@@ -31,7 +31,12 @@ Everything reduces to three datom shapes:
   (authoring position, on sequence slots `[:* T]`/`[:+ T]`; a `[:set T]` slot
   records none and collapses duplicate targets).
 - **Scalar leaf** — a slot whose target is a scalar type (`:boolean`, `:string`, …)
-  stores its value directly as `:val/<slot>` on the node, with an auto-generated
+  is authored as `:val/<slot>` and stored on the node under the structure that
+  DECLARES it (`:app.vocab.Task/done`; an inherited slot under its genus), so two
+  structures may each declare the name and mean two things. A clause writes the
+  short name and says what the thing is: `(is ?t Task) [?t :val/done true]`; in a
+  structure's own law, the first offender is already said to be one. A read that
+  says nothing is refused where it is declared. The slot comes with an auto-generated
   type-check law rather than a reified relation; a refined scalar (`[:enum …]`,
   `[:int {:min 1}]`) is checked through the registered type dialect. A scalar
   slot's optional `:payload` rides as a companion `:val/<payload>` datom on the

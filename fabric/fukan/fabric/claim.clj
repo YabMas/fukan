@@ -131,9 +131,9 @@
      ;; a claim's kind is optional since the statement types: an instance stating none is unlike
      ;; its generic, which always states one — and so is an instance of a statement type, since a
      ;; generic's instances are bare claims, typed by their kind alone
-     :rules [[(differs ?c ?g) [?c :val/kind ?a] [?g :val/kind ?b] [(not= ?a ?b)]]
-             [(differs ?c ?g) [?c :val/source ?a] [?g :val/source ?b] [(not= ?a ?b)]]
-             [(differs ?c ?g) (fabric-instance-of ?c ?g) [?g :val/kind ?b] (not-join [?c] [?c :val/kind ?a])]
+     :rules [[(differs ?c ?g) (is ?c ::Claim) [?c :val/kind ?a] [?g :val/kind ?b] (is ?g Generic) [(not= ?a ?b)]]
+             [(differs ?c ?g) (is ?c ::Claim) [?c :val/source ?a] [?g :val/source ?b] (is ?g Generic) [(not= ?a ?b)]]
+             [(differs ?c ?g) (fabric-instance-of ?c ?g) [?g :val/kind ?b] (is ?g Generic) (not-join [?c] (is ?c ::Claim) [?c :val/kind ?a])]
              [(differs ?c ?g) (fabric-instance-of ?c ?g) (fabric-typed-claim ?c)]]
      :where [(fabric-instance-of ?c ?g) (differs ?c ?g)]})
 
@@ -253,14 +253,14 @@
    \"guarantee\"."
   [?c]
   [(is ?c ::Guarantee)]
-  [(fabric-bare-claim ?c) [?c :val/kind "guarantee"]])
+  [(fabric-bare-claim ?c) [?c :val/kind "guarantee"] (is ?c ::Claim)])
 
 (defrelation :fabric-rely
   "`?c` is a rely — what its owner needs from a neighbour: a `Rely`, or a bare claim of kind
    \"assumption\" (what every assumption meant before the statement types)."
   [?c]
   [(is ?c ::Rely)]
-  [(fabric-bare-claim ?c) [?c :val/kind "assumption"]])
+  [(fabric-bare-claim ?c) [?c :val/kind "assumption"] (is ?c ::Claim)])
 
 (defrelation :fabric-world-assumption
   "`?c` is a world assumption — a belief about a given element, met by acceptance alone."

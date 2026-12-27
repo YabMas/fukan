@@ -176,7 +176,7 @@
       (try
         (is (empty? (filter :offenders (law/check-structural cdb))) "green before the write")
         (mirror/insert-datoms cdb [[2 :structure/of ::MemoThing] [2 :entity/name "flagged-thing"]
-                                   [2 :val/flagged true]])
+                                   [2 :fukan.cozo.law-test.MemoThing/flagged true]])
         (is (seq (filter :offenders (law/check-structural cdb)))
             "the offender the write introduced is reported, not cached away")
         (finally (db/close cdb))))))

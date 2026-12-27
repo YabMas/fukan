@@ -15,7 +15,8 @@
    most — bind an attribute and a value, leave the entity free — is the one the key cannot serve.
    See `load-datoms`. One derived relation stands beside them, for the pattern no index of theirs
    serves: `arrivals`."
-  (:require [fukan.cozo.db :as db]))
+  (:require [fukan.canvas.core.attribute :as attribute]
+            [fukan.cozo.db :as db]))
 
 (defn- attr->str
   "A datom attribute keyword as a plain string, no leading colon: :rel/from →
@@ -38,10 +39,10 @@
 
 (defn- triple->row
   "An `[e a v]` triple (a = attribute keyword) as the `[bucket [e a-str v]]` it
-   loads to."
+   loads to. The one step every datom takes on its way in, so a slot's short name is refused here."
   [[e a v]]
   (let [[bucket cv] (classify v)]
-    [bucket [e (attr->str a) cv]]))
+    [bucket [e (attr->str (attribute/stored-attr a)) cv]]))
 
 (def relations
   "The three typed EAV relations, by bucket: stored name + Cozo value type."

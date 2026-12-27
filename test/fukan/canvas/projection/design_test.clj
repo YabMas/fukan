@@ -65,7 +65,7 @@
 (deftest a-selection-matching-nothing-yields-a-document-with-no-concepts
   (testing "empty is not an error — a project may legitimately declare nothing of a sort, and a
             reader asking about it should be told so rather than handed everything"
-    (let [t (design/design-text (db) :prose '[(DPart ?n) [?n :val/label "no such beam"]])]
+    (let [t (design/design-text (db) :prose '[(is ?n ::DPart) [?n :val/label "no such beam"]])]
       (is (not (str/includes? t "**beam**")))
       (is (not (str/includes? t "### DPart"))))))
 

@@ -62,7 +62,7 @@
           shape-kind (fn [nm] (ffirst (cq/q '[:find ?k :in $ ?nm
                                              :where [?e :entity/name ?nm]
                                                     [?r :rel/from ?e] [?r :rel/kind :shape] [?r :rel/to ?s]
-                                                    [?s :val/kind ?k]] db nm)))]
+                                                    (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind ?k]] db nm)))]
       (is (= "map" (shape-kind "Vshape")) "the record shape reflects as a :map Schema")
       (is (nil? (shape-kind "Opaque"))    "an opaque Kind has no :shape relation"))))
 
@@ -162,16 +162,17 @@
           "the Structure meta-structure's own reified slots — the strange loop")
       (is (= ":fukan.canvas.core.reflect/Law"
              (ffirst (cq/q '[:find ?lt
-                            :where [?st :val/tag ":fukan.canvas.core.reflect/Structure"]
+                            :where [?st :structure/of :fukan.canvas.core.reflect/Structure]
+                                   [?st :val/tag ":fukan.canvas.core.reflect/Structure"]
                                    [?r :rel/from ?st] [?r :rel/label "law"] [?r :rel/to ?t]
-                                   [?t :val/tag ?lt]] db)))
+                                   [?t :structure/of :fukan.canvas.core.reflect/Structure] [?t :val/tag ?lt]] db)))
           "Structure.law targets the reified Law structure (composition)")
       (is (= #{"from" "to" "kind" "label" "order"}
              (set (cq/q '[:find [?k ...]
                          :where [?kind :structure/of :fukan.common.vocab.code.kind/Kind] [?kind :entity/name "Relation"]
                                 [?sr :rel/from ?kind] [?sr :rel/kind :shape] [?sr :rel/to ?schema]
                                 [?fr :rel/from ?schema] [?fr :rel/kind :field] [?fr :rel/to ?f]
-                                [?f :val/key ?k]] db)))
+                                (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?k]] db)))
           "the substrate Relation is a Kind whose :shape is a :map of its fields"))))
 
 (deftest refined-enum-slot-catches-out-of-set-value

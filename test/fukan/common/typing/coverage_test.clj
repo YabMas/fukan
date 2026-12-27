@@ -252,7 +252,7 @@
       (is (= "{:min 0.5}" (:val/props (ent 1)))))
     (testing "an entry's `:optional` is read; its other properties ride the entry"
       (is (= #{["id" true "{:title \"the id\"}"]}
-             (set (cq/q '[:find ?k ?o ?p :where [?f :val/key ?k] [?f :val/optional ?o] [?f :val/props ?p]] db)))))
+             (set (cq/q '[:find ?k ?o ?p :where (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?k] [?f :val/optional ?o] [?f :val/props ?p]] db)))))
     (testing "and no generated slot law objects to any of it"
       (is (empty? (law/check db))))))
 
@@ -266,7 +266,7 @@
         db    (store forms)]
     (testing "a simple keyword is its bare name — what a query for a field writes"
       (is (= #{"id" ":order/id" "\"id\"" "'id" "1" ":true" "true"}
-             (set (map first (cq/q '[:find ?k :where [?f :val/key ?k]] db))))))
+             (set (map first (cq/q '[:find ?k :where (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?k]] db))))))
     (testing "and seven keys are seven fields"
       (is (= 7 (count (distinct (map #(schema-of db %) (range (count forms))))))))))
 
@@ -338,7 +338,7 @@
 (defn- mentions
   "The reference names schema `i` is made of, at any depth, through `schema-part`."
   [db i]
-  (set (map first (cq/q '[:find ?n :in $ % ?s :where (schema-part+ ?s ?c) [?c :val/kind "ref"] [?c :val/ref ?n]]
+  (set (map first (cq/q '[:find ?n :in $ % ?s :where (schema-part+ ?s ?c) (is ?c :fukan.common.typing.malli/Schema) [?c :val/kind "ref"] [?c :val/ref ?n]]
                         db (s/vocab-rules) (schema-of db i)))))
 
 (deftest a-schema-s-parts-are-reached-through-every-shape
@@ -370,7 +370,7 @@
                [:=> [:cat [:orn [:n :int] [:s :keyword]]] :int]]        ; 9  an entry differs
         db    (store forms)
         differs? (fn [a b]
-                   (boolean (seq (cq/q '[:find ?k :in $ % ?a ?b :where (signature-differs ?a ?b) [?a :val/kind ?k]]
+                   (boolean (seq (cq/q '[:find ?k :in $ % ?a ?b :where (signature-differs ?a ?b) (is ?a :fukan.common.typing.malli/Schema) [?a :val/kind ?k]]
                                        db (s/vocab-rules) (schema-of db a) (schema-of db b)))))]
     (testing "`:->` is `:=>` written flat, and a parameter's name is not what is compared"
       (is (not (differs? 0 1)))
@@ -450,7 +450,7 @@
       (is (= #{} (law/violation-rows db :typing/reference-unresolved))))
     (testing "what is left unread is what is not data — a computed schema — and it is marked"
       (is (= #{"computed"}
-             (set (cq/q '[:find [?n ...] :where [?f :val/signature-unread true] [?f :entity/name ?n]] db)))))))
+             (set (cq/q '[:find [?n ...] :where (is ?f :fukan.common.extraction.clojure.operation/Fn) [?f :val/signature-unread true] [?f :entity/name ?n]] db)))))))
 
 ;; ── the refined-slot bridge is no narrower than what is stored ───────────────────────────────
 

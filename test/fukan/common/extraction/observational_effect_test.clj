@@ -21,7 +21,7 @@
                   :in $ ?tag
                   :where [?f :structure/of ?tag] [?f :entity/name ?fn]
                          [?r :rel/from ?f] [?r :rel/kind :performs] [?r :rel/to ?e]
-                         [?e :val/name ?en]]
+                         (is ?e :fukan.common.vocab.code.effect/Effect) [?e :val/name ?en]]
                 @db fn-tag)))
 
 (defn- calls?

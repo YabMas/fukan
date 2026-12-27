@@ -164,8 +164,8 @@
       (is (= :id-collision (:refused (ex-data e))))
       (is (= [{:id "x/a" :roots ["(Part a)" "(Part b)"]}] (:collisions (ex-data e))) "naming both")))
   (testing "two values sharing an id are one value, not a collision"
-    (let [v (sub/->InstanceValue :fukan.cozo.digest-test/Part nil nil {:val/n 1} [] true)]
-      (is (some? (build/model->cozo [] {:roots [["v" v] ["v" (assoc v :scalars {:val/n 1})]]}))))))
+    (let [v (sub/->InstanceValue :fukan.cozo.digest-test/Part nil nil {:val/extracted true} [] true)]
+      (is (some? (build/model->cozo [] {:roots [["v" v] ["v" (assoc v :scalars {:val/extracted true})]]}))))))
 
 (deftest every-entry-point-refuses
   (testing "the refusals hold on every route that writes nodes, not only model->cozo"

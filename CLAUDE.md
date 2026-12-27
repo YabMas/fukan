@@ -559,6 +559,15 @@ reading the ambient `corresponds` read the other bridge's pairs too. So:
   one, and the six laws are bound to it by reading the unnamed relation, nothing more.
   `structure/pairing-relation` gives a bridge's pairing symbol; the correspondence card and
   print-dual read each bridge through its own.
+- A SLOT IS THE ATTRIBUTE OF THE STRUCTURE THAT DECLARES IT (`core/attribute.clj`, doc/STACK.md §10).
+  Authored and digested short (`:val/at`), stored as `:fukan.fabric.ledger.Evidence/at`, an inherited
+  slot under its genus; `attribute/stored-name` is the one place that name is made, and `entity` answers
+  the short names. In a law, a relation or a `q`, `[?x :val/slot ?v]` needs the body to say what `?x` is,
+  `(is ?x Sort)` or `[?x :structure/of Sort]`: only a declaration's own SUBJECT may go
+  unsaid, the first offender of a law that is not `:global` and the `?e` of an `:eq` body. Any other
+  variable is refused at declaration, also where the law's own structure declares a slot of that name;
+  a law's `:rules` say it of every variable, and a relation clause (`(prefix ?b ?px)`) does not say it.
+  Never resolved by the name being unique. `:val/extracted` and `:val/plane` are the kernel's own stamps, nobody's slot.
 - A PRODUCED node carries its plane as a label (`:val/plane`, read by the substrate rule
   `(plane ?n ?p)`). The build stamps whatever label facts arrive under — the facts map takes
   `:planes {label roots}` beside the unlabelled `:roots` — and the kernel names none; the

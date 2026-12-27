@@ -32,10 +32,10 @@
   (:require [fukan.canvas.core.structure :refer [defrelation]]
             [fukan.fabric.level]
             [fukan.fabric.generic]
-            [fukan.fabric.claim :refer [Claim Rely]]
+            [fukan.fabric.claim :refer [Claim Rely Requirement]]
             [fukan.fabric.realizes :refer [Realizes]]
             [fukan.fabric.justification :refer [Justification]]
-            [fukan.fabric.ledger :refer [Evidence Rebuttal Acceptance]]))
+            [fukan.fabric.ledger :refer [Evidence Rebuttal Acceptance TraceEntry]]))
 
 ;; ── names ────────────────────────────────────────────────────────────────────
 
@@ -70,7 +70,7 @@
 (defrelation :fabric-stale
   "Some entry of the evidence `?e`'s trace names a node that is gone or has moved."
   [?e]
-  [(is ?e Evidence) (traces ?e ?t) [?t :val/of ?i] [?t :val/digest ?d] (not (fabric-trace-current ?i ?d))])
+  [(is ?e Evidence) (traces ?e ?t) (is ?t TraceEntry) [?t :val/of ?i] [?t :val/digest ?d] (not (fabric-trace-current ?i ?d))])
 
 (defrelation :fabric-valid
   "`valid(e)` — every entry of `?e`'s trace is current."
@@ -102,12 +102,12 @@
    rebuttal) whose latest valid truth evidence holds."
   [?x]
   [(fabric-computed-holds ?x ?x)]
-  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] (identity ?x ?s)])
+  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] (is ?e Evidence) (identity ?x ?s)])
 
 (defrelation :fabric-holds-ob
   "`holds(ω)` — the latest valid truth evidence on ω(`?l`, `?c`) holds."
   [?l ?c]
-  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] [?e :val/subject-link ?li]
+  [(fabric-latest ?s "truth" ?e) [?e :val/verdict "holds"] (is ?e Evidence) [?e :val/subject-link ?li]
    [?e :val/subject-claim ?ci] (identity ?l ?li) (identity ?c ?ci)])
 
 (defrelation :fabric-compound
@@ -115,8 +115,8 @@
    generic's does. Every instance of a generic has the generic's statement, so its form is judged
    once, on the generic."
   [?c]
-  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]]
-  [(fabric-instance-of ?c ?g) (identity ?g ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"]])
+  [(is ?c Claim) (identity ?c ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"] (is ?e Evidence)]
+  [(fabric-instance-of ?c ?g) (identity ?g ?s) (fabric-latest ?s "form" ?e) [?e :val/verdict "fails"] (is ?e Evidence)])
 
 (defrelation :fabric-formed
   "The claim `?c` has valid form evidence — or, an instance, its generic has."
@@ -143,7 +143,7 @@
   [?r]
   [(is ?r Rebuttal) (fabric-accepted ?r)]
   [(is ?r Rebuttal) (identity ?r ?s) [?r :val/at ?tr] (fabric-latest ?s "truth" ?e)
-   [?e :val/verdict "fails"] [?e :val/at ?te] [(> ?te ?tr)]])
+   [?e :val/verdict "fails"] (is ?e Evidence) [?e :val/at ?te] [(> ?te ?tr)]])
 
 (defrelation :fabric-open
   "`open(ρ)` — the rebuttal `?r` is not cleared."
@@ -154,24 +154,24 @@
   "`¬unrebutted(x)` — an open rebuttal at truth aims at `?x`, or `?x` is a computed claim whose
    rule answers fails."
   [?x]
-  [(fabric-open ?r) [?r :val/against "truth"] [?r :val/aim ?i] (identity ?x ?i)]
+  [(fabric-open ?r) [?r :val/against "truth"] (is ?r Rebuttal) [?r :val/aim ?i] (identity ?x ?i)]
   [(fabric-computed-fails ?x ?x)])
 
 (defrelation :fabric-rebutted-ob
   "`¬unrebutted(ω)` — an open rebuttal at truth aims at ω(`?l`, `?c`)."
   [?l ?c]
-  [(fabric-open ?r) [?r :val/against "truth"] [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
+  [(fabric-open ?r) [?r :val/against "truth"] (is ?r Rebuttal) [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
    (identity ?l ?li) (identity ?c ?ci)])
 
 (defrelation :fabric-disputed
   "`¬undisputed(x)` — an open rebuttal at demand aims at `?x`."
   [?x]
-  [(fabric-open ?r) [?r :val/against "demand"] [?r :val/aim ?i] (identity ?x ?i)])
+  [(fabric-open ?r) [?r :val/against "demand"] (is ?r Rebuttal) [?r :val/aim ?i] (identity ?x ?i)])
 
 (defrelation :fabric-disputed-ob
   "`¬undisputed(ω)` — an open rebuttal at demand aims at ω(`?l`, `?c`)."
   [?l ?c]
-  [(fabric-open ?r) [?r :val/against "demand"] [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
+  [(fabric-open ?r) [?r :val/against "demand"] (is ?r Rebuttal) [?r :val/aim-link ?li] [?r :val/aim-claim ?ci]
    (identity ?l ?li) (identity ?c ?ci)])
 
 ;; ── wanted: down the ladder and into parts (§8.3) ────────────────────────────
@@ -231,7 +231,7 @@
   "The world assumption `?x` is BROKEN: its latest valid truth evidence fails — its watch tripped.
    An assumption is accepted, never proven; evidence on it can only say it no longer holds."
   [?x]
-  [(fabric-world-assumption ?x) (identity ?x ?s) (fabric-latest ?s "truth" ?e) [?e :val/verdict "fails"]])
+  [(fabric-world-assumption ?x) (identity ?x ?s) (fabric-latest ?s "truth" ?e) [?e :val/verdict "fails"] (is ?e Evidence)])
 
 (defrelation :fabric-met
   "`met(x)` for a justification or a claim.
@@ -430,7 +430,7 @@
   "A public function of an itemized namespace that realizes nothing: code the design does not
    account for — declare it, or make it private."
   [?f]
-  [(fabric-itemized ?n) (contains ?n ?f) [?f :val/private false] (not-join [?f] (fabric-realizes-link ?f ?y))])
+  [(fabric-itemized ?n) (contains ?n ?f) [?f :val/private false] (is ?f :fukan.common.extraction.clojure.operation/Fn) (not-join [?f] (fabric-realizes-link ?f ?y))])
 
 (defrelation :fabric-refined
   "The requirement `?c` is the target of a refinement."
@@ -459,7 +459,7 @@
 (defrelation :fabric-unfit
   "A requirement that states no `:fit` — how one would tell it holds — is not ready to accept."
   [?c]
-  [(fabric-requirement ?c) (not-join [?c] [?c :val/fit ?f])])
+  [(fabric-requirement ?c) (is ?c Requirement) (not-join [?c] [?c :val/fit ?f])])
 
 (defrelation :fabric-computed-unanswered
   "A computed claim no rule answers — neither held nor failed."

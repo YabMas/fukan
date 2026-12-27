@@ -10,7 +10,7 @@
 
 (defn- db []
   (build/maps->cozo [{:entity/id "a" :structure/of :x/T :entity/name "a"}
-                     {:entity/id "b" :structure/of :x/T :entity/name "b" :val/name "b-alt"}
+                     {:entity/id "b" :structure/of :x/T :entity/name "b" :t/alt "b-alt"}
                      {:entity/id "c" :structure/of :x/T :entity/name "c" :val/extracted true}]
                     []))
 
@@ -29,7 +29,7 @@
             fixture's `:pair` slot did to a `%`-supplied `pair`."
     (is (contains? (set (cq/q '[:find [?n ...] :in $ % :where (named ?e ?n)]
                               (db)
-                              '[[(named ?e ?n) [?e :val/name ?n]]]))
+                              '[[(named ?e ?n) [?e :t/alt ?n]]]))
                    "b-alt")
         "the caller's extra definition contributes rows the vocab rule cannot produce")))
 

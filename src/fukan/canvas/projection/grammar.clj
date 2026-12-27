@@ -185,7 +185,7 @@
    `structure-form` for the bridge declaration that `structure-form` deliberately omits from a
    defstructure form (correspondence is EXTERNAL)."
   [db eid]
-  (let [tag (ffirst (cq/q '[:find ?t :in $ ?s :where [?s :val/tag ?t]] db eid))]
+  (let [tag (ffirst (cq/q '[:find ?t :in $ ?s :where [?s :val/tag ?t] (is ?s ::reflect/Structure)] db eid))]
     ;; a design sort may sit in several bridges; this renders ONE form, so the choice is fixed:
     ;; the ambient bridge's component when there is one, else the first by bridge name
     (when-let [c (first (sort-by (comp str :bridge)
@@ -345,7 +345,7 @@
   (let [in-use   (into #{} (map (comp str keyword first))
                        (cq/q '[:find ?t :where [_ :structure/of ?t]] db))
         derived  (into #{} (map first)
-                       (cq/q '[:find ?s :where [?s :val/eq _]] db))]
+                       (cq/q '[:find ?s :where [?s :val/eq _] (is ?s ::reflect/Structure)] db))]
     (->> (cq/q '[:find ?s ?n ?t
                  :where (is ?s ::reflect/Structure)
                         [?s :entity/name ?n] [?s :val/tag ?t]]

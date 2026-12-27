@@ -107,9 +107,9 @@
 (deftest a-species-inherits-and-adds
   (testing "the genus's slots are the species' too, and it may add its own"
     (let [d (db)]
-      (is (= #{"flag"} (names d '[:find ?v :where [?e :entity/name "op"] [?e :val/sig ?v]]))
+      (is (= #{"flag"} (names d '[:find ?v :where [?e :entity/name "op"] (is ?e ::Op) [?e :val/sig ?v]]))
           "an inherited slot is authored and stored like any other")
-      (is (= #{"n"} (names d '[:find ?v :where [?e :entity/name "op"] [?e :val/note ?v]]))
+      (is (= #{"n"} (names d '[:find ?v :where [?e :entity/name "op"] (is ?e ::Op) [?e :val/note ?v]]))
           "and the species' own slot beside it")))
   (testing "the declaration keeps its own slots apart from what it inherits"
     (is (= [:note] (mapv :rel (s/authored-slots (s/structure-by-tag ::Op)))))
@@ -180,7 +180,7 @@
       (is (= #{"Routine"}
              (set (map first
                        (cq/q '[:find ?n :where
-                               [?s :val/tag ":fukan.canvas.core.refinement-test/Op"]
+                               (is ?s :fukan.canvas.core.reflect/Structure) [?s :val/tag ":fukan.canvas.core.refinement-test/Op"]
                                [?r :rel/from ?s] [?r :rel/kind :sub] [?r :rel/to ?g]
                                [?g :entity/name ?n]] d))))
           "stored as what was named, so no genus has to be inferred from a membership body"))))

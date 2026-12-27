@@ -17,7 +17,7 @@
 
 (deftest every-typed-relation-is-indexed-on-attribute-and-value
   (testing "each bucket carries a secondary index whose seek prefix is (a, v)"
-    (let [cdb (mirror/load-datoms [[1 :entity/name "one"] [1 :rel/from 2] [1 :val/private true]])]
+    (let [cdb (mirror/load-datoms [[1 :entity/name "one"] [1 :rel/from 2] [1 :val/extracted true]])]
       (try
         (doseq [rel ["t_str" "t_int" "t_bool"]]
           (is (= [1 2 0] (av-index cdb rel))
@@ -52,14 +52,14 @@
             (An attribute the index has never seen falls back to the three-way union — correct,
             but a rule rather than a keyed read; that half cost Region's grounded membership its
             key on brian.)"
-    (let [cdb (mirror/load-datoms [[1 :val/x 5]])]
+    (let [cdb (mirror/load-datoms [[1 :t/x 5]])]
       (try
-        (is (= #{[1 5]} (cq/q '[:find ?e ?v :where [?e :val/x ?v]] cdb))
-            "precondition: the first query files :val/x under t_int")
-        (mirror/insert-datoms cdb [[2 :val/x "five"] [3 :val/y true]])
-        (is (= #{[1 5] [2 "five"]} (cq/q '[:find ?e ?v :where [?e :val/x ?v]] cdb))
+        (is (= #{[1 5]} (cq/q '[:find ?e ?v :where [?e :t/x ?v]] cdb))
+            "precondition: the first query files :t/x under t_int")
+        (mirror/insert-datoms cdb [[2 :t/x "five"] [3 :t/y true]])
+        (is (= #{[1 5] [2 "five"]} (cq/q '[:find ?e ?v :where [?e :t/x ?v]] cdb))
             "the same attribute at a second type is read from both buckets")
-        (is (= #{"t_bool"} (get (cq/buckets-of cdb) "val/y"))
+        (is (= #{"t_bool"} (get (cq/buckets-of cdb) "t/y"))
             "and an attribute first seen after the memo is indexed, not left to the union fallback")
         (finally (db/close cdb))))))
 

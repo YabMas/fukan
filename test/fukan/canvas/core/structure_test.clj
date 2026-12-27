@@ -410,9 +410,9 @@
 (deftest value-slot-stores-leaf-datom
   (testing "a scalar-typed slot stores a leaf :val/<key> datom on the node, not a relation"
     (let [db (build/vars->cozo [#'vs-b])]
-      (is (= true  (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] [?x :val/open ?v]] db))))
-      (is (= "hi"  (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] [?x :val/label ?v]] db))))
-      (is (= 3     (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] [?x :val/size ?v]] db))))
+      (is (= true  (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] (is ?x ::Box) [?x :val/open ?v]] db))))
+      (is (= "hi"  (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] (is ?x ::Box) [?x :val/label ?v]] db))))
+      (is (= 3     (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] (is ?x ::Box) [?x :val/size ?v]] db))))
       (is (empty? (cq/q '[:find ?r :where [?x :entity/name "b"] [?r :rel/from ?x]] db))
           "value slots emit no reified relations")
       (is (empty? (laws-firing db :Box))
@@ -421,7 +421,7 @@
 (deftest value-false-is-stored-not-absent
   (testing "a stored false Bool is a present value (no none-law), distinct from absent"
     (let [db (build/vars->cozo [#'vf-b])]
-      (is (= false (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] [?x :val/open ?v]] db)))
+      (is (= false (ffirst (cq/q '[:find ?v :where [?x :entity/name "b"] (is ?x ::Box) [?x :val/open ?v]] db)))
           "false is stored as a real value, not dropped")
       (is (not (contains? (laws-firing db :Box) "Box.open requires exactly one (found none)"))
           "a present false value does not trip the required none-law"))))
@@ -517,7 +517,7 @@
 (deftest refined-slot-accepts-a-valid-value
   (testing "values the dialect accepts trip no law (required and optional refined slots)"
     (let [db (build/vars->cozo [#'en-ok])]
-      (is (= "open" (ffirst (cq/q '[:find ?v :where [?x :entity/name "ok"] [?x :val/state ?v]] db)))
+      (is (= "open" (ffirst (cq/q '[:find ?v :where [?x :entity/name "ok"] (is ?x ::Gate) [?x :val/state ?v]] db)))
           "a refined slot stores a plain :val leaf, like any scalar")
       (is (empty? (laws-firing db :Gate))))))
 
@@ -655,7 +655,7 @@
   (testing "a syntax-bearing structure accepts a lone non-map body (both surfaces)"
     (let [db (build/vars->cozo [#'pb-pos #'pb-expr #'pb-map])
           thing-of (fn [nm] (ffirst (cq/q '[:find ?v :in $ ?nm
-                                           :where [?e :entity/name ?nm] [?e :val/thing ?v]] db nm)))]
+                                           :where [?e :entity/name ?nm] (is ?e ::PBody) [?e :val/thing ?v]] db nm)))]
       (is (= 42 (thing-of "pb-pos")))
       (is (= 42 (thing-of "pb-expr")))
       (is (= 7  (thing-of "pb-map"))))))

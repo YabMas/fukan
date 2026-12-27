@@ -23,8 +23,5 @@ relto[r, e]      := *t_int[r, 'rel/to', e]
 relkind[r, k]    := *t_str[r, 'rel/kind', k]
 ename[e, n]      := *t_str[e, 'entity/name', n]
 structof[e, tag] := *t_str[e, 'structure/of', tag]
-valkind[e, k]    := *t_str[e, 'val/kind', k]
-valname[e, n]    := *t_str[e, 'val/name', n]
 extracted[e]     := *t_bool[e, 'val/extracted', true]
-isprivate[e]     := *t_bool[e, 'val/private', true]
 ")

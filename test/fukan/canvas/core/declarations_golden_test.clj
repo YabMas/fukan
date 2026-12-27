@@ -594,7 +594,7 @@
 ;; relations their laws read, and `Nameable`, the genus above `NamedType`.
 ;; 2026-12-26 (what a variable is made with): terms 417→427, `Var`: its kind rule and the slot rules of
 ;; `:variable`, `:defined-in` and `:made-with`, each with its closure pair.
-(def ^:private golden-terms {:count 427 :hash -286591108})
+(def ^:private golden-terms {:count 427 :hash -1414551719})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -638,7 +638,12 @@
 ;; parts inherit from `Area`, itself among them.
 ;; 2026-12-26 (what a variable is made with): laws 182→190, all generated: the target-type checks of
 ;; `Var`'s three relations, the exactly-one pairs of `:variable` and `:defined-in`, and `:dynamic`'s type.
-(def ^:private golden-laws  {:count 190 :hash 438644093})
+;; 2026-12-27 (a clause says whose slot it reads): counts unchanged, both hashes move. Eighteen rules
+;; and two laws gained the `(is ?x S)` naming the structure whose slot they read; nothing else differs.
+;; 2026-12-27 (a slot is the attribute of the structure that declares it): counts unchanged, both
+;; hashes move. Every `:val/<slot>` in an emitted rule or law is now the slot under its declaring
+;; structure; with those names shortened again, nothing differs.
+(def ^:private golden-laws  {:count 190 :hash -1991700582})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

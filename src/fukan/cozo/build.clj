@@ -5,6 +5,8 @@
    `mirror/load-datoms`. Eids are opaque (assigned here); every query is name-based."
   (:require [clojure.string]
             [fukan.canvas.core.assemble :as assemble]
+            [fukan.canvas.core.attribute :as attribute]
+            [fukan.canvas.core.structure :as structure]
             [fukan.canvas.core.substrate :as sub]
             [fukan.canvas.core.reflect :as grammar]
             [fukan.cozo.db :as db]
@@ -23,6 +25,13 @@
           id  (if (:value? iv) (sub/value-content-key iv) (sub/var-id v))]
       [id iv])))
 
+(defn- written
+  "A node map as the store holds it: each slot under the structure that declares it
+   (`attribute/stored-node`). The last thing done to a node before it is written, so its digest and
+   its id are over what its author wrote."
+  [node]
+  (attribute/stored-node structure/structure-by-tag node))
+
 (defn- maps->datoms
   "Node/rel maps → `[eid attr v]` datoms. Dedups nodes by `:entity/id` (merging their maps —
    value-identity) and rels by `:rel/id`, assigns disjoint integer eids from `offset` (nodes then
@@ -37,7 +46,7 @@
     ;; KEEP :entity/id / :rel/id as datoms (the mirror stores them) — readers like the grammar
     ;; print-dual's laws-of join on :entity/id; dropping them silently broke the grammar dual.
     (concat
-     (for [[id n] node-by-id, [a v] n :when (some? v)]
+     (for [[id n] node-by-id, [a v] (written n) :when (some? v)]
        [(node-eid id) a v])
      (for [[id r] rel-by-id, [a v] r]
        [(rel-eid id) a (ref->eid v)]))))
@@ -125,7 +134,7 @@
                       {:refused :dangling-reference :dangling (vec dangling)})))
     (mirror/load-datoms
      (concat
-      (for [[k attrs] merged, [a v] (dissoc attrs :db/id) :when (some? v)] [(key->eid k) a v])
+      (for [[k attrs] merged, [a v] (written (dissoc attrs :db/id)) :when (some? v)] [(key->eid k) a v])
       (for [r rels, [a v] (dissoc r :db/id)] [(rel->eid r) a (if (#{:rel/from :rel/to} a) (resolve v) v)])))))
 
 (defn- collect
@@ -242,7 +251,7 @@ alle[e] := *t_bool[e, _, _]
         stamped  (fn [id] (assemble/stamped (by-id id) (get out id [])))]
     (mirror/insert-datoms
      cdb
-     (concat (for [id new-ids, [a v] (stamped id) :when (some? v)] [(new-eid id) a v])
+     (concat (for [id new-ids, [a v] (written (stamped id)) :when (some? v)] [(new-eid id) a v])
              (for [[id r] rel-by-id, [a v] r] [(rel-eid id) a (ref->eid v)])))))
 
 (defn ^:test-support fold-vars->cozo

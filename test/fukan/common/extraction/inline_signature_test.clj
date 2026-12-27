@@ -43,7 +43,7 @@
       (is (= #{"one" "two" "rest*" "destructured" "bare" "stated" "computed" "plumatic" "caller"} names)))
     (testing "private by `^:private`, the macro having no `defn-`"
       (is (= #{"destructured"}
-             (set (cq/q '[:find [?n ...] :where [?f :val/private true] [?f :entity/name ?n]] db)))))
+             (set (cq/q '[:find [?n ...] :where (is ?f :fukan.common.extraction.clojure.operation/Fn) [?f :val/private true] [?f :entity/name ?n]] db)))))
     (testing "and its calls are edges like any other's"
       (is (= #{["caller" "one"] ["caller" "destructured"]}
              (set (cq/q '[:find ?a ?b :in $ % :where (calls ?f ?g) [?f :entity/name ?a] [?g :entity/name ?b]]
@@ -65,4 +65,4 @@
   (let [db (model)]
     (is (not (contains? (signatures db) "computed")))
     (is (= #{"computed"}
-           (set (cq/q '[:find [?n ...] :where [?f :val/signature-unread true] [?f :entity/name ?n]] db))))))
+           (set (cq/q '[:find [?n ...] :where (is ?f :fukan.common.extraction.clojure.operation/Fn) [?f :val/signature-unread true] [?f :entity/name ?n]] db))))))

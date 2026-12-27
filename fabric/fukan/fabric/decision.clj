@@ -46,7 +46,7 @@
   (law "a decision supersedes only a decision on its own question"
     {:key :fabric/supersedes-foreign-question
      :offenders [?d ?o]
-     :where [(supersedes ?d ?o) [?d :val/question ?q] [?o :val/question ?r] [(not= ?q ?r)]]})
+     :where [(supersedes ?d ?o) [?d :val/question ?q] (is ?o ::Decision) [?o :val/question ?r] [(not= ?q ?r)]]})
 
   (law "supersession is acyclic — no decision supersedes itself through others"
     {:scope :global
