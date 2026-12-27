@@ -140,7 +140,7 @@
 (defrelation :fn-uses
   "Function ?f names view ?v in its body."
   [?f ?v]
-  [(use-of ?u ?v) (use-within ?u ?ns) [?u :val/use-by ?n] (child ?ns ?f) [?f :entity/name ?n]])
+  [(use-of ?u ?v) (use-within ?u ?ns) [?u :val/use-by ?n] (is ?u ::ViewUse) (child ?ns ?f) [?f :entity/name ?n]])
 
 (defrelation :fn-reads
   "Function ?f itself reads entity ?e: it names a view selecting one of ?e's attributes."
@@ -710,7 +710,7 @@
         rows     (cq/q '[:find ?vn ?sn ?an ?k :in $ %
                          :where (declares-shape ?v ?s) (attribute ?s ?a)
                                 [?v :entity/name ?vn] [?s :entity/name ?sn]
-                                [?a :entity/name ?an] [?a :val/kind ?k]]
+                                [?a :entity/name ?an] [?a :val/kind ?k] (is ?a ::Attribute)]
                        db rules)
         embeds   (reduce (fn [m [a s]] (update m a (fnil conj #{}) s)) {}
                          (cq/q '[:find ?an ?sn :in $ %

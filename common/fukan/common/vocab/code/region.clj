@@ -271,7 +271,7 @@
   "Region ?r claims namespace ?ns through its prefix ?p — ?ns is ?p or lies below it at a `.`
    boundary. A namespace may be claimed by several regions; `in-region` settles which it is in."
   [?ns ?r ?p]
-  [(is ?r ::Region) (prefix ?r ?px) [?px :val/value ?p] (claimable ?p ?ns)
+  [(is ?r ::Region) (prefix ?r ?px) [?px :val/value ?p] (is ?px ::NsPrefix) (claimable ?p ?ns)
    (is ?ns :fukan.common.extraction.clojure.module/Ns)])
 
 (s/defrelation :region-claim-outranked
@@ -457,7 +457,7 @@
      :offenders [?r1 ?r2 ?p]
      :where [(is ?r1 ::Region) (prefix ?r1 ?px) (prefix ?r2 ?px) (is ?r2 ::Region)
              (named ?r1 ?n1) (named ?r2 ?n2) [(< ?n1 ?n2)]
-             [?px :val/value ?p]]})
+             [?px :val/value ?p] (is ?px ::NsPrefix)]})
 
   (law "a Module is contained by every region whose prefix claims the namespace it pairs with"
     ;; The one case the specificity order cannot settle by itself. A placed Module takes its

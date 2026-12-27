@@ -60,13 +60,13 @@
      :offenders [?j ?p]
      ;; one body per form, each negating unary relations only — never a pairing of a premise with
      ;; what it may be
-     :rules [[(unfit-premise ?j ?p) [?j :val/form "composition"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
-             [(unfit-premise ?j ?p) [?j :val/form "fulfilment"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+     :rules [[(unfit-premise ?j ?p) (is ?j ::Justification) [?j :val/form "composition"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
+             [(unfit-premise ?j ?p) (is ?j ::Justification) [?j :val/form "fulfilment"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
               (not (fabric-world-assumption ?p)) (not (fabric-rely ?p))]
-             [(unfit-premise ?j ?p) [?j :val/form "grounding"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+             [(unfit-premise ?j ?p) (is ?j ::Justification) [?j :val/form "grounding"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
               (not (fabric-world-assumption ?p))]
-             [(unfit-premise ?j ?p) [?j :val/form "discharge"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
-             [(unfit-premise ?j ?p) [?j :val/form "refinement"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
+             [(unfit-premise ?j ?p) (is ?j ::Justification) [?j :val/form "discharge"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))]
+             [(unfit-premise ?j ?p) (is ?j ::Justification) [?j :val/form "refinement"] (fabric-premise ?j ?i ?p) (not (fabric-guarantee ?p))
               (not (fabric-requirement ?p))]]
      :where [(unfit-premise ?j ?p)]})
 
@@ -137,18 +137,18 @@
      ;; the discharge, so each negation reaches the neighbours of discharges alone, never every
      ;; claim's reads paired with parts.
      :rules [[(fits ?j) (fabric-justification-owner ?j ?u) (target ?j ?t) (fabric-rely ?t) (fabric-claim-owner ?t ?u)]
-             [(near ?j ?p) [?j :val/form "discharge"] (target ?j ?t) (fabric-claim-reads ?t ?p)]
-             [(near ?j ?p) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (target ?j ?t)
+             [(near ?j ?p) (is ?j ::Justification) [?j :val/form "discharge"] (target ?j ?t) (fabric-claim-reads ?t ?p)]
+             [(near ?j ?p) (is ?j ::Justification) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (target ?j ?t)
               (fabric-claim-reads ?t ?n) (fabric-unit-part ?p ?n)]
-             [(near-from ?j ?p ?q) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
+             [(near-from ?j ?p ?q) (is ?j ::Justification) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
               (fabric-claim-reads ?t ?p)]
-             [(near-from ?j ?p ?q) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
+             [(near-from ?j ?p ?q) (is ?j ::Justification) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (target ?j ?t)
               (fabric-claim-reads ?t ?n) (fabric-unit-part-from ?p ?n ?q)]
-             [(stray ?j) [?j :val/form "discharge"] (fabric-justification-owner ?j ?u) (fabric-premise ?j ?i ?g)
+             [(stray ?j) (is ?j ::Justification) [?j :val/form "discharge"] (fabric-justification-owner ?j ?u) (fabric-premise ?j ?i ?g)
               (fabric-claim-owner ?g ?u)]
-             [(stray ?j) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (fabric-premise ?j ?i ?g)
+             [(stray ?j) (is ?j ::Justification) [?j :val/form "discharge"] (not (fabric-perspectival ?j)) (fabric-premise ?j ?i ?g)
               (fabric-claim-owner ?g ?p) (not (near ?j ?p))]
-             [(stray ?j) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (fabric-premise ?j ?i ?g)
+             [(stray ?j) (is ?j ::Justification) [?j :val/form "discharge"] (fabric-perspective-of ?j ?q) (fabric-premise ?j ?i ?g)
               (fabric-claim-owner ?g ?p) (not (near-from ?j ?p ?q))]
              [(unfit ?j) (is ?j ::Justification) (not (fits ?j))]
              [(unfit ?j) (is ?j ::Justification) (not (fabric-premised ?j))]

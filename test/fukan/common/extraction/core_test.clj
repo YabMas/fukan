@@ -53,11 +53,11 @@
           ;; the arrow's types sit on its ONE shape (`ArrowShape`), which is what agreement compares
           out (ffirst (cq/q '[:find ?k :in $ ?s
                               :where [?a :rel/from ?s] [?a :rel/kind :arrow-shape] [?a :rel/to ?h]
-                                     [?r :rel/from ?h] [?r :rel/kind :out] [?r :rel/to ?o] [?o :val/kind ?k]]
+                                     [?r :rel/from ?h] [?r :rel/kind :out] [?r :rel/to ?o] (is ?o :fukan.common.typing.malli/Schema) [?o :val/kind ?k]]
                             db sig))
           ins (cq/q '[:find [?k ...] :in $ ?s
                       :where [?a :rel/from ?s] [?a :rel/kind :arrow-shape] [?a :rel/to ?h]
-                             [?r :rel/from ?h] [?r :rel/kind :in] [?r :rel/to ?i] [?i :val/kind ?k]]
+                             [?r :rel/from ?h] [?r :rel/kind :in] [?r :rel/to ?i] (is ?i :fukan.common.typing.malli/Schema) [?i :val/kind ?k]]
                     db sig)]
       (is (= "=>" (:val/kind (cq/entity db sig))) "alpha's signature is one arrow Schema")
       (is (= "int" out) "whose result is a Schema of kind int")

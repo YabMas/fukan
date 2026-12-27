@@ -122,7 +122,7 @@
   (let [db (unpaired-model)]
     (testing "the model is the one described: several hundred distinct arities, no Operation"
       (is (<= (* n-multi arities-each)
-              (count (cq/q '[:find ?x :in $ % :where [?f :val/kind "function"] (of ?f ?x) (arrow ?x)]
+              (count (cq/q '[:find ?x :in $ % :where (is ?f :fukan.common.typing.malli/Schema) [?f :val/kind "function"] (of ?f ?x) (arrow ?x)]
                            db (s/vocab-rules)))))
       (is (empty? (cq/q '[:find ?o :in $ % :where (Operation ?o)] db (s/vocab-rules)))))
     (testing "the law decides inside 5 s, and finds nothing — there is no pair to judge"

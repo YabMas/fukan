@@ -52,16 +52,16 @@
     (testing "int min/max land as queryable leaves"
       (is (= #{[1 65535]}
              (set (cq/q '[:find ?min ?max :where
-                         [?s :val/kind "int"] [?s :val/min ?min] [?s :val/max ?max]]
+                         (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "int"] [?s :val/min ?min] [?s :val/max ?max]]
                        db)))))
     (testing "the > 60000 query from the spec works"
       (is (= #{[65535]}
              (set (cq/q '[:find ?max :where
-                         [?s :val/kind "int"] [?s :val/max ?max] [(> ?max 60000)]]
+                         (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "int"] [?s :val/max ?max] [(> ?max 60000)]]
                        db)))))
     (testing "regex is a leaf"
       (is (= #{["@"]}
-             (set (cq/q '[:find ?re :where [?s :val/kind "string"] [?s :val/regex ?re]] db)))))))
+             (set (cq/q '[:find ?re :where (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "string"] [?s :val/regex ?re]] db)))))))
 
 (deftest collection-element-is-a-ref
   ;; scoped through the `tags` holder so the other [:vector …] fixtures (which also
@@ -71,9 +71,9 @@
            (set (cq/q '[:find ?ek :where
                        [?h :entity/name "tags"]
                        [?hr :rel/from ?h] [?hr :rel/kind :schema] [?hr :rel/to ?s]
-                       [?s :val/kind "vector"]
+                       (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "vector"]
                        [?r :rel/from ?s] [?r :rel/kind :of] [?r :rel/to ?e]
-                       [?e :val/kind ?ek]]
+                       (is ?e :fukan.common.typing.malli/Schema) [?e :val/kind ?ek]]
                      db))))))
 
 (deftest map-fields-are-queryable
@@ -83,23 +83,23 @@
              (set (cq/q '[:find ?k :where
                          [?h :entity/name "addr"]
                          [?hr :rel/from ?h] [?hr :rel/kind :schema] [?hr :rel/to ?s]
-                         [?s :val/kind "map"]
+                         (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "map"]
                          [?r :rel/from ?s] [?r :rel/kind :field] [?r :rel/to ?f]
-                         [?f :val/key ?k]]
+                         (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?k]]
                        db)))))
     (testing "the optional flag is on the field"
       (is (= #{["zip" true]}
              (set (cq/q '[:find ?k ?opt :where
-                         [?f :val/key ?k] [?f :val/optional ?opt] [(= ?opt true)]]
+                         (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?k] [?f :val/optional ?opt] [(= ?opt true)]]
                        db)))))))
 
 (deftest enum-choices-are-queryable
   (let [db (build)]
     (is (= #{["red"] ["green"] ["blue"]}
            (set (cq/q '[:find ?c :where
-                       [?s :val/kind "enum"]
+                       (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "enum"]
                        [?r :rel/from ?s] [?r :rel/kind :choice] [?r :rel/to ?ch]
-                       [?ch :val/value ?c]]
+                       (is ?ch :fukan.common.typing.malli/SchemaChoice) [?ch :val/value ?c]]
                      db))))))
 
 (deftest bare-symbol-is-a-ref
@@ -107,7 +107,7 @@
   (let [db (build)]
     (is (contains?
           (set (cq/q '[:find ?n :where
-                      [?s :val/kind "ref"] [?s :val/ref ?n]]
+                      (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "ref"] [?s :val/ref ?n]]
                     db))
           ["Socket"]))))
 
@@ -116,9 +116,9 @@
   (let [db (build)]
     (is (= #{["File"]}
            (set (cq/q '[:find ?n :where
-                       [?v :val/kind "vector"]
+                       (is ?v :fukan.common.typing.malli/Schema) [?v :val/kind "vector"]
                        [?r :rel/from ?v] [?r :rel/kind :of] [?r :rel/to ?e]
-                       [?e :val/kind "ref"] [?e :val/ref ?n]]
+                       (is ?e :fukan.common.typing.malli/Schema) [?e :val/kind "ref"] [?e :val/ref ?n]]
                      db))))))
 
 (deftest map-with-a-required-vector-field
@@ -126,13 +126,13 @@
   (let [db (build)]
     (is (= #{["a" false "File"]}
            (set (cq/q '[:find ?key ?opt ?n :where
-                       [?m :val/kind "map"]
+                       (is ?m :fukan.common.typing.malli/Schema) [?m :val/kind "map"]
                        [?fr :rel/from ?m] [?fr :rel/kind :field] [?fr :rel/to ?f]
-                       [?f :val/key ?key] [?f :val/optional ?opt]
+                       (is ?f :fukan.common.typing.malli/SchemaField) [?f :val/key ?key] [?f :val/optional ?opt]
                        [?sr :rel/from ?f] [?sr :rel/kind :schema] [?sr :rel/to ?v]
-                       [?v :val/kind "vector"]
+                       (is ?v :fukan.common.typing.malli/Schema) [?v :val/kind "vector"]
                        [?vr :rel/from ?v] [?vr :rel/kind :of] [?vr :rel/to ?e]
-                       [?e :val/kind "ref"] [?e :val/ref ?n]]
+                       (is ?e :fukan.common.typing.malli/Schema) [?e :val/kind "ref"] [?e :val/ref ?n]]
                      db))))))
 
 (deftest or-alternatives-are-ordered-children
@@ -140,9 +140,9 @@
     (is (= #{"int" "string"}
            (set (map first
                      (cq/q '[:find ?k :where
-                            [?s :val/kind "or"]
+                            (is ?s :fukan.common.typing.malli/Schema) [?s :val/kind "or"]
                             [?r :rel/from ?s] [?r :rel/kind :of] [?r :rel/to ?alt]
-                            [?alt :val/kind ?k]]
+                            (is ?alt :fukan.common.typing.malli/Schema) [?alt :val/kind ?k]]
                           db)))))))
 
 (deftest tuple-children-are-ordered-and-not-collapsed
@@ -150,9 +150,9 @@
   ;; repeated :int must NOT content-collapse: there must be 3 children, not 2.
   (let [db   (build)
         rows (cq/q '[:find ?ord ?k :where
-                    [?t :val/kind "tuple"]
+                    (is ?t :fukan.common.typing.malli/Schema) [?t :val/kind "tuple"]
                     [?r :rel/from ?t] [?r :rel/kind :of] [?r :rel/to ?c]
-                    [?r :rel/order ?ord] [?c :val/kind ?k]]
+                    [?r :rel/order ?ord] (is ?c :fukan.common.typing.malli/Schema) [?c :val/kind ?k]]
                   db)]
     (is (= ["int" "int" "string"] (map second (sort-by first rows))))))
 

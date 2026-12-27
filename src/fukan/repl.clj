@@ -341,7 +341,7 @@
   (if-let [m (infra-model/get-model)]
     (let [rows (cq/q '[:find ?nn ?on ?en :in $ %
                        :where (Fn ?o) (named ?o ?on) (performs ?o ?e)
-                              [?e :val/name ?en] [(not= ?en "throws")]
+                              [?e :val/name ?en] (is ?e :fukan.common.vocab.code.effect/Effect) [(not= ?en "throws")]
                               (within ?o ?nn)]
                      m (s/vocab-rules))]
       (if (empty? rows)

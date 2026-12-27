@@ -277,7 +277,7 @@
   [db computed]
   (if (empty? computed)
     {}
-    (let [rel   (fn [attr] (into {} (q db [:find '?n '?v :in '$ '% :where '[?r :structure/of ?t]
+    (let [rel   (fn [attr] (into {} (q db [:find '?n '?v :in '$ '% :where '[?r :structure/of :fukan.canvas.core.reflect/Relation]
                                            '[?r :entity/id ?i] '[(clojure.string/starts-with? ?i "relation:")]
                                            '[?r :entity/name ?n] ['?r attr '?v]])))
           eids  (into {} (q db '[:find ?n ?r :in $ % :where [?r :entity/id ?i]
@@ -342,10 +342,10 @@
         ;; an instance is judged against its generic's statement as much as its element's code
         generic-of (into {} (q db '[:find ?c ?g :in $ % :where (fabric-instance-of ?c ?g)]))
         realized (grouped (q db '[:find ?e ?k :in $ % :where (fabric-realizes-link ?k ?e) [?k :val/plane "code"]]))
-        public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false]]))
-        private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true]])))
+        public   (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?f :val/private false] (is ?f :fukan.common.extraction.clojure.operation/Fn)]))
+        private? (set (map first (q db '[:find ?f :in $ % :where [?f :val/private true] (is ?f :fukan.common.extraction.clojure.operation/Fn)])))
         code?    (set (map first (q db '[:find ?k :in $ % :where [?k :val/plane "code"]])))
-        functions (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?n :val/plane "code"] [?f :val/private ?p]]))
+        functions (grouped (q db '[:find ?n ?f :in $ % :where (contains ?n ?f) [?n :val/plane "code"] [?f :val/private ?p] (is ?f :fukan.common.extraction.clojure.operation/Fn)]))
         out      (fn [kind] (cq/q '[:find ?f ?g :in $ ?k :where [?r :rel/from ?f] [?r :rel/kind ?k] [?r :rel/to ?g]] db kind))
         ;; a method is its multimethod's body when one namespace holds both; another namespace's
         ;; method is that namespace's own form, and a claim reading it reaches it there
@@ -406,9 +406,9 @@
         root-ob  (two db 'rootcause-ob)
         holds    (one db 'holds)
         failed   (into (set (map first (q db '[:find ?x :in $ % :where (fabric-latest ?s "truth" ?e)
-                                                [?e :val/verdict "fails"] (identity ?x ?s)])))
+                                                [?e :val/verdict "fails"] (is ?e :fukan.fabric.ledger/Evidence) (identity ?x ?s)])))
                        (map first (q db '[:find ?x :in $ % :where (fabric-computed-fails ?x ?x)])))
-        rebut    (grouped (q db '[:find ?x ?ri :in $ % :where (fabric-open ?r) [?r :val/against "truth"]
+        rebut    (grouped (q db '[:find ?x ?ri :in $ % :where (fabric-open ?r) (is ?r :fukan.fabric.ledger/Rebuttal) [?r :val/against "truth"]
                                   [?r :val/aim ?i] (identity ?x ?i) (identity ?r ?ri)]))
         waits    (q db '[:find ?x ?ji ?pi :in $ % :where (target ?j ?x) (is ?j :fukan.fabric.justification/Justification)
                          (fabric-holds ?j) (not (fabric-rebutted ?j)) (fabric-premise ?j ?i ?p) (not (fabric-met ?p))
@@ -431,7 +431,7 @@
                                                 (identity ?g ?s) (fabric-latest ?s "form" ?e)])))
         generic-compound (set (map first (q db '[:find ?g :in $ % :where (is ?g :fukan.fabric.generic/Generic)
                                                   (identity ?g ?s) (fabric-latest ?s "form" ?e)
-                                                  [?e :val/verdict "fails"]])))
+                                                  [?e :val/verdict "fails"] (is ?e :fukan.fabric.ledger/Evidence)])))
         code-node? (if code? (set (map first (q db '[:find ?n :in $ % :where [?n :val/plane "code"]]))) #{})
         holds-of (one db 'holds)
         justs    (q db '[:find ?j ?t :in $ % :where (is ?j :fukan.fabric.justification/Justification) (target ?j ?t)])
@@ -603,7 +603,7 @@
                   ;; a Produced mention nothing answers to — a facts file naming a renamed element,
                   ;; say — which would otherwise only be silent
                   :unresolved          (vec (sort (distinct (map first (q db '[:find ?i :in $ % :where
-                                                                              (fabric-unresolved ?x) [?x :val/id ?i]])))))
+                                                                              (fabric-unresolved ?x) (is ?x :fukan.fabric.produced/Produced) [?x :val/id ?i]])))))
                   ;; a wanted requirement nothing below answers for: neither refined nor passed down
                   :unallocated         (named (:unallocated flagged))
                   ;; a rely met only by acceptance — a rely should be discharged
@@ -709,9 +709,9 @@
    requirements it narrows. Arguments FOR a claim at stake are not followed: their premises did
    not move."
   '[[(fabric-stake-code ?k) (fabric-stake-changed ?k) [?k :val/plane "code"]]
-    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
+    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] (is ?k :fukan.common.extraction.clojure.operation/Fn) [?r :rel/to ?k]
      [?r :rel/kind "calls"] [?r :rel/from ?f]]
-    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] [?r :rel/to ?k]
+    [(fabric-stake-code ?f) (fabric-stake-code ?k) [?k :val/private true] (is ?k :fukan.common.extraction.clojure.operation/Fn) [?r :rel/to ?k]
      [?r :rel/kind "uses"] [?r :rel/from ?f]]
     ;; a method written beside its multimethod is that function's body
     [(fabric-stake-code ?f) (fabric-stake-code ?m) [?s :rel/from ?m] [?s :rel/kind "fulfils"]

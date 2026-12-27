@@ -625,8 +625,8 @@
    flat `[:-> A B]`. Both carry one `ArrowShape`, so everything below compares one against the
    other without knowing which was written."
   [?s]
-  [[?s :val/kind "=>"]]
-  [[?s :val/kind "->"]])
+  [[?s :val/kind "=>"] (is ?s ::Schema)]
+  [[?s :val/kind "->"] (is ?s ::Schema)])
 
 ;; AGREEMENT IS SHAPE IDENTITY. Every arrow carries exactly one `ArrowShape`, deduplicated by
 ;; content, so two arrows describe the same function exactly when they point at the same shape
@@ -653,7 +653,7 @@
   "A schema that can be a signature: one arity, or several."
   [?s]
   [(arrow ?s)]
-  [[?s :val/kind "function"]])
+  [[?s :val/kind "function"] (is ?s ::Schema)])
 
 (s/defrelation :signature-differs
   "Two signatures that do not say the same thing — the comparison an adherence law is written
@@ -670,12 +670,12 @@
   [?a ?b]
   ;; one arity against several: never the same statement. (Asked of the two SHAPES, not of
   ;; the stored kind — `[:=> …]` and `[:-> …]` are two kinds and one shape.)
-  [(arrow ?a) [?b :val/kind "function"]]
-  [[?a :val/kind "function"] (arrow ?b)]
+  [(arrow ?a) [?b :val/kind "function"] (is ?b ::Schema)]
+  [[?a :val/kind "function"] (is ?a ::Schema) (arrow ?b)]
   [(arrow-differs ?a ?b)]
-  [[?a :val/kind "function"] [?b :val/kind "function"]
+  [[?a :val/kind "function"] (is ?a ::Schema) [?b :val/kind "function"] (is ?b ::Schema)
    (of ?a ?x) (arrow-shape ?x ?h) (not-join [?b ?h] (of ?b ?y) (arrow-shape ?y ?h))]
-  [[?a :val/kind "function"] [?b :val/kind "function"]
+  [[?a :val/kind "function"] (is ?a ::Schema) [?b :val/kind "function"] (is ?b ::Schema)
    (of ?b ?y) (arrow-shape ?y ?h) (not-join [?a ?h] (of ?a ?x) (arrow-shape ?x ?h))])
 
 (s/defrelation :signature-type
@@ -706,7 +706,7 @@
   "A ref Schema ?sch whose name resolves to the named type ?t, of whatever sort — a Kind, or
    anything else declared a `Nameable`. `names-kind` is this narrowed to Kinds."
   [?sch ?t]
-  [[?sch :val/kind "ref"] [?sch :val/ref ?nm] [?t :entity/name ?nm] (is ?t ::Nameable)])
+  [[?sch :val/kind "ref"] (is ?sch ::Schema) [?sch :val/ref ?nm] [?t :entity/name ?nm] (is ?t ::Nameable)])
 
 ;; What a schema is MADE OF, whatever slot the part sits in. The walking relations above know
 ;; where a signature keeps its types; this one is for a reader who has a type in hand and asks
@@ -732,7 +732,7 @@
   "a ref Schema ?sch whose :ref name leaf resolves BY NAME to the Kind ?k it references — the
    ref-Schema→named-type navigation (name-based, mirroring how the twin correlates strata)."
   [?sch ?k]
-  [[?sch :val/kind "ref"] [?sch :val/ref ?nm] [?k :entity/name ?nm] (Kind ?k)])
+  [[?sch :val/kind "ref"] (is ?sch ::Schema) [?sch :val/ref ?nm] [?k :entity/name ?nm] (Kind ?k)])
 
 ;; ── the runtime bridges (the interpretation mechanism) ─────────────────────────
 

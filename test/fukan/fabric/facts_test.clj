@@ -26,7 +26,7 @@
 
 (deftest facts-become-nodes-on-their-plane
   (let [db (f/build nss [] (facts/planes {"intent" [(facts-file goal)]}))
-        row (first (cq/q '[:find ?doc ?k ?p :in $ :where [?n :entity/id "intent/w1#1"] [?n :entity/doc ?doc]
+        row (first (cq/q '[:find ?doc ?k ?p :in $ :where (is ?n :fukan.fabric.claim/Claim) [?n :entity/id "intent/w1#1"] [?n :entity/doc ?doc]
                            [?n :val/kind ?k] [?n :val/plane ?p]]
                          db))]
     (is (= ["the summary is one line" "guarantee" "intent"] row)

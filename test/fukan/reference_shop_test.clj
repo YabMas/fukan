@@ -44,7 +44,7 @@
       (is (= 13 (count (q db '[:find ?f :in $ %
                                :where (is ?o :fukan.common.vocab.code.operation/Operation)
                                       (corresponds ?o ?f) (signature ?f ?sig)]))))
-      (is (= #{} (q db '[:find ?f :in $ % :where [?f :val/signature-unread true]]))))))
+      (is (= #{} (q db '[:find ?f :in $ % :where (is ?f :fukan.common.extraction.clojure.operation/Fn) [?f :val/signature-unread true]]))))))
 
 (deftest every-shape-that-flows-has-a-name-in-the-domain
   (let [db (model)]

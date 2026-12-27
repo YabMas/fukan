@@ -109,7 +109,7 @@
         target-kind (fn [label]
                       (ffirst (cq/q '[:find ?k :in $ ?n ?l
                                      :where [?r :rel/from ?n] [?r :rel/label ?l] [?r :rel/to ?t]
-                                            [?t :val/kind ?k]]
+                                            (is ?t :fukan.common.typing.malli/Schema) [?t :val/kind ?k]]
                                    db n label)))]
     (is (= "string" (target-kind "title")) ":string reifies as ⟨Schema :string⟩")
     (is (= "enum" (target-kind "mode")) "[:enum …] reifies as its Schema subgraph")
@@ -117,11 +117,11 @@
            (set (cq/q '[:find [?v ...] :in $ ?n
                        :where [?r :rel/from ?n] [?r :rel/label "mode"] [?r :rel/to ?t]
                               [?c :rel/from ?t] [?c :rel/kind :choice] [?c :rel/to ?ch]
-                              [?ch :val/value ?v]]
+                              (is ?ch :fukan.common.typing.malli/SchemaChoice) [?ch :val/value ?v]]
                      db n)))
         "the enum's members are queryable choices")
     (is (= 1 (count (cq/q '[:find ?t :where [?t :structure/of :fukan.common.typing.malli/Schema]
-                                           [?t :val/kind "string"]] db)))
+                                           (is ?t :fukan.common.typing.malli/Schema) [?t :val/kind "string"]] db)))
         "every :string slot in the model shares ONE content-deduped ⟨Schema :string⟩")))
 
 (deftest a-scalar-slot-without-a-dialect-is-refused

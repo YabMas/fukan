@@ -46,7 +46,7 @@
   "Code namespace ?ns belongs to Band ?b — DERIVED from the namespace path: ?ns's name starts
    with one of ?b's declared prefixes. No membership is ever authored."
   [?ns ?b]
-  [(is ?b ::Band) (prefix ?b ?px) [?px :val/value ?p]
+  [(is ?b ::Band) (prefix ?b ?px) [?px :val/value ?p] (is ?px NsPrefix)
    (is ?ns :fukan.common.extraction.clojure.module/Ns) (named ?ns ?n)
    [(clojure.string/starts-with? ?n ?p)]])
 

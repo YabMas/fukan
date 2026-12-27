@@ -16,7 +16,7 @@
                     :where [?f :structure/of :fukan.common.extraction.clojure.operation/Fn]
                            [?f :entity/name ?fn]
                            [?r :rel/from ?f] [?r :rel/kind :performs] [?r :rel/to ?e]
-                           [?e :val/name ?en]]
+                           (is ?e :fukan.common.vocab.code.effect/Effect) [?e :val/name ?en]]
                   db))))
 
 (defn- performed
@@ -26,7 +26,7 @@
           {}
           (cq/q '[:find ?n ?en
                   :where [?r :rel/kind :performs] [?r :rel/from ?x] [?r :rel/to ?e]
-                         [?x :entity/name ?n] [?e :val/name ?en]]
+                         [?x :entity/name ?n] (is ?e :fukan.common.vocab.code.effect/Effect) [?e :val/name ?en]]
                 (build/model->cozo [] (tc/extract-roots [path])))))
 
 (def ^:private bb-process (delay (effects "test/fixtures/spawn/babashka_process.clj")))

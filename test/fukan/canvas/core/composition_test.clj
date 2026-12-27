@@ -22,11 +22,11 @@
 
 (defstructure Flagged
   "A derived sort: a Note whose flag is true — derived membership, NO constructor."
-  (eq [(Note ?e) [?e :val/flag true]]))
+  (eq [(is ?e Note) [?e :val/flag true]]))
 
 (deftest eq-parsed-and-no-constructor
   (testing "(eq …) registers the where-clauses and emits no constructor var"
-    (is (= '[(Note ?e) [?e :val/flag true]]
+    (is (= '[(is ?e :fukan.canvas.core.composition-test/Note) [?e :val/flag true]]
            (:eq (s/structure-by-tag ::Flagged))))
     (is (not (contains? (ns-interns 'fukan.canvas.core.composition-test) 'Flagged))
         "a derived sort defines no constructor (it is never instantiated)")))
@@ -69,8 +69,8 @@
     {:key :composition-test/every-sum-is-a-varianta-or
      :offenders [?s]
      :where [(not (VariantA ?s)) (not (VariantB ?s))]}))
-(defstructure VariantA "Derived variant: kind = a." (eq [(Sum ?e) [?e :val/kind "a"]]))
-(defstructure VariantB "Derived variant: kind = b." (eq [(Sum ?e) [?e :val/kind "b"]]))
+(defstructure VariantA "Derived variant: kind = a." (eq [(is ?e Sum) [?e :val/kind "a"]]))
+(defstructure VariantB "Derived variant: kind = b." (eq [(is ?e Sum) [?e :val/kind "b"]]))
 
 (Sum sum-a {:kind "a"})
 (Sum sum-b {:kind "b"})
@@ -111,7 +111,7 @@
     (is (false? (throws-eq-msg?
                   '(fukan.canvas.core.structure/defstructure OkRealizedLaw "d"
                      (eq [(Note ?e)])
-                     (law "fine" {:key :composition-test/fine :offenders [?e] :where [[?e :val/n "z"]]})))))))
+                     (law "fine" {:key :composition-test/fine :offenders [?e] :where [[?e :entity/name "z"]]})))))))
 
 ;; ── transitive closure fixtures: a delegates chain a → b → c ────────────────
 
@@ -175,7 +175,7 @@
           reached (set (cq/q (vec (concat '[:find [?opn ...] :in $ % :where]
                                            (s/expand-clauses '[(path ?op [:cat [:* :calls] :performs] ?effect)
                                                                [?op :entity/name ?opn]
-                                                               [?effect :val/name "io"]])))
+                                                               (is ?effect :fukan.common.vocab.code.effect/Effect) [?effect :val/name "io"]])))
                               db (s/vocab-rules)))]
       (is (= #{"pa" "pb" "pc"} reached)
           ":calls* includes the zero-hop operation that directly performs the effect"))))
@@ -192,7 +192,7 @@
       (is (= #{"io"}
              (set (cq/q '[:find [?en ...] :in $ ?op
                           :where (path ?op [:cat [:* :calls] :performs] ?effect)
-                                 [?effect :val/name ?en]]
+                                 (is ?effect :fukan.common.vocab.code.effect/Effect) [?effect :val/name ?en]]
                         db qa)))))))
 
 (deftest lens-focus-expands-path-clauses
@@ -200,7 +200,7 @@
     (let [db (build/vars->cozo [#'op-a #'op-b #'op-c])
           focus (lens/focus-nodes db '[(Operation ?n)
                                        (path ?n [:cat [:* :delegates] :performs] ?effect)
-                                       [?effect :val/name "io"]])]
+                                       (is ?effect :fukan.common.vocab.code.effect/Effect) [?effect :val/name "io"]])]
       (is (= #{"comp-a" "comp-b" "comp-c"} (names db focus))
           "delegates* includes the directly effectful operation as the zero-hop case"))))
 
@@ -226,7 +226,7 @@
      :scope ::PathNode
      :offenders [?o]
      :where [(path ?o [:cat [:* :next] :marks] ?mark)
-             [?mark :val/kind "io"]]}))
+             (is ?mark PathMark) [?mark :val/kind "io"]]}))
 
 (deftest laws-expand-path-clauses
   (testing "laws use the same path composition authoring layer as readings"
