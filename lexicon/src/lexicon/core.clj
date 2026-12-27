@@ -37,6 +37,25 @@
                             map, keyed by kind, describing them. Constrains
                             nothing (see `graph`)
 
+   The map itself may carry, as its properties:
+
+     :lexicon/name n        the shape's name, which its keys are qualified in.
+                            Left out, it is read off the id key, or off a
+                            value shape's keys. A named shape needs no id key,
+                            and no key at all: whoever holds its instances
+                            says what tells them apart. It has no parent and
+                            no relation
+     :lexicon/sub g         the shape this one is a kind of: it has `g`'s
+                            attributes too, under `g`'s name, and declares its
+                            own beside them
+     :lexicon/invariants    what holds of its instances, as a behaviour's
+                            invariants are written; carried as written
+     :lexicon/doc           what it is
+
+   A reference of a named shape may name several shapes, `[e f]`, any one of
+   which it holds, or `:lexicon/any`; and may name a value shape, which is how
+   a shape that holds itself is written.
+
    A value shape is the same map with no identity: the map property
    `{:lexicon/value true}` and no id key. Its keys are qualified in one
    namespace, its name, and are attributes of the vocabulary as an entity's
@@ -220,6 +239,83 @@
            (seq embeds) (assoc :embeds embeds))))
       mine (assoc :properties mine))))
 
+(defn- named-shape
+  "The description of the shape `s`, whose properties name it."
+  [s]
+  (let [{n :lexicon/name value :lexicon/value sub :lexicon/sub doc :lexicon/doc
+         invariants :lexicon/invariants :as props} (m/properties s)
+        order   (mapv first (m/children s))
+        strays  (remove #(and (qualified-keyword? %) (= (subs (str n) 1) (namespace %))) order)
+        attrs   (into {} (map (fn [[k p v]] [k (attribute k p v)])) (m/children s))
+        mine    (callers-properties props)]
+    (when-let [bad (seq (remove #{:lexicon/name :lexicon/value :lexicon/sub :lexicon/doc :lexicon/invariants}
+                                (filter #(= "lexicon" (namespace %)) (keys props))))]
+      (fail (str n " takes no property " (vec bad)) {:name n :keys (vec bad)}))
+    (when-not (simple-keyword? n)
+      (fail ":lexicon/name is a keyword its keys can be qualified in" {:name n}))
+    (when (seq strays)
+      (fail (str "the keys of " n " are in its namespace") {:name n :keys (vec strays)}))
+    (when-let [held (seq (filter #(or (= :relation (:kind (attrs %))) (:parent? (attrs %))) order))]
+      (fail (str n " has a parent or a relation, which a named shape does not declare") {:name n :keys (vec held)}))
+    (when-not (or (nil? sub) (keyword? sub))
+      (fail (str n "'s :lexicon/sub names one shape") {:name n :sub sub}))
+    (when-not (or (nil? invariants)
+                  (and (vector? invariants)
+                       (every? #(and (map? %) (keyword? (:name %)) (vector? (:violation %))) invariants)))
+      (fail (str n "'s :lexicon/invariants are maps with a keyword :name and a :violation") {:name n}))
+    (cond-> {:name n :named? true :schema s :attrs attrs :order order}
+      value (assoc :value? true)
+      sub (assoc :sub sub)
+      doc (assoc :doc doc)
+      invariants (assoc :invariants invariants)
+      mine (assoc :properties mine))))
+
+(defn- id-shape
+  "The description of the shape `s` that its keys name: an entity by its id
+   key, a value shape by the namespace they share."
+  [s]
+  (let [order (mapv first (m/children s))
+        attrs (into {} (map (fn [[k p v]] [k (attribute k p v)])) (m/children s))
+        ids (filter #(= "id" (name %)) order)
+        derived (fn [e]
+                  (doseq [k order
+                          d (:derived (attrs k))]
+                    (when-not (contains? attrs d)
+                      (fail (str k " is derived from " d ", which is no attribute of " e) {:key k :from d}))))]
+    (if (value-shape? s)
+      (let [ns (some-> (first order) namespace)
+            v (keyword ns)
+            strays (remove #(= ns (namespace %)) order)
+            unheld (filter #(or (= :relation (:kind (attrs %))) (:parent? (attrs %))) order)]
+        (when-not (true? (:lexicon/value (m/properties s)))
+          (fail ":lexicon/value is true, or is left out" {:form (m/form s)}))
+        (when-not ns
+          (fail "a value shape has at least one key, qualified in its name" {:keys order}))
+        (when (seq strays)
+          (fail (str "a value shape's keys are in its namespace " ns) {:value v :keys (vec strays)}))
+        (when (seq ids)
+          (fail (str "value shape " v " has an id key; what has identity is an entity, declared without :lexicon/value")
+                {:value v :keys (vec ids)}))
+        (when (seq unheld)
+          (fail (str "value shape " v " has a parent or a relation; it is contained by being nested, and nothing refers to it")
+                {:value v :keys (vec unheld)}))
+        (derived v)
+        {:name v :schema s :attrs attrs :order order})
+      (let [id (first ids)]
+        (when-not (and (= 1 (count ids)) (namespace id))
+          (fail "an entity has exactly one qualified key named id; a shape with no identity is marked {:lexicon/value true}"
+                {:ids (vec ids)}))
+        (let [ns (namespace id)
+              e (keyword ns)
+              strays (remove #(= ns (namespace %)) order)
+              parents (filter (comp :parent? attrs) order)]
+          (when (seq strays)
+            (fail (str "an entity's keys are in its namespace " ns) {:entity e :keys (vec strays)}))
+          (when (next parents)
+            (fail (str e " has more than one parent reference") {:entity e :keys (vec parents)}))
+          (derived e)
+          {:name e :id id :schema s :attrs attrs :order order})))))
+
 (defn- shape
   "The description of entity or value shape `schema`: `{:name :schema :attrs
    :order}`, and for an entity its `:id`."
@@ -228,47 +324,15 @@
     (when-not (= :map (m/type s))
       (fail "an entity is a :map schema; a sum-type entity is not supported yet"
             {:form (m/form s)}))
-    (let [order (mapv first (m/children s))
-          attrs (into {} (map (fn [[k p v]] [k (attribute k p v)])) (m/children s))
-          ids (filter #(= "id" (name %)) order)
-          derived (fn [e]
-                    (doseq [k order
-                            d (:derived (attrs k))]
-                      (when-not (contains? attrs d)
-                        (fail (str k " is derived from " d ", which is no attribute of " e) {:key k :from d}))))]
-      (if (value-shape? s)
-        (let [ns (some-> (first order) namespace)
-              v (keyword ns)
-              strays (remove #(= ns (namespace %)) order)
-              unheld (filter #(or (= :relation (:kind (attrs %))) (:parent? (attrs %))) order)]
-          (when-not (true? (:lexicon/value (m/properties s)))
-            (fail ":lexicon/value is true, or is left out" {:form (m/form s)}))
-          (when-not ns
-            (fail "a value shape has at least one key, qualified in its name" {:keys order}))
-          (when (seq strays)
-            (fail (str "a value shape's keys are in its namespace " ns) {:value v :keys (vec strays)}))
-          (when (seq ids)
-            (fail (str "value shape " v " has an id key; what has identity is an entity, declared without :lexicon/value")
-                  {:value v :keys (vec ids)}))
-          (when (seq unheld)
-            (fail (str "value shape " v " has a parent or a relation; it is contained by being nested, and nothing refers to it")
-                  {:value v :keys (vec unheld)}))
-          (derived v)
-          {:name v :schema s :attrs attrs :order order})
-        (let [id (first ids)]
-          (when-not (and (= 1 (count ids)) (namespace id))
-            (fail "an entity has exactly one qualified key named id; a shape with no identity is marked {:lexicon/value true}"
-                  {:ids (vec ids)}))
-          (let [ns (namespace id)
-                e (keyword ns)
-                strays (remove #(= ns (namespace %)) order)
-                parents (filter (comp :parent? attrs) order)]
-            (when (seq strays)
-              (fail (str "an entity's keys are in its namespace " ns) {:entity e :keys (vec strays)}))
-            (when (next parents)
-              (fail (str e " has more than one parent reference") {:entity e :keys (vec parents)}))
-            (derived e)
-            {:name e :id id :schema s :attrs attrs :order order}))))))
+    (if (:lexicon/name (m/properties s))
+      (named-shape s)
+      (id-shape s))))
+
+(defn- identified?
+  "Whether shape `s` is a thing rather than a value: it has an id, or it is
+   named and not marked a value."
+  [s]
+  (boolean (or (:id s) (and (:named? s) (not (:value? s))))))
 
 (defn- relation-target
   [{:keys [join]}]
@@ -314,7 +378,23 @@
                        {}
                        (map shape schemas))
          seen (merge (into {} (mapcat (fn [u] (concat (::entities u) (::values u)))) uses) index)]
-     (doseq [{e :name attrs :attrs} (vals index)
+     (doseq [{:keys [name sub attrs named?]} (vals index)
+             :when named?]
+       (loop [g sub, below #{name}]
+         (when g
+           (when (below g)
+             (fail (str name " is a kind of " g ", which is a kind of it") {:name name :sub g}))
+           (let [gs (or (seen g) (fail (str name " is a kind of " g ", which is not in the vocabulary or one it uses")
+                                       {:name name :sub g}))]
+             (when-let [twice (seq (filter (set (map clojure.core/name (:order gs))) (map clojure.core/name (keys attrs))))]
+               (fail (str name " declares " (vec twice) " again, which it has from " g) {:name name :sub g :keys (vec twice)}))
+             (recur (:sub gs) (conj below g)))))
+       (doseq [a (vals attrs) :when (#{:reference :references} (:kind a))
+               t (if (vector? (:to a)) (:to a) [(:to a)]) :when (not= :lexicon/any t)]
+         (when-not (seen t)
+           (fail (str (:key a) " refers to " t ", which is not in the vocabulary or one it uses") {:key (:key a) :to t}))))
+     (doseq [{e :name attrs :attrs named? :named?} (vals index)
+             :when (not named?)
              a (vals attrs)]
        (case (:kind a)
          (:reference :references)
@@ -322,7 +402,7 @@
            (when-not t
              (fail (str (:key a) " refers to " (:to a) ", which is not in the vocabulary or one it uses")
                    {:key (:key a) :to (:to a)}))
-           (when-not (:id t)
+           (when-not (identified? t)
              (fail (str (:key a) " refers to " (:to a) ", a value shape: it has no identity to refer to and is nested instead")
                    {:key (:key a) :to (:to a)})))
 
@@ -348,8 +428,8 @@
        (fail (str "relations " (mapv :key ks) " both join on " join) {:join join :keys (mapv :key ks)}))
      {::name name
       ::uses (vec uses)
-      ::entities (into {} (filter (comp :id val)) index)
-      ::values (into {} (remove (comp :id val)) index)
+      ::entities (into {} (filter (comp identified? val)) index)
+      ::values (into {} (remove (comp identified? val)) index)
       ::seen seen})))
 
 (defn name-of
@@ -492,6 +572,16 @@
       (contains? a :while) (assoc :while (:while a))
       (:properties a) (assoc :properties (:properties a)))))
 
+(defn describe-shape
+  "One shape read on its own, before any vocabulary holds it: `{:name :value?
+   :sub :doc :invariants :properties :attributes}`, the attributes as
+   `describe` gives them. What it refers to is not looked up, as a shape may
+   be read before the ones it names are."
+  [schema]
+  (let [{:keys [attrs order] :as s} (shape schema)]
+    (-> (select-keys s [:name :value? :sub :doc :invariants :properties])
+        (assoc :attributes (mapv (comp attribute-data attrs) order)))))
+
 (defn describe
   "The whole vocabulary as plain data, for a tool that draws it or checks
    code against it: nothing in it is a schema object, and it prints and
@@ -517,17 +607,22 @@
 
    A reference may add `:card`, `:inverse` and `:while`, its multiplicity.
    Any attribute may add `:properties`, the entry's properties that are
-   neither Lexicon's nor `:optional`: the caller's, as written."
+   neither Lexicon's nor `:optional`: the caller's, as written.
+
+   A named shape (`:lexicon/name`) has a nil `:id`, and adds what it says of
+   itself: `:sub`, `:doc`, `:invariants` and its own `:properties`."
   [vocab]
-  (let [attributes (fn [{:keys [attrs order]}] (mapv (comp attribute-data attrs) order))]
+  (let [attributes (fn [{:keys [attrs order]}] (mapv (comp attribute-data attrs) order))
+        said (fn [s] (when (:named? s) (select-keys s [:sub :doc :invariants :properties])))]
     {:entities (into {}
                      (for [{:keys [name id attrs order] :as e} (vals (entities vocab))]
-                       [name {:id id
-                              :parent (some #(when (:parent? (attrs %)) (:to (attrs %))) order)
-                              :attributes (attributes e)}]))
+                       [name (merge {:id id
+                                     :parent (some #(when (:parent? (attrs %)) (:to (attrs %))) order)
+                                     :attributes (attributes e)}
+                                    (said e))]))
      :values (into {}
                    (for [{:keys [name] :as v} (vals (value-shapes vocab))]
-                     [name {:attributes (attributes v)}]))}))
+                     [name (merge {:attributes (attributes v)} (said v))]))}))
 
 ;; -----------------------------------------------------------------------------
 ;; Views

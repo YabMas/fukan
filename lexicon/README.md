@@ -49,11 +49,13 @@ stored, is not Lexicon's.
    per-field resolver. Lexicon says what the view is; it does not read it.
 5. **Sum types play a role at both levels.** The vocabulary says which kinds
    exist; a view says which kind a use gets. How storage tells kinds apart
-   is not Lexicon's. Only kinds (`:lexicon/kinds`) are built so far.
+   is not Lexicon's. `:lexicon/kinds` names kinds that carry no attributes
+   of their own; a named shape is a kind of another with `:lexicon/sub`.
 6. **No notation of its own.** Malli for shapes, EQL for selections.
    Properties only for
    references, multiplicity, relations, derived attributes, kinds,
-   lifecycles and value shapes; any other property is the caller's.
+   lifecycles, value shapes and what a shape says of itself (its name, its
+   genus, its invariants); any other property is the caller's.
 7. **A condition is carried, never read.** A view may hold a condition (a
    relation's `:where`, a decision). Lexicon keeps it as written. It does
    not check that it is well-formed, and gives it no meaning; whoever
@@ -90,6 +92,10 @@ name, with an id key `<name>/id`:
 | `:lexicon/kinds m` | an entry | a value naming one of a fixed set of kinds, described by `m` |
 | `:lexicon/lifecycle m` | an enumerated entry | how its value moves: `{:initial #{..} :edges {from #{to ..}} :terminal #{..}}` |
 | `:lexicon/value true` | the map | a value shape: no identity, so no id key |
+| `:lexicon/name n` | the map | the shape's name, where no key gives it (see "Named shapes") |
+| `:lexicon/sub g` | a named map | the shape it is a kind of |
+| `:lexicon/invariants [..]` | a named map | what holds of its instances |
+| `:lexicon/doc s` | a named map | what it is |
 
 A lifecycle names only values of its attribute's enumeration, has an
 initial state, and has no edge out of a terminal state. A multiplicity is
@@ -141,7 +147,38 @@ contains any schema, by being nested in the attribute that holds it.
 The vocabulary reads that as `:patron/address` embedding `:address`, and
 checks that the shape nested is the one declared.
 
-A vocabulary is built from an explicit list of both, and checked as a
+### Named shapes
+
+A shape may name itself instead of being named by its keys. It then needs no
+id key, since whoever holds its instances may identify them another way, and
+may have no key at all:
+
+```clojure
+(def Holding
+  [:map {:lexicon/name :stock.Holding}
+   [:stock.Holding/label :string]
+   [:stock.Holding/about {:optional true :lexicon/ref :lexicon/any} :string]])
+
+(def Volume
+  [:map {:lexicon/name :stock.Volume
+         :lexicon/sub :stock.Holding
+         :lexicon/invariants '[{:name :volume/unshelved
+                                :violation [(not [?v :stock.Volume/on _])]}]}
+   [:stock.Volume/on {:lexicon/ref [:stock.Shelf :stock.Box]} [:sequential :string]]])
+```
+
+It may be a kind of another named shape, whose attributes it then has under
+that shape's name and may not declare again. Its references may name several
+shapes, any one of which they hold, or `:lexicon/any`, and may name a value
+shape, which is how a shape that holds itself is written. Its invariants are
+carried as a domain's are. It has no parent and no relation. A view is not yet
+taken of what a shape has from its genus.
+
+`describe-shape` reads one on its own, before the shapes it names exist.
+
+### Vocabularies and views
+
+A vocabulary is built from an explicit list of shapes, and checked as a
 closed graph:
 
 ```clojure
@@ -271,6 +308,7 @@ All of `lexicon.core`:
 | `reach` | the one reference of a shape that reaches another entity's attribute |
 | `graph` | the entities and the references between them |
 | `describe` | the whole vocabulary as plain EDN: every entity and value shape, every attribute with its kind (`:stored`, `:derived`, `:ref`, `:many`), reference targets, parents, embedded value shapes |
+| `describe-shape` | one shape as plain EDN, read on its own |
 | `view`, `view?`, `root-of`, `items-of` | views, and what one selects as a tree |
 | `views` | views by name: a map from a qualified keyword, named for the use that takes the view, to its selection |
 | `describe-view` | what a view reads as plain EDN: its root, every attribute it selects at any depth, the references it crosses, the entities it reaches |

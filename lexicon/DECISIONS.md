@@ -1263,3 +1263,28 @@ language and to what reads it is one change.
 **Supersedes** the "Revisit when" of 2026-12-13 ("verdict, the evaluating
 layer, lives beside the library while it is an experiment"): verdict moves
 neither to a repository of its own nor into the core.
+
+## 2026-12-27: a shape may name itself
+
+**Decision:** a map may carry `:lexicon/name`. A named shape needs no id key,
+may be a kind of another (`:lexicon/sub`), may refer to one of several shapes,
+to any, or to a value shape, and states its own invariants and doc.
+`describe-shape` reads one before the shapes it names exist.
+
+**Why:** fukan declares its structures as Lexicon shapes. What identifies one
+of their instances is the graph it is held in, so an id key would declare an
+attribute nothing has; one of them has an attribute called `id` that is not
+its identity, and four have no attribute. Ten are kinds of another with
+attributes of their own, which `:lexicon/kinds` cannot say. A type grammar
+holds itself, which nesting a form cannot write.
+
+**What does not change:** a shape that does not name itself is read exactly as
+before, and none of the new words is allowed on it.
+
+**Bearing on open questions:** `:lexicon/sub` is one answer to "sum types at
+the entity level", for shapes that name themselves. How a store tells the
+kinds apart, and a view over all of them, stay open.
+
+**Rejected:** giving each such shape an id key, for the reasons above; making
+`:lexicon/kinds` carry attributes, which closes the list of kinds in the shape
+they are kinds of, where fukan needs a kind added with nothing edited.
