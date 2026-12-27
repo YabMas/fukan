@@ -29,6 +29,11 @@
 (deftest a-project-without-the-library-has-no-lexicon-facts
   (is (= {:roots []} (lx/extract-roots ["test/fixtures/inline"]))))
 
+(deftest the-library-s-own-source-declares-nothing
+  (testing "its arities call each other on names, which is no declaration, and is not refused as one"
+    (is (= {:roots []} (lx/extract-roots ["lexicon/src"])))
+    (is (= (roots) (:roots (lx/extract-roots [root "lexicon/src"]))))))
+
 (deftest a-shape-is-what-the-vocabulary-lists
   (testing "the three entities and the value shape are read; the map no vocabulary lists is not"
     (is (= #{"customer" "order" "line"} (named ::lx/Entity)))

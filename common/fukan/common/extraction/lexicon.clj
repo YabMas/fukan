@@ -566,10 +566,14 @@
   (let [sources  (vec (mapcat source-files paths))
         text     (memoize (fn [f] (slurp f)))
         read     (memoize (fn [f] (read-file f)))
-        files    (for [f sources :when (str/includes? (text f) library)]
-                   (or (read f)
-                       (throw (ex-info (str "the Lexicon producer could not read " f)
-                                       {:unreadable (str f)}))))
+        ;; the library's own source declares nothing: a call there is the function calling itself
+        files    (for [f sources
+                       :when (str/includes? (text f) library)
+                       :let  [file (or (read f)
+                                       (throw (ex-info (str "the Lexicon producer could not read " f)
+                                                       {:unreadable (str f)})))]
+                       :when (not= library (str (:ns file)))]
+                   file)
         by-ns    (into {} (map (juxt (comp str :ns) identity)) files)
         ;; a namespace not under `paths` is a resource on the classpath, and marked as one: the
         ;; model holds no namespace node for it, since its code is not extracted
