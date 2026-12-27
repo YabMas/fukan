@@ -53,6 +53,7 @@
 (resource/Resource ^{:name "Pool"} pool {:start "app.db.open/start-pool"})
 (resource/Resource ^{:name "Mail"} mail {:start "app.mail.out/start-mail"})
 (resource/Resource ^{:name "Config"} config {})
+(resource/Registry ^{:name "app.system"} app-system {:registers [pool mail]})
 
 (region/Region ^{:name "Db"}     r-db     {:prefix ["app.db"]})
 (region/Region ^{:name "Post"}   r-post   {:prefix ["app.mail"]})
@@ -61,11 +62,12 @@
 (part/Subdomain ^{:name "Book"}  s-book   {:sits-in r-domain :depth 1 :prefix ["app.domain.book"] :resources [pool]})
 (part/Subdomain ^{:name "Hello"} s-hello  {:sits-in r-domain :depth 1 :prefix ["app.domain.hello"] :resources [mail]})
 
-(def ^:private design [#'pool #'mail #'config #'r-db #'r-post #'r-domain #'r-web #'s-book #'s-hello])
+(def ^:private design [#'pool #'mail #'config #'app-system #'r-db #'r-post #'r-domain #'r-web #'s-book #'s-hello])
 
 (def ^:private laws
   [:resource/not-allowed :resource/not-handed :resource/not-lent
-   :resource/no-such-function :resource/started-by-hand :resource/one-name-for-two])
+   :resource/no-such-function :resource/started-by-hand :resource/one-name-for-two
+   :resource/not-registered :system/holds-more :system/unpacked-elsewhere])
 
 (defn- built
   "The model of the code and the design, less the vars `without`, and with those of `more`."
@@ -139,6 +141,25 @@
 (deftest nobody-starts-a-resource-but-the-runner
   (is (= #{["app.mail.own" "Mail" "own"]} (found (built [] #'own #'ns-own) :resource/started-by-hand))
       "the area that owns it included"))
+
+;; ── the system that hands them out ───────────────────────────────────────────
+
+(resource/Registry ^{:name "app.system"} mail-only {:registers [mail] :also "defn helper"})
+(clj-op/Fn ^{:name "pooled"} pooled {:signature [:=> [:cat Pool] :any]})
+(clj-module/Ns ^{:name "app.web.pooled"} ns-pooled {:child [pooled]})
+
+(deftest only-what-a-system-registers-is-handed-out
+  (let [db (built [#'app-system] #'mail-only #'pooled #'ns-pooled)]
+    (is (= #{["Book" "Pool"]} (found db :resource/not-registered)) "an area waits for what never comes")
+    (is (= #{["app.web.pooled" "Pool" "pooled"]} (found db :resource/not-allowed)) "nor may the injecting area have it")
+    (is (= #{["app.system" "defn helper"]} (found db :system/holds-more))))
+  (is (= #{} (found (built [] #'pooled #'ns-pooled) :resource/not-allowed)) "registered, it may"))
+
+(resource/Unpacking ^{:name "u1"} at-the-edge {:in "app.web.page"})
+(resource/Unpacking ^{:name "u2"} inside {:in "app.domain.book"})
+
+(deftest a-system-is-taken-apart-at-the-edge
+  (is (= #{["app.domain.book"]} (found (built [] #'at-the-edge #'inside) :system/unpacked-elsewhere))))
 
 ;; ── what a project adds of its own ───────────────────────────────────────────
 ;; Code on its way there still reads a resource from a variable. fukan has no word for that and leaves the

@@ -3,7 +3,8 @@
    which a second system in the same process would have its own: a connection pool, an object store, the
    client of an outside service, a cache.
 
-   A project defines one in its source, with the library `fukan.resource`, and a design refers to the var
+   A project defines one in its source, with the library `fukan.resource`, in the area that starts it. A
+   `Registry` gathers those it hands out, for code that may not reach that area. A design refers to the var
    of that definition. So the name an area lists under `:resources`, the name a signature takes, and what
    the running code starts are one definition (`fukan.common.extraction.resource` reads it).
 
@@ -40,3 +41,13 @@
   {:start [:? FnName]
    :stop [:? FnName]}
   (sub Nameable))
+
+(defstructure Registry
+  "What a running system hands out: the resources one namespace registers, with `fukan.system/register`. A
+   resource nobody registers stays between its area and whoever starts the system."
+  {:registers [:* Resource]
+   :also      [:? :string]})            ; the first form of the namespace that registers nothing
+
+(defstructure Unpacking
+  "The code of one namespace takes resources out of a running system, with `fukan.system/part`."
+  {:in :string})                        ; the namespace

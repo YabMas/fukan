@@ -607,7 +607,9 @@
 ;; 2026-12-27 (what a decider emits and writes): `Event`, `StatePath`, `Fold` and
 ;; `AdapterDerived` (`fukan.common.extraction.lexicon.decider`). Terms 506→531, none removed:
 ;; each sort's kind rule, and each reference slot's rule and closure.
-(def ^:private golden-terms {:count 531 :hash 371625502})
+;; 2026-12-27 (what a system hands out): `Registry` and `Unpacking`. Terms 531→536: their kind rules, and
+;; the slot rule of `:registers` with its closure pair.
+(def ^:private golden-terms {:count 536 :hash -1981892249})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
@@ -668,7 +670,9 @@
 ;; 2026-12-27 (what a decider emits and writes): laws 272→285, all generated: the type and
 ;; cardinality checks of the four new sorts' slots. No law reads them: the paths a fold writes are
 ;; read in part, so what they leave out is a reading (`decider/reading`), not a finding.
-(def ^:private golden-laws  {:count 285 :hash 995689983})
+;; 2026-12-27 (what a system hands out): laws 285→292, three authored (`:resource/not-registered`,
+;; `:system/holds-more`, `:system/unpacked-elsewhere`) and the generated checks of the new slots.
+(def ^:private golden-laws  {:count 292 :hash -383794130})
 
 (deftest terms-are-stable
   (let [terms (normalized-terms)]

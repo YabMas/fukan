@@ -1,8 +1,8 @@
 (ns shop.db
   (:require [malli.experimental :as mx]
-            [shop.resources :refer [Config Conn Database PrimaryPool]]))
+            [shop.db.resource :refer [Conn Database PrimaryPool]]))
 
-(mx/defn start-pool :- PrimaryPool [config :- Config] {:rows (:rows config) :open? (atom true)})
+(mx/defn start-pool :- PrimaryPool [settings :- [:map [:rows :map]]] {:rows (:rows settings) :open? (atom true)})
 
 (mx/defn close-pool [pool :- PrimaryPool] (reset! (:open? pool) false))
 

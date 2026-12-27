@@ -409,6 +409,11 @@ SPECIALIZED vocabulary + its mechanism together, not scattered into general voca
   producer keys an instance `ns/Name`. What a resource needs, whose it is and what it lends are read
   off signatures, never declared. A signature names a type by its simple name, so two resources may
   not share one (`:resource/one-name-for-two`).
+  The library's second namespace, `fukan.system`, is a running system. `(system/register db/Database)`
+  defines `Database` where it stands as the same resource, and a namespace of such forms is one
+  `Registry`: what the system hands out, for code with no edge to the area that defines it.
+  `system/part` takes a resource out of a running system, and a namespace that names it is one
+  `Unpacking`. `system/component` says how one is started, and where its settings come from.
   `:resources` is a slot of `Area` (`vocab/code/region.clj`), which `Region` and the parts are `(sub Area)`
   of. A project's own kind of area takes it the same way.
   The laws are in `common/fukan/common/vocab/code/part.clj`. `owns-resource` and `uses-resource` are

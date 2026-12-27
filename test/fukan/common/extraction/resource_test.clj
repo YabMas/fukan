@@ -10,22 +10,26 @@
             [fukan.cozo.build :as build]
             [fukan.cozo.law :as law]
             [fukan.infra.model]
-            [fukan.resource :as r]))
+            [fukan.resource :as r]
+            [fukan.system :as system]))
 
 (def ^:private root "test/fixtures/resource")
 
-(doseq [n ["resources" "db" "mail"]]
+(doseq [n ["db/resource" "mail/resource" "system" "db" "mail"]]
   (load-file (str root "/shop/" n ".clj")))
 
-(defn- defined [resource-name] @(ns-resolve 'shop.resources resource-name))
+(def ^:private home '{PrimaryPool shop.db.resource, Database shop.db.resource, Mailer shop.mail.resource})
+(defn- defined "Where its area defines it." [n] @(ns-resolve (home n) n))
+(defn- offered "Where the system hands it out." [n] @(ns-resolve 'shop.system n))
 
 ;; ── the design, on the very vars the shop defines ────────────────────────────
 
 (region/Region ^{:name "Db"} r-db {:prefix ["shop.db"]})
 (region/Region ^{:name "Mail"} r-mail {:prefix ["shop.mail"]})
+(region/Region ^{:name "Web"} r-web {:prefix ["shop.web"] :injects true})
 (eval '(do (require '[fukan.common.vocab.code.part])
            (fukan.common.vocab.code.part/Subdomain ^{:name "Book"} s-book
-             {:depth 1 :prefix ["shop.book"] :resources [shop.resources/Database]})))
+             {:depth 1 :prefix ["shop.book"] :resources [shop.db.resource/Database]})))
 
 (def ^:private db
   (delay (build/model->cozo ['fukan.common.extraction.resource-test]
@@ -35,7 +39,8 @@
 (defn- found [k] (set (law/violation-rows @db k)))
 
 (deftest the-definitions-are-read-from-the-source
-  (is (= #{"shop.resources/Config" "shop.resources/PrimaryPool" "shop.resources/Database" "shop.resources/Mailer"}
+  (is (= #{"shop.db.resource/PrimaryPool" "shop.db.resource/Database" "shop.mail.resource/Mailer"
+           "registry shop.system" "unpacking shop.web" "unpacking shop.book"}
          (set (map first (:roots (rx/extract-roots [root]))))))
   (is (= {:roots []} (rx/extract-roots ["test/fixtures/inline"])) "none where the library is not used"))
 
@@ -44,7 +49,9 @@
   (is (= #{["shop.book" "Database" "unhanded" "view"]} (found :resource/not-handed)))
   (testing "that a connection is lent is read off `shop.db/query`"
     (is (= #{["shop.book" "Database" "stray" "row"]} (found :resource/not-lent))))
-  (doseq [k [:resource/not-allowed :resource/no-such-function :resource/one-name-for-two]]
+  (testing "that a system is taken apart in an area that injects nothing"
+    (is (= #{["shop.book"]} (found :system/unpacked-elsewhere))))
+  (doseq [k [:resource/not-registered :system/holds-more :resource/not-allowed :resource/no-such-function :resource/one-name-for-two]]
     (is (= #{} (found k)) (str k))))
 
 (deftest a-definition-that-cannot-be-read-throws
@@ -58,31 +65,46 @@
 
 ;; ── the same definitions, running ────────────────────────────────────────────
 
-(defn- system [config]
-  (reduce (fn [running resource]
-            (let [{:keys [id needs start]} (r/component (defined resource))]
+(defn- component [n]
+  (case n
+    PrimaryPool (system/component (defined n) :config :db)
+    Mailer      (system/component (offered n) :config :mailer)
+    Database    (system/component (offered n))))
+
+(defn- run [config]
+  (reduce (fn [running n]
+            (let [{:keys [id needs start]} (component n)]
               (assoc running id (apply start (map running needs)))))
-          {(r/id (defined 'Config)) config}
+          {:config config}
           '[PrimaryPool Database Mailer]))
 
 (deftest a-resource-is-started-from-what-its-start-function-takes
   (is (= [[:primary-pool [:config]] [:database [:primary-pool]] [:mailer [:config]]]
-         (map (comp (juxt :id :needs) r/component defined) '[PrimaryPool Database Mailer])))
-  (let [a (system {:rows {5 "A"}}), b (system {:rows {5 "B"}})
+         (map (comp (juxt :id :needs) component) '[PrimaryPool Database Mailer])))
+  (let [a (run {:db {:rows {5 "A"}}}), b (run {:db {:rows {5 "B"}}})
         query (ns-resolve 'shop.db 'query)]
-    (is (= ["A" "B"] (for [s [a b]] (query (r/part s (defined 'Database)) #(get (:rows %) 5)))))
-    ((:stop (r/component (defined 'PrimaryPool))) (:primary-pool a))
+    (is (= ["A" "B"] (for [s [a b]] (query (system/part s (offered 'Database)) #(get (:rows %) 5)))))
+    ((:stop (component 'PrimaryPool)) (:primary-pool a))
     (is (= [false true] (map (comp deref :open? :primary-pool) [a b])))))
 
 (deftest what-is-no-such-resource-is-refused
-  (testing "a value the start function should not have made, without printing it"
-    (let [e (try (system {:rows {} :mailer {:send! "secret"}}) (catch Exception e e))]
-      (is (re-find #"no :mailer" (ex-message e)))
-      (is (not (re-find #"secret" (pr-str (ex-data e)))))))
-  (testing "one that is given, not started"
-    (is (thrown-with-msg? Exception #"given to a system" (r/component (defined 'Config))))))
+  (testing "a value the start function should not have made, and settings it does not take, unprinted"
+    (doseq [[config said] [[{:db {:rows {}} :mailer {:send! "secret"}} #"no :mailer"]
+                           [{:db {:rows "secret"}} #"settings of :primary-pool"]]]
+      (let [e (try (run config) (catch Exception e e))]
+        (is (re-find said (ex-message e)))
+        (is (not (re-find #"secret" (pr-str (ex-data e))))))))
+  (testing "settings nobody gives, or nobody takes"
+    (is (thrown-with-msg? Exception #"nothing says where" (system/component (defined 'PrimaryPool))))
+    (is (thrown-with-msg? Exception #"takes no settings" (system/component (defined 'Database) :config :db)))))
+
+(deftest a-registered-resource-is-the-same-one
+  (is (= (r/id (defined 'Database)) (r/id (offered 'Database))))
+  (is (thrown-with-msg? Exception #"Not a Resource" (system/registered [:map]))))
 
 (deftest a-part-a-system-has-not-is-refused
-  (is (nil? (r/part {:mailer nil} (defined 'Mailer))) "a system may run without a mailer, and says so")
-  (is (thrown-with-msg? Exception #"no :mailer" (r/part {} (defined 'Mailer))))
-  (is (thrown-with-msg? Exception #"no :database" (r/part {:database nil} (defined 'Database)))))
+  (is (nil? (system/part {:mailer nil} (offered 'Mailer))) "a system may run without a mailer, and says so")
+  (is (thrown-with-msg? Exception #"no :mailer" (system/part {} (offered 'Mailer))))
+  (is (thrown-with-msg? Exception #"no :database" (system/part {:database nil} (offered 'Database))))
+  (is (thrown-with-msg? Exception #"not registered" (system/part {:primary-pool {:rows {}}} (defined 'PrimaryPool)))
+      "what nobody registers is not handed out, even where the system has it"))

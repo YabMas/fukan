@@ -59,7 +59,9 @@
    fukan.common.vocab.code.region/NsPrefix hooks.fukan.structure/instance
    fukan.common.vocab.code.region/Region hooks.fukan.structure/instance
    fukan.common.vocab.code.resource/FnName hooks.fukan.structure/instance
+   fukan.common.vocab.code.resource/Registry hooks.fukan.structure/instance
    fukan.common.vocab.code.resource/Resource hooks.fukan.structure/instance
+   fukan.common.vocab.code.resource/Unpacking hooks.fukan.structure/instance
    fukan.common.vocab.code.stratum/Stratum hooks.fukan.structure/instance
    fukan.common.vocab.code.subsystem/Subsystem hooks.fukan.structure/instance
    fukan.common.vocab.code.variable/Variable hooks.fukan.structure/instance

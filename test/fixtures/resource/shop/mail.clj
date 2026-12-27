@@ -1,5 +1,5 @@
 (ns shop.mail
   (:require [malli.experimental :as mx]
-            [shop.resources :as resources]))
+            [shop.mail.resource :as resource]))
 
-(mx/defn start :- resources/Mailer [config :- resources/Config] (:mailer config))
+(mx/defn start :- resource/Mailer [settings :- :any] settings)
