@@ -312,6 +312,7 @@ All of `lexicon.core`:
 | `view`, `view?`, `root-of`, `items-of` | views, and what one selects as a tree |
 | `views` | views by name: a map from a qualified keyword, named for the use that takes the view, to its selection |
 | `describe-view` | what a view reads as plain EDN: its root, every attribute it selects at any depth, the references it crosses, the entities it reaches |
+| `query` | a query that belongs to no entity, checked: the relation it defines, or an open one its `:sub`s fill |
 | `domain` | the checked domain of a vocabulary: behaviour beside its entities, actors, scenarios |
 | `vocabulary-of`, `describe-domain` | a domain's vocabulary, and the whole domain as plain data, each declaration with the entity it is beside |
 

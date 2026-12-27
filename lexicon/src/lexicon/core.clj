@@ -920,6 +920,41 @@
                [{:problem :unknown-input-domain :at where :input k :domain d}])]
        p))))
 
+(defn query
+  "A query that belongs to no entity, checked and returned as written:
+
+     {:name sym :params [?v ..] :where clauses | :cases [{:where clauses} ..]
+      :sub sym :doc s}
+
+   It is what a domain's query is (see `domain`), beside no behaviour: a
+   relation a vocabulary defines over whatever holds it. One with several
+   `:cases` has the rows of each, and a case needs no name. `:sub` names
+   another query, every one of whose rows a row of this one is. A query with
+   no `:where` and no `:cases` declares its word and leaves open what its rows
+   are: those of the queries that are `:sub` of it, and whatever else its
+   holder gives it. Only such a one may leave `:params` out. Any other key is
+   the caller's. What it names is not looked up, and its conditions are carried
+   unread. Throws, with the problems under `:problems`, for one not of this
+   shape."
+  [q]
+  (let [cases? (fn [cs] (and (vector? cs) (seq cs) (every? #(and (map? %) (clauses? (:where %))) cs)))
+        body?  (or (contains? q :where) (contains? q :cases))
+        problems (vec (concat
+                       (shape-problems [:query (:name q)] q
+                                       {:name [symbol? "a symbol"]}
+                                       {:params [#(and (vector? %) (every? lvar? %)) "[?var ..]"]
+                                        :where  [clauses? "clauses"]
+                                        :cases  [cases? "[{:where clauses} ..]"]
+                                        :sub    [symbol? "the symbol naming a query"]
+                                        :doc    [string? "a string"]})
+                       (when (and (contains? q :where) (contains? q :cases))
+                         [{:problem :query-where-or-cases :at [:query (:name q)]}])
+                       (when (and body? (not (contains? q :params)))
+                         [{:problem :query-without-params :at [:query (:name q)]}])))]
+    (when (seq problems)
+      (fail (str "query " (:name q) " is not declared: " (pr-str (first problems))) {:problems problems}))
+    q))
+
 (defn- lifecycle-of [vocab a] (:lifecycle (attribute-of vocab a)))
 
 (defn- states [x] (if (set? x) x #{x}))

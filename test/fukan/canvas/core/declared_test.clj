@@ -5,7 +5,7 @@
             [clojure.java.shell :as shell]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
-            [fukan.canvas.core.structure :as s :refer [defstructure]]
+            [fukan.canvas.core.structure :as s :refer [defrelation defstructure]]
             [fukan.common]
             [lexicon.core :as lexicon]))
 
@@ -40,6 +40,39 @@
     (is (= [:label :about :on :state] (mapv :rel (:slots (s/structure-by-tag ::Volume)))))
     (is (= [:on :state] (mapv :rel (s/authored-slots (s/structure-by-tag ::Volume)))))))
 
+(defn- refusal [form]
+  (binding [*ns* (the-ns 'fukan.canvas.core.declared-test)]
+    (try (eval form) nil
+         (catch Throwable t (str/join "\n" (map ex-message (take-while some? (iterate ex-cause t))))))))
+
+(defrelation :declared-near "Test: one beside another; left open.")
+(defrelation :declared-reaches "Test: one after another."
+  (:sub :declared-near)
+  [?a ?b] [(on ?a ?b)] [(on ?a ?m) (declared-reaches ?m ?b)])
+(defrelation :declared-held "Test: how many a shelf holds." [?s (count ?v)] [(on ?v ?s)])
+(defrelation :declared-either "Test: defined by an expression." (:eq [:alt :on :about]))
+
+(deftest a-relation-is-held-as-its-query
+  (testing "an open one says its name alone; one that feeds it, that it is :sub of it"
+    (is (= '{:name declared-near :doc "Test: one beside another; left open." :fukan/ns "fukan.canvas.core.declared-test"}
+           (s/declaration-of :declared-near)))
+    (is (= '{:name  declared-reaches :doc "Test: one after another." :fukan/ns "fukan.canvas.core.declared-test"
+             :sub   declared-near :params [?a ?b]
+             :cases [{:where [(on ?a ?b)]} {:where [(on ?a ?m) (declared-reaches ?m ?b)]}]}
+           (s/declaration-of :declared-reaches))))
+  (testing "a head that aggregates and an expression over relations are fukan's, in its own keys"
+    (is (= '{:params [?s ?v] :where [(on ?v ?s)] :fukan/aggregates {1 count}}
+           (select-keys (s/declaration-of :declared-held) [:params :where :fukan/aggregates])))
+    (is (= '[?s (count ?v)] (:head (:derived-rule (s/structure-by-tag :declared-held)))))
+    (is (= {:incl :eq :expr [:alt :on :about]} (:fukan/inclusion (s/declaration-of :declared-either)))))
+  (testing "every registered declaration is plain data Lexicon reads"
+    (doseq [{:keys [tag]} (s/all-structures) :let [d (s/declaration-of tag)]]
+      (is (if (map? d) (lexicon/query d) (lexicon/describe-shape d)) (str tag)))))
+
+(deftest a-derived-relation-has-a-body
+  (is (re-find #"declared-hollow: a derived relation has a body"
+               (str (refusal '(fukan.canvas.core.structure/defrelation :declared-hollow "d" [?a ?b]))))))
+
 (deftest the-shapes-of-the-shipped-vocabularies-are-one-lexicon-vocabulary
   (let [shapes (for [{:keys [tag]} (s/all-structures)
                      :when (some-> (namespace tag) (str/starts-with? "fukan.common"))]
@@ -52,11 +85,6 @@
     (is (< 40 (count shapes)))
     (is (lexicon/vocabulary shapes) "every shape one names is there")
     (is (= shapes (edn/read-string (pr-str shapes))) "and they are plain data")))
-
-(defn- refusal [form]
-  (binding [*ns* (the-ns 'fukan.canvas.core.declared-test)]
-    (try (eval form) nil
-         (catch Throwable t (str/join "\n" (map ex-message (take-while some? (iterate ex-cause t))))))))
 
 (deftest a-sort-name-with-a-dot-is-refused
   (testing "a shape's name is read back by its last dot, so one in a sort's own name would name another"

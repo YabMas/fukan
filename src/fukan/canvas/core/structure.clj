@@ -47,8 +47,8 @@
 ;; ── structure registry (vocabulary as data: slots + laws, no family/payload) ──
 
 (defonce ^{:private true :fukan/state "the structure registry — the vocabulary itself, the input every vocabulary-scope cache keys on"} structures
-  ;; tag → `{:declared … :read …}`: the Lexicon shape a sort declares, and the definition read from
-  ;; it once, which nothing else writes. A relation element is held as `:read` alone.
+  ;; tag → `{:declared … :read …}`: the Lexicon shape of a sort or query of a relation, and the
+  ;; definition read from it once, which nothing else writes.
   (atom {}))
 
 (defn ^:export ^{:malli/schema [:=> [:cat :any] :any]}
@@ -99,8 +99,8 @@
   structure-by-tag [tag] (let [held @structures] (some->> (get held tag) (effective held))))
 (defn ^{:malli/schema [:=> [:cat :keyword] :any]}
   declaration-of
-  "The Lexicon declaration registered under `tag`, as data: the one thing `structure-by-tag` is read
-   from. nil for a relation element."
+  "The Lexicon declaration registered under `tag`, a sort's shape or a relation's query, as data: the
+   one thing `structure-by-tag` is read from."
   [tag] (:declared (get @structures tag)))
 
 ;; ── the vocabulary generation ────────────────────────────────────────────────
@@ -150,20 +150,18 @@
                         {:structure (:tag sdef) :key (:key law) :held-by tag}))))))
 
 (defn ^:export register-structure!
-  "Register `declaration`: a sort's Lexicon shape, beside the definition read from it, which is what
-   every reader is given; or a relation element. A structure's tag is QUALIFIED (identity =
-   defining ns + name), so structures sharing a short name coexist. A RELATION element's tag is UNQUALIFIED — its
-   datalog rule name is global — so its NAME is global presentation identity: re-declaring the same relation
+  "Register `declaration`, a sort's Lexicon shape or a relation's query, beside the definition read
+   from it, which is what every reader is given. A structure's tag is QUALIFIED (identity =
+   defining ns + name), so structures sharing a short name coexist. A RELATION element's tag is
+   UNQUALIFIED — its datalog rule name is global — so its NAME is global presentation identity: re-declaring the same relation
    tag from a DIFFERENT namespace would silently replace the first declaration (the registry keys
    by tag) and every law over the name would read only the survivor. That collision THROWS here,
    at declaration — the registry is the only place the first declaration still exists to compare
    against. Same-namespace re-registration (a REPL reload) replaces as before."
   [declaration]
-  (let [shape? (vector? declaration)
-        sdef   (cond-> declaration shape? declared/read-shape)
-        tag    (:tag sdef)]
+  (let [{:keys [tag] :as sdef} (declared/read-declaration declaration)]
     (check-law-keys! sdef)
-    (when-not shape?
+    (when-not (namespace tag)
       (when-let [prior (:read (get @structures tag))]
         (when (not= (:ns prior) (:ns sdef))
           (throw (ex-info (str "relation " (:tag sdef) " is already declared by " (:ns prior)
@@ -171,9 +169,7 @@
                                (:ns sdef) " would silently shadow it. Rename one of the two.")
                           {:tag (:tag sdef) :declared-by (:ns prior) :redeclared-by (:ns sdef)})))))
     (swap! structures assoc tag
-           (if shape?
-             {:declared declaration :read (if (:sub sdef) sdef (with-ancestry {} sdef))}
-             {:read sdef}))
+           {:declared declaration :read (if (:sub sdef) sdef (with-ancestry {} sdef))})
     (let [{:keys [statement? slots]} (structure-by-tag tag)]
       (swap! sub/statement-sorts (if statement? conj disj) tag)
       (swap! sub/undigested-slots
@@ -1068,38 +1064,38 @@
         (merged scope
                 {:offenders '[?x]
                  :violation (conj (into (qualifier-clauses '?x whenm) (exemption-clauses '?x unlessm))
-                              (list 'not-join '[?x] ['?r :rel/from '?x] ['?r :rel/kind rel]))}))
+                                  (list 'not-join '[?x] ['?r :rel/from '?x] ['?r :rel/kind rel]))}))
       has-any
       (merged nil
               {:offenders '[?x]
                ;; ?x has NONE of the rels = no outgoing edge for each, conjoined
                :violation (mapv (fn [rel] (list 'not-join '[?x] ['?r :rel/from '?x] ['?r :rel/kind rel]))
-                            args)})
+                                args)})
       matched-by
       (let [[rel & opts] args
             {whenm :when unlessm :unless scope :scope from :from} (kvs opts)]
         (merged scope
                 {:offenders '[?x]
                  :violation (conj (into (qualifier-clauses '?x whenm) (exemption-clauses '?x unlessm))
-                              (apply list 'not-join '[?x]
-                                     (concat (when from [['?c :structure/of (resolve-struct-tag from)]])
-                                             [['?r :rel/from '?c] ['?r :rel/kind rel] ['?r :rel/to '?x]])))}))
+                                  (apply list 'not-join '[?x]
+                                         (concat (when from [['?c :structure/of (resolve-struct-tag from)]])
+                                                 [['?r :rel/from '?c] ['?r :rel/kind rel] ['?r :rel/to '?x]])))}))
       target
       (let [[rel whenm] args
             to          (:target (some #(when (= rel (:rel %)) %) slots))]
         (merged nil
                 {:offenders '[?x]
                  :violation [['?r :rel/from '?x] ['?r :rel/kind rel] ['?r :rel/to '?t]
-                         (apply list 'not-join '[?t]
-                                (cond->> (qualifier-clauses '?t whenm)
-                                  (and (map? whenm) (structure-by-tag to)) (cons (list 'is '?t to))))]}))
+                             (apply list 'not-join '[?t]
+                                    (cond->> (qualifier-clauses '?t whenm)
+                                      (and (map? whenm) (structure-by-tag to)) (cons (list 'is '?t to))))]}))
       at-most-one
       (let [[rel] args]
         (merged nil
                 {:offenders '[?x]
                  :violation [['?r1 :rel/kind rel] ['?r1 :rel/to '?x] ['?r1 :rel/from '?a]
-                         ['?r2 :rel/kind rel] ['?r2 :rel/to '?x] ['?r2 :rel/from '?b]
-                         '[(not= ?a ?b)]]}))
+                             ['?r2 :rel/kind rel] ['?r2 :rel/to '?x] ['?r2 :rel/from '?b]
+                             '[(not= ?a ?b)]]}))
       (throw (ex-info (str "unknown law combinator " op " — expected has, has-any, "
                            "matched-by, target, or at-most-one")
                       {:form form})))))
@@ -1497,7 +1493,7 @@
         ;; `^:statement`; a species of one is one by its genus
         statement? (boolean (:statement (meta sname)))
         attributes (mapv (fn [[rel v]] (parse-slot-entry tag rel v)) (first (filter map? body)))
-        own     (:slots (declared/read-shape (declared/shape tag nil attributes)))
+        own     (:slots (declared/read-declaration (declared/shape tag nil attributes)))
         ;; the walk that resolves the inheritance is also the one that refuses a cycle
         inherited (when sub (inherited-slots tag sub))
         _       (doseq [sl own]
@@ -1550,7 +1546,7 @@
                                     :fukan/reader       reader
                                     :fukan/syntax       syntax}
                               attributes)
-        _      (check-attributes! (with-ancestry @structures (declared/read-shape shape)))]
+        _      (check-attributes! (with-ancestry @structures (declared/read-declaration shape)))]
     `(do
        (register-structure! '~shape)
        ~(cond
@@ -1569,13 +1565,13 @@
                                         {:tag ~tag :args args#}))))))))
 
 (defn- rule-bodies
-  "A derived relation's authored `wheres` as the quoted bodies its declaration holds, their sorts
+  "A derived relation's authored `wheres` as the bodies its declaration holds, their sorts
    resolved here and each slot they read checked to say whose it is."
   [wheres]
   (mapv (fn [where]
           (let [body (resolve-sorts (unquote-lit where))]
             (attribute/resolve-clauses structure-by-tag body)
-            (list 'quote body)))
+            body))
         wheres))
 
 (defmacro defrelation
@@ -1635,12 +1631,18 @@
    `{:isa …}`/`{:transitive true}` character map and `defrelation-coproduct` are retired — the
    inclusion form states both."
   [rtag docstring & body]
-  (let [tag  (keyword (name rtag))
-        ;; `:ns` records the DECLARING namespace: a relation's tag is unqualified (its rule name is
+  (let [tag     (keyword (name rtag))
+        f       (first body)
+        ;; the DECLARING namespace goes with it: a relation's tag is unqualified (its rule name is
         ;; global), so the tag alone cannot say which vocabulary owns it — and anything scoping by tag
         ;; namespace (the declarations golden) would silently skip every relation element.
-        base {:tag tag :doc docstring :ns (str *ns*) :slots [] :laws [] :relation-element true}
-        f    (first body)]
+        emit    (fn [inclusion rule]
+                  `(register-structure! '~(declared/relation tag docstring (str *ns*) inclusion rule)))
+        rule    (fn [[head & wheres]]
+                  (when (empty? wheres)
+                    (throw (ex-info (str "defrelation " tag ": a derived relation has a body — a clause vector "
+                                         "after its head") {:tag tag :form body})))
+                  {:head (unquote-lit head) :bodies (rule-bodies wheres)})]
     (cond
       (map? f)
       (throw (ex-info (str "defrelation " tag ": the character map is retired — state the relation as "
@@ -1648,19 +1650,14 @@
                            "are the compiler's — R+ works wherever it is referenced)")
                       {:tag tag :form f}))
       (empty? body)
-      `(register-structure! ~base)
+      (emit nil nil)
       ;; a derived relation feeding an open head: `(:sub H) [head] body…`
       (and (seq? f) (= :sub (first f)) (vector? (second body)))
-      (let [[_ h] f
-            [head & wheres] (rest body)]
+      (let [[_ h] f]
         (when-not (keyword? h)
           (throw (ex-info (str "defrelation " tag ": a derived relation feeds an open head named by "
                                "a relation ATOM, not " (pr-str h)) {:tag tag :form f})))
-        `(register-structure! ~(assoc base
-                                      :relation-incl {:incl :sub :expr (list 'quote h)}
-                                      :derived-rule
-                                      {:head   (list 'quote (unquote-lit head))
-                                       :bodies (rule-bodies wheres)})))
+        (emit {:incl :sub :expr h} (rule (rest body))))
       (and (seq? f) (keyword? (first f)))
       (let [[incl expr] f
             expr (unquote-lit expr)]
@@ -1675,15 +1672,9 @@
                                  "into a compound expression is a constraint — state it at the "
                                  "correspondence seam or as a law") {:tag tag :expr expr})))
           (incl-rule-bodies tag expr))
-        `(register-structure! ~(assoc base :relation-incl
-                                      {:incl incl :expr (list 'quote expr)})))
+        (emit {:incl incl :expr expr} nil))
       :else
-      (let [[head & wheres] body]
-        `(register-structure! ~(assoc base :derived-rule
-                                      {:head   (list 'quote (unquote-lit head))
-                                       ;; one body → one rule; MULTIPLE bodies → multiple rules with the
-                                       ;; same head (a RECURSIVE relation: a base clause + a step clause).
-                                       :bodies (rule-bodies wheres)}))))))
+      (emit nil (rule body)))))
 
 ;; ── laws: slot-derived + free, run over a db ─────────────────────────────────
 

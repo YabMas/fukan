@@ -1288,3 +1288,19 @@ kinds apart, and a view over all of them, stay open.
 **Rejected:** giving each such shape an id key, for the reasons above; making
 `:lexicon/kinds` carry attributes, which closes the list of kinds in the shape
 they are kinds of, where fukan needs a kind added with nothing edited.
+
+## 2026-12-27: a query may belong to no entity
+
+**Decision:** `query` checks a query on its own, spelled as a domain's is. It
+may be `:sub` of another, whose rows then include its own, and may leave its
+body out, which declares a word and leaves its rows open.
+
+**Why:** a vocabulary fukan declares its structures in also defines relations
+over them, some 170, and none is one entity's. They are queries in every other
+way. A project's own vocabulary adds a case to a relation another one left
+open by a query that is `:sub` of it, with nothing there edited.
+
+**Not taken in:** a head that counts or sums, which three of fukan's relations
+have, and a relation defined by a path expression over others, which one has.
+Verdict evaluates neither and no domain asks for one, so fukan carries both in
+keys of its own.

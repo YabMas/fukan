@@ -68,3 +68,14 @@
                                              [:stock.Map/on {:lexicon/ref :stock.Shelf :lexicon/parent true} :string]])))
   (is (thrown-with-msg? Exception #"takes no property"
                         (sut/describe-shape [:map {:lexicon/name :stock.Map :lexicon/kind :x}]))))
+
+(deftest a-query-may-belong-to-no-entity
+  (let [reaches '{:name reaches :params [?a ?b] :doc "one after another" :sub near
+                  :cases [{:where [(next ?a ?b)]} {:where [(next ?a ?m) (reaches ?m ?b)]}] :own/note 1}]
+    (is (= reaches (sut/query reaches)) "carried as written")
+    (is (= '{:name near} (sut/query '{:name near})) "one with no body leaves its rows open"))
+  (testing "one not of its shape is refused, naming it"
+    (doseq [q ['{:params [?a] :where []} '{:name q :where [(p ?a)]} '{:name q :params [a] :where []}
+               '{:name q :params [?a] :where [] :cases [{:where []}]} '{:name q :params [?a] :cases []}
+               '{:name q :sub :near}]]
+      (is (thrown-with-msg? Exception #"is not declared" (sut/query q)) (pr-str q)))))

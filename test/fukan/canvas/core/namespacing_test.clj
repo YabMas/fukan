@@ -151,11 +151,11 @@
             relation from a DIFFERENT namespace throws at registration (the registry keys by tag,
             so it would otherwise silently replace the first declaration — and every law over the
             name would read only the survivor); same-ns re-registration (a REPL reload) replaces"
-    (let [decl {:tag :nt-collide :doc "d" :ns "vocab.a" :slots [] :laws []
-                :derived-rule {:head '[?x] :bodies ['[[?x :structure/of :vocab.a/T]]]}}]
+    (let [decl '{:name nt-collide :doc "d" :fukan/ns "vocab.a"
+                 :params [?x] :where [[?x :structure/of :vocab.a/T]]}]
       (is (= :nt-collide (s/register-structure! decl)))
       (is (= :nt-collide (s/register-structure! (assoc decl :doc "reloaded")))
           "the declaring namespace may re-register (REPL reload)")
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"already declared by vocab\.a"
-                            (s/register-structure! (assoc decl :ns "vocab.b")))
+                            (s/register-structure! (assoc decl :fukan/ns "vocab.b")))
           "a second namespace claiming the name is a collision, caught at declaration"))))

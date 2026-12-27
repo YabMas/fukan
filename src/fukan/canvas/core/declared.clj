@@ -1,10 +1,10 @@
 (ns fukan.canvas.core.declared
-  "A `defstructure` as the Lexicon shape it declares, and that shape read as the kernel's structure
-   definition.
+  "A `defstructure` as the Lexicon shape it declares and a `defrelation` as the Lexicon query, and each
+   read as the kernel's definition of it.
 
-   The shape is the declaration: plain data, a Malli map with `:lexicon/*` words, holding everything
-   the form said. The registry (`fukan.canvas.core.structure`) keeps shapes, and the definition the
-   kernel works with is only ever READ from one here. A function a declaration needs, its reader or
+   The shape or the query is the declaration: plain data holding everything the form said. The
+   registry (`fukan.canvas.core.structure`) keeps those, and the definition the kernel works with is
+   only ever READ from one here. A function a declaration needs, its reader or
    its authoring syntax, is NAMED in the shape and found when it is called, so a declaration can say
    what evaluates it without requiring it.
 
@@ -25,7 +25,7 @@
         root (second (re-matches #"file:(.*)/src/fukan/canvas/core/declared\.clj" (or here "")))]
     (str "io.github.YabMas/lexicon {:local/root " (pr-str (str (or root "<fukan>") "/lexicon")) "}")))
 
-(let [missing (remove #(ns-resolve 'lexicon.core %) '[describe-shape])]
+(let [missing (remove #(ns-resolve 'lexicon.core %) '[describe-shape query])]
   (when (seq missing)
     (throw (ex-info (str "The Lexicon on the classpath (" (io/resource "lexicon/core.clj") ") is older "
                          "than this fukan needs: it has no " (str/join ", " missing) ". A project's own "
@@ -118,8 +118,7 @@
                (throw (ex-info (str "no function " sym ", which a declaration names") {:symbol sym})))
            args)))
 
-(defn ^{:malli/schema [:=> [:cat :any] :any]}
-  read-shape
+(defn- read-shape
   "The structure definition `shape` declares, with the slots it declares ITSELF; what it has from
    its genus is the registry's to add."
   [shape]
@@ -133,3 +132,40 @@
       sub       (assoc :sub (sort-tag sub) :authored-slots slots)
       reader    (assoc :reader (named reader))
       syntax    (assoc :syntax (named syntax)))))
+
+;; ── relations ─────────────────────────────────────────────────────────────────
+;; A relation is a query that belongs to no sort. Two things one may say are fukan's own, carried in
+;; its own keys: which positions of its head AGGREGATE (`:fukan/aggregates`, position → function), and
+;; the EXPRESSION over other relations it is defined from (`:fukan/inclusion`), when it is not simply
+;; `:sub` of one.
+
+(defn ^{:malli/schema [:=> [:catn [:tag :keyword] [:doc :any] [:ns :string] [:incl :any] [:rule :any]] :any]}
+  relation
+  "The query relation `tag` declares, in namespace `ns`: its inclusion `{:incl :expr}` and its rule
+   `{:head :bodies}`, each nil when it has none."
+  [tag doc ns {:keys [incl expr] :as inclusion} {:keys [head bodies] :as rule}]
+  (let [aggregates (into {} (keep-indexed (fn [i a] (when (seq? a) [i (first a)]))) head)]
+    (cond-> {:name (symbol (name tag)) :doc doc :fukan/ns ns}
+      (= :sub incl)                         (assoc :sub (symbol (name expr)))
+      (and inclusion (not= :sub incl))      (assoc :fukan/inclusion inclusion)
+      rule                                  (assoc :params (mapv #(if (seq? %) (second %) %) head))
+      (and rule (= 1 (count bodies)))       (assoc :where (first bodies))
+      (and rule (not= 1 (count bodies)))    (assoc :cases (mapv (fn [b] {:where b}) bodies))
+      (seq aggregates)                      (assoc :fukan/aggregates aggregates))))
+
+(defn- read-query [q]
+  (let [{:keys [name doc params where cases sub]} (lexicon/query q)
+        {:fukan/keys [ns inclusion aggregates]} q
+        inclusion (if sub {:incl :sub :expr (keyword sub)} inclusion)]
+    (cond-> {:tag (keyword name) :doc doc :ns ns :slots [] :laws [] :relation-element true}
+      inclusion (assoc :relation-incl inclusion)
+      params    (assoc :derived-rule
+                       {:head   (vec (map-indexed (fn [i v] (if-let [f (get aggregates i)] (list f v) v)) params))
+                        :bodies (if where [where] (mapv :where cases))}))))
+
+(defn ^{:malli/schema [:=> [:cat :any] :any]}
+  read-declaration
+  "The kernel's definition of what `declaration` declares: a sort by its shape, a relation by its
+   query."
+  [declaration]
+  (if (map? declaration) (read-query declaration) (read-shape declaration)))
