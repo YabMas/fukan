@@ -15,6 +15,7 @@
    in their real types (Int/String/Bool from the typed buckets)."
   (:require [clojure.string :as str]
             [clojure.walk :as walk]
+            [fukan.canvas.core.attribute :as attribute]
             [fukan.canvas.core.structure :as structure]
             [fukan.cozo.db :as db]
             [fukan.cozo.mirror :as mirror]))
@@ -1293,12 +1294,15 @@
         ;; scalar params bind only the WHERE-body's vars; a `%` rule's vars are head-scoped
         ;; and never close over query `:in` inputs — substituting a scalar into a rule would
         ;; corrupt its head (e.g. a shared name like `?op`), so the rules are passed verbatim.
-        substituted (walk/postwalk-replace subst where)
+        ;; a slot is read as the store holds it (`attribute/resolve-clauses`): clause for clause, so
+        ;; a refusal still finds the one its author wrote
+        rules   (mapv #(attribute/resolve-rule structure/structure-by-tag %) rules)
+        substituted (attribute/resolve-clauses structure/structure-by-tag (walk/postwalk-replace subst where))
         where*  (structure/expand-clauses substituted)
         [rule-lines body kept]
         (binding [*attr-buckets* (buckets-of db)]
           (let [index (vocab-index)]
-            (conj (compile-body where* (vec rules) index (find-vars find)) (::kept index))))
+            (conj (compile-body where* rules index (find-vars find)) (::kept index))))
         head    (str/join ", " (map cvar (find-vars find)))]
     {:find find :where where :substituted substituted :rules rules :kept kept
      :program (str (str/join "\n" rule-lines) "\n?[" head "] := " body)}))
@@ -1431,13 +1435,19 @@
   (vswap! (:entities r) into m)
   nil)
 
+(defn- authored
+  "A stored attribute as a reader names it: a slot by its short name, for an entity says itself what
+   it is and so whose slots it holds."
+  [a]
+  (attribute/authored-name (keyword a)))
+
 (defn- read-entity
   "`entity`'s read of one Int eid, every bucket at the key."
   [db eid]
   (let [rows (mapcat (fn [bucket]
                        (db/q db (str "?[a, v] := *" bucket "[" eid ", a, v]")))
                      ["t_int" "t_str" "t_bool"])
-        m    (reduce (fn [acc [a v]] (assoc acc (keyword a) v)) {} rows)]
+        m    (reduce (fn [acc [a v]] (assoc acc (authored a) v)) {} rows)]
     (when (seq m) (assoc m :db/id eid))))
 
 (declare all-rels read-entities)
@@ -1546,7 +1556,7 @@
                            (db/q db (str "ids[e] <- $ids\n?[e, a, v] := ids[e], *" bucket "[e, a, v]")
                                  {"ids" (mapv vector ids)}))
                          ["t_int" "t_str" "t_bool"])]
-        (reduce (fn [acc [e a v]] (assoc-in acc [e (keyword a)] v))
+        (reduce (fn [acc [e a v]] (assoc-in acc [e (authored a)] v))
                 (into {} (map (fn [e] [e {:db/id e}])) (distinct (map first rows)))
                 rows)))))
 

@@ -276,6 +276,14 @@ testing arc's consumer, starts gating only once step 3's reading has proven out 
   that unrelated sorts share is declared once on a role and means the role's qualified attribute
   wherever a player uses it. This keeps what fukan's local authoring buys, short forms and no
   repeated prefixes, and takes Lexicon's attribute as the unit of meaning. Step 5 implements it.
+  **Built, 2026-12-27** (`fukan.canvas.core.attribute`): a scalar slot is stored as
+  `:<namespace>.<Sort>/<slot>`, and a clause's `:val/<slot>` is resolved by what its own body says
+  the variable is. Only a declaration's own subject may go unsaid: the first offender of a law that is
+  not `:global`, and the `?e` of an `:eq` body. Any other variable is refused at declaration, also
+  where the law's own structure declares a slot of that name, since reading that one instead would
+  answer from another sort's slot without a word. A datom written past the build under a short name
+  is refused too. What the kernel stamps on a node (`:val/extracted`, `:val/plane`) is no structure's
+  slot and keeps its one name, so a slot may not take either.
 - **Docstrings carry no weight, 2026-12-19.** A docstring is presentation. It is left out of
   every digest, so rewording one asks nothing to be judged again, and step 4's law refuses a
   bracketed citation in one. What a docstring promised moves into a clause, a law or a Decision.
