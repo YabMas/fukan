@@ -52,6 +52,11 @@ has no table to hide the split in.
 Decided by: that ledger declared, and the first view that needs "the
 lines of kind k, with k's attributes".
 
+**Partly settled 2026-12-27:** a shape that names itself may be a kind of
+another and carry attributes of its own (DECISIONS.md, "a shape may name
+itself"). A discriminator for a store and a view over every kind are still
+undecided.
+
 ## Declarations a tool can find from source
 
 A tool that reads source without loading it recognizes a value shape

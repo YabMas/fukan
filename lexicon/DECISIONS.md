@@ -1263,3 +1263,57 @@ language and to what reads it is one change.
 **Supersedes** the "Revisit when" of 2026-12-13 ("verdict, the evaluating
 layer, lives beside the library while it is an experiment"): verdict moves
 neither to a repository of its own nor into the core.
+
+## 2026-12-27: a shape may name itself
+
+**Decision:** a map may carry `:lexicon/name`. A named shape needs no id key,
+may be a kind of another (`:lexicon/sub`), may refer to one of several shapes,
+to any, or to a value shape, and states its own invariants and doc.
+`describe-shape` reads one before the shapes it names exist.
+
+**Why:** fukan declares its structures as Lexicon shapes. What identifies one
+of their instances is the graph it is held in, so an id key would declare an
+attribute nothing has; one of them has an attribute called `id` that is not
+its identity, and four have no attribute. Ten are kinds of another with
+attributes of their own, which `:lexicon/kinds` cannot say. A type grammar
+holds itself, which nesting a form cannot write.
+
+**What does not change:** a shape that does not name itself is read exactly as
+before, and none of the new words is allowed on it.
+
+**Bearing on open questions:** `:lexicon/sub` is one answer to "sum types at
+the entity level", for shapes that name themselves. How a store tells the
+kinds apart, and a view over all of them, stay open.
+
+**Rejected:** giving each such shape an id key, for the reasons above; making
+`:lexicon/kinds` carry attributes, which closes the list of kinds in the shape
+they are kinds of, where fukan needs a kind added with nothing edited.
+
+## 2026-12-27: a query may belong to no entity
+
+**Decision:** `query` checks a query on its own, spelled as a domain's is. It
+may be `:sub` of another, whose rows then include its own, and may leave its
+body out, which declares a word and leaves its rows open.
+
+**Why:** a vocabulary fukan declares its structures in also defines relations
+over them, some 170, and none is one entity's. They are queries in every other
+way. A project's own vocabulary adds a case to a relation another one left
+open by a query that is `:sub` of it, with nothing there edited.
+
+**Not taken in:** a head that counts or sums, which three of fukan's relations
+have, and a relation defined by a path expression over others, which one has.
+Verdict evaluates neither and no domain asks for one, so fukan carries both in
+keys of its own.
+
+## 2026-12-27: a condition is declared, never evaluated
+
+**Decision:** principle 7 says what Lexicon does with a condition as well as
+what it does not. It gives a condition its place and so what its holding
+says: a violation, a query's rows, a guard. It keeps the clauses unread.
+
+**Why:** "gives it no meaning" had stopped being true. A shape's invariants
+and a query's cases are read by two evaluators, fukan over its graph and
+verdict in memory, and both take what a violation is from here.
+
+**Still open:** what a clause itself means. The two evaluators agree by
+habit, with no specification both are tested against.

@@ -88,13 +88,13 @@ are added, removed or reordered. If any registered law cannot be compiled or eva
 
 ## The registry
 
-`defstructure` registers each structure (its slots, laws, value-ness, reader, and
-optional inline syntax elaborator) in a global table, keyed by the **namespace-qualified tag**, and
+`defstructure` registers each structure, as the Lexicon shape that says its slots, laws,
+value-ness, and the names of its reader and optional syntax elaborator, in a global table, keyed by the **namespace-qualified tag**, and
 defines an instance macro mirroring defstructure's own shape: `(Structure name
 "doc"? {slot → value}? nested…)` is a top-level def-emitting form (the symbol is
 the var and the entity name). Ordinary entities require that symbol; only
 `^:value` structures are anonymous content values. `defrelation` registers a relation ELEMENT under its
-unqualified tag (the rule name is global, so the name is presentation identity — a
+unqualified tag, as a Lexicon query (the rule name is global, so the name is presentation identity — a
 second namespace re-declaring it throws). External declarations hook a concept
 from outside: `(correspond [Design ?d Fact ?f] match realization-map)` registers the
 whole design↔fact bridge presentation, keyed by the sort pair (cross-ns collision

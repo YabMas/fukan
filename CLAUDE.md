@@ -54,10 +54,13 @@ are **done**. `defstructure` is the heart of the kernel: *a structure = its
 composition of Nodes/Relations + the datalog laws that must hold of it.* The
 structure substrate **is** the model (no separate model-map).
 
-**The lean kernel — `src/fukan/` (the only code on the classpath):**
+**The lean kernel — `src/fukan/` (with `lexicon/src`, the only code on the classpath):**
 - `canvas/core/structure.clj` — the `defstructure` primitive (the slot map + laws
   + combinators, `check` — which dispatches to the registered check-engine —
-  value-identity, the reader/syntax hooks), and
+  value-identity, the reader/syntax hooks). The registry holds DECLARATIONS, a Lexicon shape per
+  structure and a Lexicon query per relation (`declaration-of`); the sdef every reader is given
+  (`structure-by-tag`) is read from one by `canvas/core/declared.clj` and written nowhere
+  (doc/STACK.md §3). A shape's name is split at its last dot, so a sort's own name may hold none. Beside them,
   `canvas/core/{assemble,typing}.clj` — the global assembler and the type-dialect
   plug-point
 - `canvas/core/rules.clj` — pure vocab-derived datalog rules (kind/relation/module
@@ -663,7 +666,8 @@ A `defstructure` is a composition of **slots** plus **laws**:
   value itself as declaration-position code data, authored unquoted. `(reader f)` expands authoring
   data-literals (e.g. the malli dialect's Schema expands native malli forms); a
   vocabulary-local inline `(syntax f)` hook (map → map) rewrites an instance's slots map before
-  parsing. ⚠ ONE vocab element uses it — `Kind`, whose body IS its shape, so `(Kind Relation [:map …])`
+  parsing. `f` is a NAMED function in both: the declaration holds its qualified symbol, resolved when
+  called, so one written in place is refused. ⚠ ONE vocab element uses it — `Kind`, whose body IS its shape, so `(Kind Relation [:map …])`
   authors positionally. The code `Operation` used to, to rewrite `:signature` into `:in`/`:out`, and
   deleting that decomposition is what made multi-arity free. Reach for the hook when a slots map
   genuinely cannot be authored directly, not to restate a plug-in's own vocabulary at the vocab
@@ -1097,16 +1101,28 @@ fukan, `(:require [fukan.common])` (or the specific `fukan.common.vocab.*` eleme
 your own code-root (the default composition in `fukan.infra.model` registers the Clojure extractor +
 malli dialect; write your own composition to vary either).
 
-**`lexicon/` is on no fukan classpath.** It holds Lexicon, the declaring language, and
-`lexicon/verdict/`, which evaluates what it declares: two deps roots of their own, brought in from
-YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Fukan reads a Lexicon domain from SOURCE
-(`fukan.common.extraction.lexicon`) and requires neither, and neither requires fukan, because a
-consumer loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this
-repository. So fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on
-purpose: it defines no structure and holds no engine state. Its tests run as `clojure -M:lexicon`
+**Fukan depends on `lexicon/`, and on nothing of `lexicon/verdict/`.** The first holds Lexicon, the
+declaring language, the second evaluates what it declares: two deps roots of their own, brought in
+from YabMas/lexicon (`lexicon/DECISIONS.md`, 2026-12-27). Neither requires fukan, because a consumer
+loads them under babashka: `:deps/root "lexicon"` and `"lexicon/verdict"` of this repository. A
+project's Lexicon domain is still read from SOURCE (`fukan.common.extraction.lexicon`), never loaded.
+Fukan's test run, `tasks.kondo` and `fukan.reuse-test` pass `lexicon/` over on purpose: it defines no
+structure and holds no engine state. Its tests run as `clojure -M:lexicon`
 (each suite in its own root, on both supported Mallis and on babashka; needs `bb`), and it lints as
 `clojure -M:lint --lint lexicon/src lexicon/test lexicon/verdict/src lexicon/verdict/test`. CI runs
 the bench alone, for fukan and for these. Read `lexicon/CLAUDE.md` before changing either.
+
+**Which Lexicon fukan runs over.** `deps.edn` names it `io.github.YabMas/lexicon {:local/root
+"lexicon"}`, which resolves for a consumer by `:local/root` and by `:git/url` alike. A project that
+pins Lexicon itself has its own pin win, so that pin must be of the fukan it runs with, or newer. Where
+an alias brings fukan to a project it does not control (nido's `:fukan` alias in `~/.clojure/deps.edn`,
+over worktrees of any age), the alias names Lexicon beside fukan, which wins over the project's pin:
+
+    :extra-deps {fukan/fukan              {:local/root "<fukan>"}
+                 io.github.YabMas/lexicon {:local/root "<fukan>/lexicon"}}
+
+Every pin uses that library name: under another, two Lexicons stand on one classpath and either may
+be the one loaded.
 
 ## Performance — measure, then reuse only where the architecture allows
 
@@ -1186,6 +1202,7 @@ mixing them corrupts history.
   the INSTANCES — a vocabulary appears because the project instantiated something from it, so a
   grammar merely loaded is never mistaken for a design
 - `src/fukan/canvas/core/structure.clj` — the `defstructure` primitive + `check`
+- `src/fukan/canvas/core/declared.clj` — what a structure's Lexicon shape or a relation's query says, read as the kernel's sdef
 - `src/fukan/canvas/ingestion/canvas_source.clj` — canvas discovery, merge, cross-refs
 - `common/fukan/common.clj` (ns `fukan.common`) — the grammar INDEX: one require that registers the
   whole `fukan.common.*` tier (vocab + typing + extraction)

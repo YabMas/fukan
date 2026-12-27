@@ -2,8 +2,8 @@
  ;; Lexicon by its git coordinate, so the project builds wherever it is checked out.
  :deps {org.clojure/clojure {:mvn/version "1.11.1"}
         metosin/malli {:mvn/version "0.16.4"}
-        lexicon/lexicon {:git/url "https://github.com/YabMas/lexicon.git"
-                         :git/sha "e76d30b2b82988ee29b43fee798165baec472a45"}
+        io.github.YabMas/lexicon {:git/url "https://github.com/YabMas/lexicon.git"
+                                  :git/sha "e76d30b2b82988ee29b43fee798165baec472a45"}
         ;; the request-handling vocabulary, shared between systems
         reference/web {:local/root "../web"}}
  :aliases
@@ -14,5 +14,7 @@
   ;; clojure -M:fukan -m fukan.cli check --src src --spec-dirs design --format text
   ;; `.` is on the path because a design is found as `<spec-dir>/…` on the classpath.
   :fukan {:extra-paths ["."]
-          :extra-deps {fukan/fukan {:local/root "../.."}}
+          :extra-deps {fukan/fukan {:local/root "../.."}
+                       ;; the Lexicon that fukan runs over, in place of the one pinned above
+                       io.github.YabMas/lexicon {:local/root "../../lexicon"}}
           :jvm-opts ["-Dclj-reload.auto-init=false"]}}}

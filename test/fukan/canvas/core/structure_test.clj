@@ -117,10 +117,12 @@
 
 ;; data-literal reader: a bare Int authors a Wrapped value (exercises the generic
 ;; per-structure :reader — a literal arg is expanded to construction clauses).
+(defn- read-wrapped [n] [(list 'v n)])
+
 (defstructure ^:value Wrapped
   "A value with a data-literal reader: the literal `5` authors `(v 5)`."
   {:v :int}
-  (reader (fn [n] [(list 'v n)])))
+  (reader read-wrapped))
 
 (defstructure Holder2
   "An entity holding Wrapped values authored via the Int literal."
@@ -304,10 +306,12 @@
 (Carry ^{:name "c3"} pl-c3 {:text ["hi" '(fn [x] x)]})
 
 ;; ── positional body via (syntax …) — Task 1 ──────────────────────────────────
+(defn- thing-body [b] (if (map? b) b {:thing b}))
+
 (defstructure PBody
   "A test structure whose syntax hook lifts a positional body into its one slot."
   {:thing [:? :int]}
-  (syntax (fn [b] (if (map? b) b {:thing b}))))
+  (syntax thing-body))
 
 (PBody pb-pos 42)                  ; def-emitting, positional body
 (PBody pb-expr 42)                 ; named entity, positional sugar
@@ -455,14 +459,16 @@
     ;; A rule-calls-rule shape (the kind datascript could not evaluate). Registered directly as
     ;; a compact test-only structure; defstructure would accept it now too (the guard is gone).
     (s/register-structure!
-     {:tag :Diverge :doc "test-only" :slots []
-      :laws [{:desc "pathological reachability" :key :structure-test/pathological-reachability :scope :global
-              :offenders '[?a ?b] :where '[(hreach ?a ?b)]
+     [:map
+      {:lexicon/name :fukan.canvas.core.structure-test.Diverge
+       :lexicon/invariants
+            [{:name :structure-test/pathological-reachability :doc "pathological reachability" :scope :global
+              :offenders '[?a ?b] :violation '[(hreach ?a ?b)]
               :rules '[[(hstep ?a ?b)
                         [?r1 :rel/from ?e] [?r1 :rel/kind :h-from] [?r1 :rel/to ?a]
                         [?r2 :rel/from ?e] [?r2 :rel/kind :h-to]   [?r2 :rel/to ?b]]
                        [(hreach ?a ?b) (hstep ?a ?b)]
-                       [(hreach ?a ?b) (hstep ?a ?z) (hreach ?z ?b)]]}]})
+                       [(hreach ?a ?b) (hstep ?a ?z) (hreach ?z ?b)]]}]}])
     ;; n1 -> n2 -> n1 as an INDIRECT graph (edges via e1/e2 reified rels), the
     ;; shape that diverged under a helper-rule recursion.
     (let [db (build/maps->cozo

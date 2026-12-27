@@ -75,8 +75,8 @@ A structure is a *composition of slots* plus *datalog laws*.
   itself as declaration-position code data, so it is authored unquoted. `(reader f)` lets a value structure
   expand authoring data-literals (the malli dialect's `Schema` reads native malli
   forms); an inline `(syntax f)` lets a structure own instance-level sugar — a map → map
-  rewrite of the authored slots map (`Operation` rewrites `:signature` into
-  `:in`/`:out`).
+  rewrite of the authored slots map (`Kind`'s body is its shape). `f` is a named
+  function: the declaration holds its symbol.
 - **Instances mirror defstructure** position-for-position: `(Structure name "doc"?
   {slot → value}? nested…)`, a top-level def-emitting form — the symbol is the var
   AND the entity name (`^{:name "…"}` metadata overrides). One `{slot → value}`
@@ -167,7 +167,8 @@ so cross-namespace reference cycles are inexpressible by construction.
 
 ## Grammar reflection — the language is on the graph
 
-The structure registry is projected onto the model on every build
+The registry holds each structure as the Lexicon shape it declares and each relation as the query
+(doc/STACK.md §3). It is projected onto the model on every build
 (`fukan.canvas.core.reflect/with-grammar` — kernel-native CORE machinery, not
 vocab): each defstructure becomes a `Structure` node — slots as
 `:slot/<card>`-kinded labeled edges whose scalar/refined targets reify as the type

@@ -11,6 +11,7 @@
     lexicon.install-test
     lexicon.uses-test
     lexicon.value-shapes-test
+    lexicon.named-shapes-test
     lexicon.domain-test])
 
 (defn -main
