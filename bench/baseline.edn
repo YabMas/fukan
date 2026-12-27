@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 832,
-   :rows 181187,
+   :queries 856,
+   :rows 182373,
    :held 28,
-   :held-rows 82509,
-   :laws {"held" 362},
+   :held-rows 82873,
+   :laws {"held" 378},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -89,13 +89,16 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "ff2f5cd64ce3",
+    :reason
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "1c7ba5fcd8d21aa4",
    :queries 15468,
-   :rows 173638,
+   :rows 173705,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -174,13 +177,16 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "ff2f5cd64ce3",
+    :reason
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "7dc67d0461e70123",
    :queries 304,
-   :rows 112723,
+   :rows 112790,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -259,13 +265,16 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "ff2f5cd64ce3",
+    :reason
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "dfb6511856cc7812",
    :queries 210,
-   :rows 274644,
+   :rows 276120,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -344,7 +353,10 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]},
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "ff2f5cd64ce3",
+    :reason
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -427,11 +439,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "2d5a741c15f5554a",
+   :answer "c388d2b1ab9be870",
    :queries 648,
-   :rows 231818,
+   :rows 232747,
    :held 32,
-   :held-rows 73960,
+   :held-rows 74324,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 1}},
   :accepted
@@ -500,4 +512,7 @@
     "Method and Ns gained a :performs slot: two more laws (their target-type checks), two queries, and 8 to 40 rows for the effects nido's methods and namespaces perform. The liveness answers move only by the digests of fukan's own Ns and Method definitions; no digest of a project's node moves."}
    {:fukan "64309de33e1d",
     :reason
-    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}]}}
+    "a computed claim's footprint holds the rules answering it: a fixed 3 lookups of the grammar and one per contributing rule, and the footprints of the computed claims are longer"}
+   {:fukan "ff2f5cd64ce3",
+    :reason
+    "areas have resources: Region and the parts of a region are kinds of Area, whose slots' generated checks run on every model with regions, and the extraction reads the variables a function reads; the answers are unchanged but for the two liveness readings, which gain the variables and the new vocabulary terms and change the digests of fukan's own terms alone"}]}}

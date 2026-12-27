@@ -26,6 +26,7 @@
             [fukan.common.extraction.clojure.operation :as operation :refer [Fn]]
             [fukan.common.vocab.code.effect :refer [Effect]]
             [fukan.common.vocab.code.module :refer [Module]]
+            [fukan.common.vocab.code.variable :refer [Variable]]
             [fukan.common.vocab.patterns.fulfilment :refer [Fulfilment]]))
 
 ;; ── the FACT vocabulary: a Clojure defmethod ─────────────────────────────────
@@ -42,7 +43,8 @@
    stays current."
   {:fulfils Fn                  ; the surface, labelled on the edge with the dispatch value
    :calls   [:* Fn]             ; the ACTUAL calls its body makes (the same relation `Fn` feeds)
-   :performs [:* {:digest false} Effect]} ; the effects its body performs
+   :performs [:* {:digest false} Effect] ; the effects its body performs
+   :reads-variable [:* {:digest false} Variable]} ; the variables its body reads (as `Fn`'s)
 
   ;; ── the correspondence's TEETH, at the FULFILMENT altitude ──────────────────────────────────
   ;; Rides `Method` for the reason the other five ride `Ns`/`Fn`: `correspond` lowers exclusively
@@ -134,9 +136,10 @@
 (defn extract-method
   "Build an extracted `Method` InstanceValue (the fact twin of a design Fulfilment) from its
    natural-key id `mid`, the id of the `Fn` it implements, the `dispatch` value as clj-kondo
-   spells it, `effs` — the effect keywords its body directly performs — and `call-ids` — the
+   spells it, `effs` — the effect keywords its body directly performs — `call-ids` — the
    natural-key ids of the functions its body calls (a `:calls` clause of `substrate/Ref`s, resolved
-   by the assembler like an authored ref).
+   by the assembler like an authored ref) — and `variables`, the qualified names of the variables it
+   reads.
 
    `mid` is also the NAME. A satisfier has no simple name of its own — it is identified by the
    triple, and nothing calls it — so the key is the only label a finding can carry.
@@ -144,12 +147,14 @@
    The dispatch value rides the `:fulfils` edge as its `:rel/label` rather than a slot on the
    node, because it is a property of the SUPPLY relation and not of the supplier: it is what
    selects this method for that surface."
-  [mid surface-id dispatch effs call-ids]
+  [mid surface-id dispatch effs call-ids variables]
   (sub/->InstanceValue ::Method mid nil nil
                        (cond-> [{:rk :fulfils :card :one
                                  :targets [(sub/->Ref surface-id)]
                                  :labels  [dispatch]}]
                          (seq effs)     (conj (operation/performs effs))
                          (seq call-ids) (conj {:rk :calls :card :many
-                                               :targets (mapv sub/->Ref call-ids)}))
+                                               :targets (mapv sub/->Ref call-ids)})
+                         (seq variables) (conj {:rk :reads-variable :card :many
+                                                :targets (mapv operation/variable-value variables)}))
                        false))

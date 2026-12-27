@@ -21,7 +21,8 @@
             [fukan.cozo.query :as cq]
             [fukan.common.typing.malli :refer [Schema]]
             [fukan.common.vocab.code.effect :refer [Effect]]
-            [fukan.common.vocab.code.operation :as operation :refer [Operation]]))
+            [fukan.common.vocab.code.operation :as operation :refer [Operation]]
+            [fukan.common.vocab.code.variable :refer [Variable]]))
 
 ;; ── the FACT vocabulary: a Clojure function ──────────────────────────────────
 (defstructure Fn
@@ -35,11 +36,16 @@
 
    `:uses` names the private functions it reaches without calling them: through a value of its
    namespace that holds them, as a table of handlers does. It is no call — a law over the call graph
-   reads `:calls` alone — but what the function does goes through it."
+   reads `:calls` alone — but what the function does goes through it.
+
+   `:reads-variable` names the variables it reads: the project's vars that keep something while the
+   program runs, a `defonce` or a `^:dynamic` one. It repeats what the function's own text says, so it
+   counts in no digest."
   {:signature    [:? Schema]                     ; the whole function type, as the annotation wrote it
    :performs     [:* Effect]                     ; the effects it performs (extracted)
    :calls        [:* Fn]                         ; the ACTUAL call graph (calls+ is the compiler's)
    :uses         [:* Fn]                         ; private functions reached through a value it reads
+   :reads-variable [:* {:digest false} Variable] ; the defonces and dynamic vars it reads
    :signature-unread [:? :boolean]               ; it WRITES a signature the dialect cannot read
    :private      [:? :boolean]                   ; public/internal — the module's surface
    :export       [:? :boolean]                   ; intentionally public for MECHANISM (^:export)
@@ -178,6 +184,11 @@
   "The Effect value tag, used through the same canonical value-construction path as Schema."
   :fukan.common.vocab.code.effect/Effect)
 
+(defn variable-value
+  "The `Variable` value named `qualified`, through the one value-construction path."
+  [qualified]
+  (s/value-literal->iv :fukan.common.vocab.code.variable/Variable qualified))
+
 (def fn-defining
   "clj-kondo `:defined-by` values that denote a computation unit.
    `defn`/`defn-` are functions; `defmulti` is a POLYMORPHIC operation (a dispatch fn with a
@@ -239,14 +250,15 @@
    var-definition `v`, the set of effect keywords `effs` directly attributed to it, and `call-ids` — the
    natural-key ids of the functions it calls (a `:calls` clause of `substrate/Ref`s, resolved by the
    assembler like an authored ref); `used-ids` name the private ones it reaches through a value
-   (`:uses`, the same way). When `v` carries a `:malli/schema` function-type, the signature is
+   (`:uses`, the same way), and `variables` the qualified names of the variables it reads
+   (`:reads-variable`). When `v` carries a `:malli/schema` function-type, the signature is
    DECOMPOSED into `:in`/`:out` Schema subgraphs (symmetric with the design side), built through the type
    dialect via `s/value-literal->iv` — the queryable form the adherence comparator reads. The function's
    own natural-key id (`\"ns/op\"`) is the root id the caller assigns.
 
    `inline-sig` is the signature the function's own FORM writes inline (`inline-signature`), for a
    definition clj-kondo's metadata cannot carry one for. An explicit `:malli/schema` wins."
-  [v effs call-ids used-ids inline-sig]
+  [v effs call-ids used-ids variables inline-sig]
   (let [sig     (or (:malli/schema (:meta v)) inline-sig)
         ;; `:=>` (or malli's flat `:->`) is one arity, `:function` several — all are function
         ;; types and all are stored whole. Anything else on `:malli/schema` (a project
@@ -276,5 +288,7 @@
                            (seq call-ids) (conj {:rk :calls :card :many
                                                  :targets (mapv sub/->Ref call-ids)})
                            (seq used-ids) (conj {:rk :uses :card :many
-                                                 :targets (mapv sub/->Ref used-ids)}))
+                                                 :targets (mapv sub/->Ref used-ids)})
+                           (seq variables) (conj {:rk :reads-variable :card :many
+                                                  :targets (mapv variable-value variables)}))
                          false)))

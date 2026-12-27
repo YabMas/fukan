@@ -98,6 +98,7 @@
    extractor-neutral code-unit sort, and a second extractor is its trigger."
   (:require [clojure.string :as str]
             [fukan.common.vocab.code.module :as module :refer [Module]]
+            [fukan.common.vocab.code.resource :refer [Resource]]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.query :as cq]))
 
@@ -114,6 +115,13 @@
    twice a join: the same string authored on two regions is ONE node."
   {:value :string}
   (reader read-prefix))
+
+(defstructure Area
+  "A named piece of the codebase: the namespaces its `:prefix`es claim, and the resources their code may
+   have. A `Region` is one, and so is each part of a region (`fukan.common.vocab.code.part`). A project
+   that has a kind of its own declares it `(sub Area)`, and the laws about resources hold for it too."
+  {:prefix    [:* NsPrefix]
+   :resources [:* Resource]})
 
 ;; ── the two predicates membership needs ──────────────────────────────────────
 ;; Each is a Clojure function AND a CozoScript lowering of it, and the function is the
@@ -316,10 +324,11 @@
 
    `:prefix` is zero-or-more so a BOX may claim nothing and exist only to hold what it nests."
   {:sealed     [:? :boolean]        ; admits an inbound crossing only from a licensed caller
-   :prefix     [:* NsPrefix]        ; the namespace prefixes this region claims (a box claims none)
    :child      [:* Region Module]   ; nested members, visible from outside
    :interior   [:* Region Module]   ; nested members, hidden from outside this region's subtree
-   :may-depend [:* Region]}         ; the regions its namespaces may depend on (declared intent)
+   :may-depend [:* Region]          ; the regions its namespaces may depend on (declared intent)
+   :injects    [:? :boolean]}       ; takes resources out of the running system and hands them on
+  (sub Area)
 
   (law "every cross-region namespace dependency follows a declared :may-depend edge"
     ;; The offender is the EDGE plus the two regions it crosses, so a finding says which dependency

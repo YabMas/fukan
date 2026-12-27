@@ -33,7 +33,7 @@
             [fukan.canvas.core.structure :as s :refer [defstructure defrelation]]
             [fukan.canvas.core.substrate :as sub]
             [fukan.common.extraction.clojure.module :refer [Ns]]
-            [fukan.common.extraction.core :as extraction]
+            [fukan.common.extraction.source :refer [qualify read-file source-files]]
             [fukan.common.typing.malli :refer [NamedType]]
             [fukan.cozo.query :as cq]))
 
@@ -204,48 +204,6 @@
 ;; resolves, through the file's own `ns` form, to the library.
 
 (def ^:private library "lexicon.core")
-
-(defn- source-files [root]
-  (->> (file-seq (io/file root))
-       (filter #(and (.isFile ^java.io.File %)
-                     (re-find #"\.cljc?$" (.getName ^java.io.File %))))))
-
-(defn- ns-form [forms]
-  (some #(when (and (seq? %) (= 'ns (first %)) (symbol? (second %))) %) forms))
-
-(defn- require-map
-  "What the symbols of a file's `ns` form resolve to: `{:alias {a ns} :refer {sym ns}}`, from its
-   `:require` libspecs. Prefix lists are not followed — a spelling long out of use, and missing
-   one costs a declaration, never invents one."
-  [ns-form]
-  (let [specs (->> ns-form
-                   (filter #(and (seq? %) (= :require (first %))))
-                   (mapcat rest)
-                   (filter #(and (vector? %) (symbol? (first %)))))]
-    (reduce (fn [m [lib & opts]]
-              (let [{:keys [as refer]} (apply hash-map (if (even? (count opts)) opts (butlast opts)))]
-                (cond-> m
-                  (symbol? as)        (assoc-in [:alias as] lib)
-                  (sequential? refer) (update :refer into (map (fn [r] [r lib])) refer))))
-            {:alias {} :refer {}}
-            specs)))
-
-(defn- read-file
-  "The source file `f` as `{:path :forms :ns :requires}`, or nil when it will not read or
-   declares no namespace."
-  [f]
-  (when-let [forms (extraction/read-forms (str f))]
-    (when-let [nsf (ns-form forms)]
-      {:path (str f) :forms forms :ns (second nsf) :requires (require-map nsf)})))
-
-(defn- qualify
-  "What symbol `sym` names in `file`, as `[namespace name]` strings: through an alias, a referred
-   name, or the file's own namespace."
-  [{:keys [requires ns]} sym]
-  (when (symbol? sym)
-    (if-let [a (namespace sym)]
-      [(str (get (:alias requires) (symbol a) a)) (name sym)]
-      [(str (get (:refer requires) sym ns)) (name sym)])))
 
 (defn- inside
   "What a walk of read source descends into — the wrappers a permissive read leaves in place of a
