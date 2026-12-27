@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 874,
-   :rows 194785,
+   :queries 997,
+   :rows 198012,
    :held 29,
-   :held-rows 89037,
-   :laws {"held" 388},
+   :held-rows 89455,
+   :laws {"held" 483},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -101,7 +101,10 @@
     "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]},
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -198,7 +201,10 @@
     "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]},
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -295,13 +301,16 @@
     "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]},
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "695ce75de808ecce",
    :queries 213,
-   :rows 296237,
+   :rows 301767,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -392,15 +401,18 @@
     "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]},
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "870e1cb1e25ba64e",
+   :answer "57e2853cd92d8022",
    :queries 654,
-   :rows 248897,
+   :rows 251118,
    :held 32,
-   :held-rows 80002,
+   :held-rows 80420,
    :laws {"fired" 5, "held" 159},
    :scans {"held_fabric_resolves" 2}},
   :accepted
@@ -477,15 +489,18 @@
     "a namespace's own form that names another namespace's private function uses it: five more rows on nido, for two namespaces, whose digests move the liveness answers. nido/liveness also takes up the areas' resources (#117), whose change was accepted without this private entry"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]},
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "738a1ebc7090d644",
+   :answer "89f4fcce9de5320f",
    :queries 651,
-   :rows 248289,
+   :rows 250510,
    :held 32,
-   :held-rows 79912,
+   :held-rows 80330,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 2}},
   :accepted
@@ -566,4 +581,7 @@
     "a definition that keeps something is a Var, with what it is made with: eight generated laws, ten queries and about 1% more rows; check, elements and describe answer the same, and liveness-base gains the digests of the new terms, variables and the names they are made with, while no digest of nido's code or design moves"}
    {:fukan "b9f72f54f6cb",
     :reason
-    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}]}}
+    "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
+   {:fukan "9fed9f403bab",
+    :reason
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]}}
