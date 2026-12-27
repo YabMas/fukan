@@ -42,7 +42,8 @@
 
 (deftest compiled-laws-find-no-false-positives-on-the-real-model
   (testing "the compiler supports a family of laws, and they find no offenders on the green model"
-    (let [cdb (pipeline/build-model "src")]
+    ;; every source root: the layers the self-model declares cover the whole repository
+    (let [cdb (pipeline/build-model ["src" "common" "fabric" "resource/src" "lexicon/src" "lexicon/verdict/src"])]
       (try
         (let [results  (law/check-structural cdb)
               compiled (remove :unsupported results)

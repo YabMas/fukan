@@ -12,14 +12,14 @@
                      check drift undeclared-code-dependencies encapsulation leaves frontier
                      deps purity type-drift explore]]))
 
-;; fukan's own defaults: it names itself, extracts its own `src`, and — unlike a consumer —
+;; fukan's own defaults: it names itself, extracts its own source roots, and — unlike a consumer —
 ;; it edits its own source as well as its specs, so the reload set is wider than the spec dirs.
 (def ^:private defaults
-  {:src "src" :title "FUKAN" :reload-dirs ["src" "dev" "canvas"]})
+  {:src ["src" "common" "fabric" "resource/src" "lexicon/src" "lexicon/verdict/src"] :title "FUKAN" :reload-dirs ["src" "dev" "canvas"]})
 
 (defn go
   "Build the held model headlessly. Options as `fukan.repl/go`; fukan's defaults are
-   :src \"src\", :title \"FUKAN\" and :reload-dirs [\"src\" \"dev\" \"canvas\"]."
+   :src every source root of the repository, :title \"FUKAN\" and :reload-dirs [\"src\" \"dev\" \"canvas\"]."
   ([] (go {}))
   ([opts] (repl/go (merge defaults opts))))
 
