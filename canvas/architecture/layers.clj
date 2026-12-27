@@ -37,7 +37,7 @@
 (Region SoftwareVocabulary
   "The software package's words: Module, Operation, Kind, Effect and the rest, its patterns, and the
    library a project defines its resources with."
-  {:prefix     ["fukan.common.vocab" "fukan.resource"]
+  {:prefix     ["fukan.common.vocab" "fukan.resource" "fukan.system"]
    :may-depend [Language TypeDialect]})
 
 (Region Declaring

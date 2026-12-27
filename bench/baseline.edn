@@ -2,11 +2,11 @@
  {:counters
   {:exit 0,
    :answer "6215d87fcc49224a",
-   :queries 997,
-   :rows 198012,
+   :queries 1005,
+   :rows 198025,
    :held 29,
-   :held-rows 89455,
-   :laws {"held" 483},
+   :held-rows 89460,
+   :laws {"held" 487},
    :scans
    {"held_claimable" 1,
     "held_corresponds" 2,
@@ -104,13 +104,16 @@
     "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
    {:fukan "9fed9f403bab",
     :reason
-    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
+   {:fukan "124d51c59fe5",
+    :reason
+    "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "e3d8ce1fcb000f61",
    :queries 15993,
-   :rows 183995,
+   :rows 184014,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -204,13 +207,16 @@
     "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
    {:fukan "9fed9f403bab",
     :reason
-    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
+   {:fukan "124d51c59fe5",
+    :reason
+    "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "3448478d6d3cc222",
    :queries 304,
-   :rows 119595,
+   :rows 119614,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -304,13 +310,16 @@
     "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
    {:fukan "9fed9f403bab",
     :reason
-    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
+   {:fukan "124d51c59fe5",
+    :reason
+    "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "695ce75de808ecce",
    :queries 213,
-   :rows 301767,
+   :rows 301786,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -404,7 +413,10 @@
     "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
    {:fukan "9fed9f403bab",
     :reason
-    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]},
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
+   {:fukan "124d51c59fe5",
+    :reason
+    "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
@@ -496,11 +508,11 @@
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "89f4fcce9de5320f",
+   :answer "e97b7d4001501283",
    :queries 651,
-   :rows 250510,
+   :rows 250527,
    :held 32,
-   :held-rows 80330,
+   :held-rows 80335,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 2}},
   :accepted
@@ -584,4 +596,7 @@
     "the corpus moves to nido main d9a772c6, whose launch vocabulary says whose slot each clause reads, as attribute scope now demands: nido grew (check 184,091 → 194,767 rows, liveness 233,360 → 248,879, same on fukan main d7ce2b34 without this change). Attribute scope itself adds 16 or 18 rows per entry (slots of one name are now separate attributes in the attribute list) and one scan of held_fabric_resolves (the instance-unlike-its-generic law says its Generic is one); the two liveness answers move through the digests of the re-worded rules"}
    {:fukan "9fed9f403bab",
     :reason
-    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}]}}
+    "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
+   {:fukan "124d51c59fe5",
+    :reason
+    "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}]}}

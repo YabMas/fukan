@@ -149,6 +149,28 @@
      :offenders [?ns ?r ?f]
      :where [(starts-resource ?g ?r) (calls ?f ?g) (child ?ns ?f)]})
 
+  (law "what an area lists, a system hands out"
+    {:scope :global
+     :key :resource/not-registered
+     :offenders [?a ?r]
+     :where [(resources ?a ?r) (not-join [?r] (registers ?_s ?r))]})
+
+  (law "a system says what it hands out and nothing else"
+    ;; It stands between areas that may not reach each other. Anything else in it would be a way round that.
+    {:scope :global
+     :key :system/holds-more
+     :offenders [?s ?also]
+     :where [(is ?s :fukan.common.vocab.code.resource/Registry) [?s :val/also ?also]]})
+
+  (law "a running system is taken apart only where resources are injected"
+    ;; Code that is given a system instead of its resources would not say what it needs.
+    {:scope :global
+     :key :system/unpacked-elsewhere
+     :offenders [?ns]
+     :where [(is ?u :fukan.common.vocab.code.resource/Unpacking) [?u :val/in ?in]
+             (is ?ns :fukan.common.extraction.clojure.module/Ns) [?ns :entity/name ?in]
+             (not (injects-resources ?ns))]})
+
   (law "two resources have two names"
     ;; A signature says no more than the name, and so does the key a running system keeps one under.
     {:scope :global
@@ -224,11 +246,11 @@
 
 (defrelation :may-have-resource
   "Code in namespace ?ns may have the resource ?r: an area it is in lists it or owns it, or it is where
-   resources are handed out."
+   resources are injected and a system hands ?r out."
   [?ns ?r]
   [(area-of ?ns ?a) (resources ?a ?r)]
   [(area-of ?ns ?a) (owns-resource ?a ?r)]
-  [(injects-resources ?ns) (is ?r :fukan.common.vocab.code.resource/Resource)])
+  [(injects-resources ?ns) (registers ?_s ?r)])
 
 (defrelation :takes-resource
   "The signature of the function ?f takes the resource ?r."
