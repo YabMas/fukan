@@ -75,24 +75,47 @@ laws by the stack's own design check. Lexicon remains the name of the declaring 
 
 ## 3. One language: `defstructure` and Lexicon converge
 
-They are one description language that has been grown twice:
+**A `defstructure` declares a Lexicon shape and a `defrelation` a Lexicon query, and that is the
+declaration.** The registry holds it. What the kernel works with, a structure definition of tag, slots
+and laws, is read from it (`fukan.canvas.core.declared`) and written nowhere.
 
-| fukan `defstructure` | Lexicon |
+```clojure
+(defstructure Region "…" {:prefix [:* NsPrefix]} (sub Area) (law "…" {:key :region/x …}))
+
+[:map {:lexicon/name :a.b.Region, :lexicon/doc "…", :lexicon/sub :a.b.Area
+       :lexicon/invariants [{:name :region/x, :doc "…", :violation […], :offenders [?r]}]}
+ [:a.b.Region/prefix {:lexicon/ref :a.b.NsPrefix} [:sequential :string]]]
+```
+
+| fukan | in Lexicon |
 |---|---|
-| structure (sort) | entity |
+| structure `:a.b/Name` | a shape that names itself, `:lexicon/name :a.b.Name` |
 | `^:value` structure | value shape (`:lexicon/value true`) |
-| slot with cardinality | attribute / reference with multiplicity |
-| slot targeting a structure (a relation) | `:lexicon/ref` / `:lexicon/many` |
-| `defrelation` | `:lexicon/derived q` |
-| `law` (datalog offenders) | invariant (datalog violation) |
-| containment (`:child`) | `:lexicon/parent` |
-| `sub` | `:lexicon/kinds` (partial) |
-| `(grammar)` | `describe` |
+| scalar slot, `[:? …]` | attribute with its Malli schema, `:optional` |
+| slot holding a structure: one, `:*`, `:+`, `:set` | `:lexicon/ref`; `:sequential`, `:sequential {:min 1}`, `:set` of ids |
+| slot holding one of several, or `Any` | `:lexicon/ref [e f]`, `:lexicon/any` |
+| `law` (datalog offenders) | `:lexicon/invariants` (datalog violation); `:offenders`, `:rules`, `:scope`, `:src` carried |
+| `sub` | `:lexicon/sub`; what is inherited is derived |
+| `defrelation`: derived, open, `(:sub r)` | a query of no entity: `:where` or `:cases`, neither, `:sub` |
+| containment (`:child`) | an ordinary slot; `:lexicon/parent` is an entity's own |
+| `:payload`, `:form`, `:enclosing`, `:digest` | the attribute's own properties, carried |
 
-Lexicon must grow:
+What only fukan means it carries in keys of its own: `^:statement`, `(eq …)`, `(reader f)` and
+`(syntax f)` as `:fukan/*` properties of the shape; a relation whose head counts or sums
+(`:fukan/aggregates`), and one defined by a path expression (`:fukan/inclusion`), on the query.
+`correspond` is no Lexicon declaration: it says how two planes are matched. The instance forms,
+nesting, generated laws, rule names and closures are the kernel's reading, not part of what is declared.
+
+**A function is named, not held.** `(reader f)` is the symbol of `f`, found when first called, so a
+declaration stays plain data and can name what evaluates it without requiring it.
+
+**Words that differ.** `:lexicon/many` is a reference seen from its other end, never a plural slot. A
+Lexicon value is nested in what holds it, a fukan value structure is a node others point at.
+`:lexicon/requirements` are guards, nothing to do with the fabric's `Requirement`.
+
+Lexicon has yet to grow, each when a species needs it:
 - **authored instances** (it declares types; scenarios are its only data);
-- **roles and `sub`**, beyond kinds;
-- **derived relations** as first-class;
+- **roles**;
 - **planes and provenance** (which producer an instance came from);
 - **pure operations** (inputs, output, conditions that hold of them), generalizing `:lexicon/derived q`.
 
@@ -102,16 +125,15 @@ Lexicon must keep:
 - parse, don't validate;
 - behaviour declared beside the entity it moves.
 
-**Decide first:** Lexicon's attribute is a *global* qualified keyword, while a fukan slot is
-*local* to its structure. The converged language picks one, or defines how one maps onto the
-other.
+Lexicon's attribute is a *global* qualified keyword and a fukan slot is written *local* to its
+structure: §10 says how the one maps onto the other.
 
 ### One condition language
 
 There is one specification of what a condition means, owned by the language, and several
 evaluators tested against it: fukan over its graph store (laws over design and code) and verdict
-in memory (a domain's world as it steps). Lexicon's principle 7 changes from "gives it no
-meaning" to "defines, never evaluates".
+in memory (a domain's world as it steps). Lexicon declares conditions and never evaluates them (its
+principle 7). What a clause means is still each evaluator's to say; the one specification is step 6's.
 
 ## 4. Contracts live on elements
 
@@ -244,11 +266,12 @@ language.
    claim citing another in its own text is a premise no argument states: the liveness reading lists
    it (`:cited-premises`), and it becomes an argument area by area. Look-back about 2027-01-05.
 5. **The declaring language converges.** Lexicon moves into the repository as the declaring
-   layer, and fukan's canvas declares the three layers as bands with the layer laws. The attribute-scope decision (§10) is implemented. `defstructure` is re-expressed in Lexicon
-   or compiled from it. The fabric's species are re-declared in it (small by then).
+   layer, and fukan's canvas declares the three layers as bands with the layer laws. The
+   attribute-scope decision (§10) is implemented. `defstructure` declares in Lexicon (§3). The fabric's species are re-declared in it (small by then).
 
    **Done, 2026-12-27:** the attribute scope (§10); Lexicon and verdict in the repository
-   (`lexicon/`, `lexicon/verdict/`), each a deps root that requires nothing of fukan; a Lexicon
+   (`lexicon/`, `lexicon/verdict/`), each a deps root that requires nothing of fukan; every structure
+   and relation declared as a Lexicon shape or query, the one thing the registry holds (§3); a Lexicon
    domain read from source with its lifecycles, behaviour and deciders; and the layers declared in
    `canvas/architecture/layers.clj` over every namespace of the repository, as `Region`s rather than
    `Band`s, since a `Band`'s prefixes cannot put a namespace in exactly one. Declaring takes in the
@@ -261,9 +284,9 @@ language.
 
    - *Three statements carry their evaluation* (`fukan.fabric.claim`, `.generic`, `.role`). A
      generic and a role register the pass that runs their selection when they load, and loading them
-     is the only thing that makes a build run it. Separating them needs a way for a declaration to
-     name its evaluator without requiring it, so that a build which lacks it is refused rather than
-     quietly short of nodes.
+     is the only thing that makes a build run it. A declaration can name a function without
+     requiring it (§3), as a reader is named. Separating them needs that for the pass, and a build which
+     lacks it refused rather than quietly short of nodes.
    - *The type dialect* (`fukan.common.typing.malli`) declares the type vocabulary and checks values
      against it and renders it, registered by the one load. The same need.
    - *`Claim` and the prefix groupings* (`fukan.common.vocab.code.region`, and `Band` and `Part`
@@ -274,7 +297,7 @@ language.
    extractor's `Fn` by its keyword, to tell a public function from a private one. Reasoning may know
    no package's vocabulary (§2), so the visibility has to reach it as something the core declares.
 
-   **Left:** `defstructure` over Lexicon, and the species re-declared in it.
+   **Left:** the fabric's species re-declared in Lexicon's own words.
 6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
    graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
    domain-model run reports evaluations into the fabric. Admission's Waiter lifecycle is declared

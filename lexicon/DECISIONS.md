@@ -1304,3 +1304,16 @@ open by a query that is `:sub` of it, with nothing there edited.
 have, and a relation defined by a path expression over others, which one has.
 Verdict evaluates neither and no domain asks for one, so fukan carries both in
 keys of its own.
+
+## 2026-12-27: a condition is declared, never evaluated
+
+**Decision:** principle 7 says what Lexicon does with a condition as well as
+what it does not. It gives a condition its place and so what its holding
+says: a violation, a query's rows, a guard. It keeps the clauses unread.
+
+**Why:** "gives it no meaning" had stopped being true. A shape's invariants
+and a query's cases are read by two evaluators, fukan over its graph and
+verdict in memory, and both take what a violation is from here.
+
+**Still open:** what a clause itself means. The two evaluators agree by
+habit, with no specification both are tested against.

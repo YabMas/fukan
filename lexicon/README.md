@@ -56,10 +56,11 @@ stored, is not Lexicon's.
    references, multiplicity, relations, derived attributes, kinds,
    lifecycles, value shapes and what a shape says of itself (its name, its
    genus, its invariants); any other property is the caller's.
-7. **A condition is carried, never read.** A view may hold a condition (a
-   relation's `:where`, a decision). Lexicon keeps it as written. It does
-   not check that it is well-formed, and gives it no meaning; whoever
-   evaluates it does both.
+7. **A condition is declared, never evaluated.** Lexicon says what a
+   condition is of: an invariant's `:violation` holds of what breaks it, a
+   query's `:where` of its rows, a requirement's of what lets an action
+   run. The clauses themselves it keeps as written, neither checked nor
+   run. What a clause means is said by whoever evaluates it.
 8. **The library knows no code.** It says what the words are and what a
    view reads, as data. Which code touches what is not its to say.
 
@@ -285,7 +286,7 @@ action it does not declare, `:time/passes`, whose input `:by` moves the
 clock forward; a scenario may take it, and a `[:passes ?e attribute]`
 trigger is read against it.
 
-**Every condition is carried, never read.** A `:where`, `:holds`,
+**Every condition is declared, never evaluated.** A `:where`, `:holds`,
 `:violation`, `:whenever`, a scenario's `:then` and a `:lexicon/while` are
 kept as written; `[[?x :no/such 1] (launch!)]` is carried as faithfully as
 a condition that means something. `domain` checks only the words named in

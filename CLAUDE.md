@@ -54,10 +54,13 @@ are **done**. `defstructure` is the heart of the kernel: *a structure = its
 composition of Nodes/Relations + the datalog laws that must hold of it.* The
 structure substrate **is** the model (no separate model-map).
 
-**The lean kernel — `src/fukan/` (the only code on the classpath):**
+**The lean kernel — `src/fukan/` (with `lexicon/src`, the only code on the classpath):**
 - `canvas/core/structure.clj` — the `defstructure` primitive (the slot map + laws
   + combinators, `check` — which dispatches to the registered check-engine —
-  value-identity, the reader/syntax hooks), and
+  value-identity, the reader/syntax hooks). The registry holds DECLARATIONS, a Lexicon shape per
+  structure and a Lexicon query per relation (`declaration-of`); the sdef every reader is given
+  (`structure-by-tag`) is read from one by `canvas/core/declared.clj` and written nowhere
+  (doc/STACK.md §3). A shape's name is split at its last dot, so a sort's own name may hold none. Beside them,
   `canvas/core/{assemble,typing}.clj` — the global assembler and the type-dialect
   plug-point
 - `canvas/core/rules.clj` — pure vocab-derived datalog rules (kind/relation/module
@@ -663,7 +666,8 @@ A `defstructure` is a composition of **slots** plus **laws**:
   value itself as declaration-position code data, authored unquoted. `(reader f)` expands authoring
   data-literals (e.g. the malli dialect's Schema expands native malli forms); a
   vocabulary-local inline `(syntax f)` hook (map → map) rewrites an instance's slots map before
-  parsing. ⚠ ONE vocab element uses it — `Kind`, whose body IS its shape, so `(Kind Relation [:map …])`
+  parsing. `f` is a NAMED function in both: the declaration holds its qualified symbol, resolved when
+  called, so one written in place is refused. ⚠ ONE vocab element uses it — `Kind`, whose body IS its shape, so `(Kind Relation [:map …])`
   authors positionally. The code `Operation` used to, to rewrite `:signature` into `:in`/`:out`, and
   deleting that decomposition is what made multi-arity free. Reach for the hook when a slots map
   genuinely cannot be authored directly, not to restate a plug-in's own vocabulary at the vocab
@@ -1198,6 +1202,7 @@ mixing them corrupts history.
   the INSTANCES — a vocabulary appears because the project instantiated something from it, so a
   grammar merely loaded is never mistaken for a design
 - `src/fukan/canvas/core/structure.clj` — the `defstructure` primitive + `check`
+- `src/fukan/canvas/core/declared.clj` — what a structure's Lexicon shape or a relation's query says, read as the kernel's sdef
 - `src/fukan/canvas/ingestion/canvas_source.clj` — canvas discovery, merge, cross-refs
 - `common/fukan/common.clj` (ns `fukan.common`) — the grammar INDEX: one require that registers the
   whole `fukan.common.*` tier (vocab + typing + extraction)
