@@ -1593,7 +1593,7 @@
    structures declare a slot of this name, or from other relations' inclusions INTO it (a genus
    is a bare element its species declare `(:sub …)` toward). Its head is explicitly OPEN. The
    declaration claims the name (global presentation identity — a second namespace re-declaring it
-   throws), reflects, and owns the doc.
+   throws), reflects, and owns the doc. With nothing feeding it, it is empty.
 
      (defrelation :contains \"membership — the genus\")
 
@@ -2042,6 +2042,16 @@
                     {:rule-name nm :tags (mapv :tag sdefs)})))
   structures)
 
+(defn- unfed-terms
+  "A rule for every relation `structures` declare open and nothing here feeds: the edges of its own
+   name, which is what a slot of that name would contribute, and so none. A declared relation is then
+   empty where the vocabulary that feeds it is not loaded; only an undeclared one is refused."
+  [structures]
+  (let [fed (into #{} (comp (mapcat relation-head-contributions) (map :head)) structures)]
+    (for [{:keys [tag relation-element relation-incl derived-rule]} structures
+          :when (and relation-element (not relation-incl) (not derived-rule) (not (fed tag)))]
+      [(list (rule-sym tag) '?a '?b) ['?r :rel/from '?a] ['?r :rel/kind tag] ['?r :rel/to '?b]])))
+
 (defn ^:export terms-of
   "All derived Terms over `structures` via closed declaration lowering + every binary relation's
    closure rules (`binary-rule-names`) + the fixed substrate rules (`rules/substrate-rules`) —
@@ -2068,6 +2078,7 @@
     (vec (distinct (concat (mapcat (fn [sdef]
                                      (mapcat #(:terms (lower-declaration % sdef)) (sdef->declarations sdef)))
                                    structures)
+                           (unfed-terms structures)
                            (mapcat closure-rules (binary-rule-names structures))
                            (mapcat correspond-terms bridged)
                            (value-reflexivity-terms structures (distinct (keep :bridge bridged)))

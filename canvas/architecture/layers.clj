@@ -20,10 +20,10 @@
   "The declaring language, and the words every vocabulary is written with: the substrate, attributes,
    Lexicon, in whose shapes and queries `defstructure` and `defrelation` declare, their rules and laws,
    the plug-point a type dialect fills, reflection, the discovery of instance specs, the containment
-   genus, roles, levels and the mention of a produced node. It reaches nothing: no engine, no code, no
+   genus, what a container shows and hides, roles, levels and the mention of a produced node. It reaches nothing: no engine, no code, no
    package."
   {:prefix ["fukan.canvas.core" "fukan.canvas.ingestion"
-            "fukan.common.vocab.grouping" "fukan.common.vocab.role"
+            "fukan.common.vocab.grouping" "fukan.common.vocab.role" "fukan.common.vocab.interior"
             "fukan.fabric.level" "fukan.fabric.produced"
             "lexicon"]})
 

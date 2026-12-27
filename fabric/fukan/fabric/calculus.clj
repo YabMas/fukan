@@ -30,6 +30,7 @@
    `fabric-due`). The docstrings below use §9.5's short names; `relation` turns one into the name
    a query calls."
   (:require [fukan.canvas.core.structure :refer [defrelation]]
+            [fukan.common.vocab.interior]
             [fukan.fabric.level]
             [fukan.fabric.generic]
             [fukan.fabric.claim :refer [Claim Rely Requirement]]
@@ -427,10 +428,10 @@
   [(contains ?n ?g) (fabric-realizes-link ?g ?y)])
 
 (defrelation :fabric-unaccounted
-  "A public function of an itemized namespace that realizes nothing: code the design does not
-   account for — declare it, or make it private."
+  "A part an itemized container shows that realizes nothing: code the design does not account for —
+   declare it, or hide it."
   [?f]
-  [(fabric-itemized ?n) (contains ?n ?f) [?f :val/private false] (is ?f :fukan.common.extraction.clojure.operation/Fn) (not-join [?f] (fabric-realizes-link ?f ?y))])
+  [(fabric-itemized ?n) (shows ?n ?f) (not-join [?f] (fabric-realizes-link ?f ?y))])
 
 (defrelation :fabric-refined
   "The requirement `?c` is the target of a refinement."

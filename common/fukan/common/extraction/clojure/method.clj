@@ -22,7 +22,7 @@
    `fukan.common.vocab.patterns.fulfilment`, which also owns the `fulfils` relation this
    contributes its fact-side edges to."
   (:require [fukan.canvas.core.substrate :as sub]
-            [fukan.canvas.core.structure :as s :refer [defstructure]]
+            [fukan.canvas.core.structure :as s :refer [defstructure defrelation]]
             [fukan.common.extraction.clojure.operation :as operation :refer [Fn]]
             [fukan.common.vocab.code.effect :refer [Effect]]
             [fukan.common.vocab.code.module :refer [Module]]
@@ -103,6 +103,14 @@
                  (fulfils ?meth ?fn) (contains ?owner ?fn) [(not= ?ns ?owner)]
                  (corresponds ?_op ?fn)
                  (not-join [?meth] (corresponds ?ful ?meth))]}))
+
+;; A method beside its multimethod is that function's body; another namespace's method is that
+;; namespace's own form, and what reads it reaches it there.
+(defrelation :method-body
+  "The method `?m` is a piece of the multimethod `?f`, written in the same namespace."
+  (:sub :body-of)
+  [?m ?f]
+  [(fulfils ?m ?f) (is ?m Method) (contains ?n ?m) (contains ?n ?f)])
 
 ;; ── the correspondence: the ENTIRE Fulfilment ↔ Method bridge ────────────────
 ;; Pairing = the declaration's two ends both reach this method: the satisfier Module twins with

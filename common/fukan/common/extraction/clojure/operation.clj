@@ -22,7 +22,8 @@
             [fukan.common.typing.malli :refer [Schema]]
             [fukan.common.vocab.code.effect :refer [Effect]]
             [fukan.common.vocab.code.operation :as operation :refer [Operation]]
-            [fukan.common.vocab.code.variable :refer [Variable]]))
+            [fukan.common.vocab.code.variable :refer [Variable]]
+            [fukan.common.vocab.interior]))
 
 ;; ── the FACT vocabulary: a Clojure function ──────────────────────────────────
 (defstructure Fn
@@ -152,6 +153,27 @@
   [?x]
   [(is ?x Fn)
    (not [?x :val/private true]) (not [?x :val/export true]) (not [?x :val/test-support true])])
+
+;; What a namespace shows and hides, in the core's words (`fukan.common.vocab.interior`). `defn-` alone
+;; hides: `^:export` and `^:test-support` say why a function is public, and anything may still call it.
+(defrelation :fn-shown
+  "The namespace `?n` shows the function `?f`: it is no `defn-`."
+  (:sub :shows)
+  [?n ?f]
+  [(contains ?n ?f) (is ?f Fn) [?f :val/private false]])
+
+(defrelation :fn-hidden
+  "The namespace `?n` hides the function `?f`, a `defn-`."
+  (:sub :hides)
+  [?n ?f]
+  [(contains ?n ?f) (is ?f Fn) [?f :val/private true]])
+
+(defrelation :through-hidden-fn
+  "`?f` works through the private function `?k`: it calls it, or reaches it without a call (`:uses`)."
+  (:sub :works-through)
+  [?f ?k]
+  [(calls ?f ?k) (is ?k Fn) [?k :val/private true]]
+  [(uses ?f ?k) (is ?k Fn) [?k :val/private true]])
 
 ;; ── the correspondence: the ENTIRE Operation ↔ Fn bridge ─────────────────────
 ;; Pairing = same name inside corresponding containers (pure identity logic; publicness is

@@ -126,3 +126,12 @@
       (is (= #{"d-op"}
              (set (cq/q '[:find [?n ...] :in $ % :where (design ?e) [?e :entity/name ?n]]
                         db rules/substrate-rules)))))))
+
+(deftest a-declared-relation-nothing-feeds-is-empty-not-unknown
+  (let [bare {:tag :fed-elsewhere :ns "t" :doc "d" :slots [] :laws [] :relation-element true}
+        rule '[(fed-elsewhere ?a ?b) [?r :rel/from ?a] [?r :rel/kind :fed-elsewhere] [?r :rel/to ?b]]
+        own  (fn [sdefs] (filter #(= 'fed-elsewhere (ffirst %)) (s/terms-of sdefs)))]
+    (is (= [rule] (own [bare])) "it reads the edges of its name, and there are none")
+    (is (= '[[(fed-elsewhere ?a ?b) (feeder ?a ?b)]]
+           (own [bare (assoc bare :tag :feeder :relation-incl {:incl :sub :expr :fed-elsewhere})]))
+        "once something feeds it, only that does")))
