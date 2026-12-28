@@ -853,8 +853,9 @@ declared selection and `ledger` holds evaluations, `facts` reads the world, and 
   reads roles and qualities, never one to the exclusion of another: an element may be chosen by
   any number of generics.
   ⚠ INSTANCES ARE PRODUCED, NEVER AUTHORED. Datalog mints no node, so the INSTANTIATION PASS
-  (`generic/instances`) makes them: a DESIGN PRODUCER (`fukan.model.extraction/register-design-producer!`,
-  run by `pipeline/produced-planes` — from `build-model` and from `fukan.fabric.model/build`) assembles the
+  (`fukan.fabric.instantiation`) makes them. `Generic` NAMES it (`(pass :select f)`), as `Role` names
+  the role pass for `:derive`: a build holding an instance that fills the slot runs the pass, or is
+  refused where nothing defines it, whatever else is loaded (`fukan.model.pipeline`). It is run by `pipeline/produced-planes` — from `build-model` and from `fukan.fabric.model/build`) assembles the
   design ALONE (declaration + facts; no code, no ledger, no instance), evaluates every `:select`
   (as `lens/focus-nodes` does), and adds one `Claim` `<generic>@<element>` per choice on the
   `"instances"` plane — the generic's text, kind and source, owned by the element and reading it
@@ -862,7 +863,7 @@ declared selection and `ledger` holds evaluations, `facts` reads the world, and 
   it reads a ROLE, never remaining work. The law `:fabric/instance-not-produced` refuses an
   instance from anywhere else, so an instance's text is its generic's: rewording a generic moves
   every instance's digest, and every verdict on one goes stale. A build declaring no generic skips
-  the pass (`:wants?`) and pays nothing. The liveness reading puts the generic in each instance's
+  the pass and pays nothing. The liveness reading puts the generic in each instance's
   footprint, names it (`:instance-of`), lists `:generics`, asks form of the generic not its
   instances (`:unformed`), and says per claim whether its footprint holds code (`:realized`).
 - `role.clj` — the ROLE PASS: a `Role`'s players may be DESCRIBED (`:derive`, a selection binding

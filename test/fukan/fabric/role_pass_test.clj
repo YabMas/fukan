@@ -7,12 +7,27 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing use-fixtures]]
+            [fukan.canvas.core.structure :as structure :refer [defstructure]]
+            [fukan.common.vocab.role]
             [fukan.cozo.db :as db]
+            [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
+            [fukan.fabric.generic]
             [fukan.fabric.liveness :as liveness]
             [fukan.fabric.model :as model]
             [fukan.model.extraction :as extraction]
             [fukan.infra.model]))
+
+(defn- with-species
+  "Run `t` with a species of role and one of generic registered, and leave the registry without them:
+   a genus with species emits another rule, which every later test would see."
+  [t]
+  (let [registry @#'structure/structures, was @registry]
+    (try (defstructure Reachers "A project's own species of role." (sub :fukan.common.vocab.role/Role))
+         (defstructure ^:statement Rule "A project's own species of generic." (sub :fukan.fabric.generic/Generic))
+         (t)
+         (finally (reset! registry was)
+                  (swap! @#'structure/generation inc)))))
 
 (use-fixtures :once
   (fn [t]
@@ -91,6 +106,21 @@
                (ffirst (cq/q '[:find ?o :in $ % :where [?c :entity/id "through-door@sim.cmd.alpha"]
                                (fabric-claim-owner ?c ?u) [?u :entity/id ?o]] d [])))))
       (finally (db/close d)))))
+
+(deftest a-species-of-role-and-of-generic-is-evaluated-as-its-genus-is
+  (with-species
+   (fn []
+    (let [rule {:sort ::Rule :id "ruled" :doc "Its code asks the store nothing twice."
+                :slots {:owner "holder" :kind "guarantee" :source "judged"
+                        :select '[(plays ?r ?n) [?r :entity/id "reachers"]]}}
+          d    (build [(assoc reachers :sort ::Reachers) rule] code)
+          reached ["sim.door" "sim.cmd.alpha" "sim.cmd.beta" "sim.other"]]
+      (try
+        (is (= (set (for [g ["through-door" "ruled"], n reached] (str g "@" n))) (instances d)))
+        (is (empty? (filter #(= "fukan.fabric" (some->> (:structure %) namespace (re-find #"^fukan\.fabric"))) (law/check d)))
+            "the instances of a species satisfy the fabric's laws")
+        (is (= [{:role "reachers" :players 4 :found 4}] (:roles (liveness/report d {:code? true}))))
+        (finally (db/close d)))))))
 
 (deftest a-structural-description-and-named-players-are-one-role
   (let [d (build [{:sort :fukan.common.vocab.role/Role :id "reachers" :slots {:derive under-cmd :plays ["holder"]}}] code)]

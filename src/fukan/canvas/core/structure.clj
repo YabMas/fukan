@@ -67,22 +67,24 @@
 (defn- with-ancestry
   "`sdef` as read from its own shape, completed by its genera in `held`: their slots before its own,
    root-most first, so that a species is constrained by everything it is, and a statement sort's
-   species is one too. The walk stops at a genus that is not registered, or that reaches back to
+   species is one too and what evaluates a genus's slot evaluates it in a species. The walk stops at a genus that is not registered, or that reaches back to
    where it began, and hands that one along as `:broken`. A definition of a value with one slot, a
    scalar, and no reader named is a LITERAL ATOM: a bare scalar fills the slot, verbatim."
   [held {:keys [tag sub reader value?] :as sdef}]
-  (let [[slots statement? broken]
-        (loop [g sub, seen #{tag}, slots (:slots sdef), statement? (:statement? sdef)]
+  (let [[slots statement? passes broken]
+        (loop [g sub, seen #{tag}, slots (:slots sdef), statement? (:statement? sdef), passes (:passes sdef)]
           (let [genus (when-not (seen g) (:read (get held g)))]
-            (cond (nil? g)     [slots statement?]
-                  (nil? genus) [slots statement? g]
+            (cond (nil? g)     [slots statement? passes nil]
+                  (nil? genus) [slots statement? passes g]
                   :else (recur (:sub genus) (conj seen g)
                                (into (vec (authored-slots genus)) slots)
-                               (or statement? (:statement? genus))))))
+                               (or statement? (:statement? genus))
+                               (into (vec (:passes genus)) passes)))))
         [slot & more] slots
         atom? (and value? (nil? reader) slot (empty? more) (scalar-slot? slot))]
     (cond-> (assoc sdef :slots slots)
       statement? (assoc :statement? true)
+      (seq passes) (assoc :passes passes)
       broken     (assoc :broken broken)
       atom?      (assoc :literal-atom? true
                         :reader (fn [literal] [(list (symbol (name (:rel slot))) literal)])))))
@@ -1469,7 +1471,8 @@
    that needs a narrower one has nowhere to put it. See doc/MODELLING.md.
 
    Body forms must be the slots map or (law ...) / (reader ...) / (syntax ...) /
-   (eq ...) / (sub ...); anything else is rejected
+   (pass slot ...) / (eq ...) / (sub ...); a pass NAMES what evaluates a slot's value over a build
+   (`fukan.model.pipeline`); anything else is rejected
    at macro-expansion time (a silently-dropped form is a footgun). Correspondence is
    declared EXTERNALLY via `(correspond Target …)`, never inside the defstructure.
 
@@ -1478,10 +1481,10 @@
   [sname docstring & body]
   (doseq [form body]
     (when-not (or (map? form)
-                  (and (seq? form) (#{'law 'reader 'syntax 'eq 'sub} (first form))))
+                  (and (seq? form) (#{'law 'reader 'syntax 'pass 'eq 'sub} (first form))))
       (throw (ex-info (str "defstructure " sname ": unknown body form " (pr-str form)
                            " — expected a slots map, (law ...), (reader ...), (syntax ...), "
-                           "(eq ...) or (sub ...)")
+                           "(pass slot ...), (eq ...) or (sub ...)")
                       {:structure sname :form form}))))
   (when (> (count (filter map? body)) 1)
     (throw (ex-info (str "defstructure " sname ": multiple slots maps — declare all slots in one map")
@@ -1522,6 +1525,13 @@
         ;; slot's literal to the whole instance arg-tail): applied to the body before clause
         ;; parsing, so a structure owns its surface sugar (e.g. Operation's `->`) — NOT core.
         syntax (named-in 'syntax)
+        ;; the pass that evaluates one slot's value over a build, NAMED: the declaration requires no
+        ;; evaluator, and a build holding an instance that fills the slot runs it or is refused
+        passes   (vec (for [[_ slot f] (filter #(= 'pass (first %)) (remove map? body))]
+                        (do (when-not (some #(= slot (:rel %)) own)
+                              (throw (ex-info (str "defstructure " sname ": (pass " slot " …) names no slot it declares")
+                                              {:structure sname :slot slot})))
+                            {:slot slot :by (named-function sname 'pass f)})))
         eq       (some (fn [f] (when (= 'eq (first f)) (resolve-sorts (unquote-lit (second f)))))
                        (filter #(= 'eq (first %)) body))
         ;; DERIVED membership means the sort has no instances of its own: nothing carries its tag,
@@ -1544,7 +1554,8 @@
                                     :fukan/statement    (when statement? true)
                                     :fukan/eq           eq
                                     :fukan/reader       reader
-                                    :fukan/syntax       syntax}
+                                    :fukan/syntax       syntax
+                                    :fukan/passes       (not-empty passes)}
                               attributes)
         _      (check-attributes! (with-ancestry @structures (declared/read-declaration shape)))]
     `(do
@@ -1582,7 +1593,7 @@
    structures declare a slot of this name, or from other relations' inclusions INTO it (a genus
    is a bare element its species declare `(:sub …)` toward). Its head is explicitly OPEN. The
    declaration claims the name (global presentation identity — a second namespace re-declaring it
-   throws), reflects, and owns the doc.
+   throws), reflects, and owns the doc. With nothing feeding it, it is empty.
 
      (defrelation :contains \"membership — the genus\")
 
@@ -2031,6 +2042,16 @@
                     {:rule-name nm :tags (mapv :tag sdefs)})))
   structures)
 
+(defn- unfed-terms
+  "A rule for every relation `structures` declare open and nothing here feeds: the edges of its own
+   name, which is what a slot of that name would contribute, and so none. A declared relation is then
+   empty where the vocabulary that feeds it is not loaded; only an undeclared one is refused."
+  [structures]
+  (let [fed (into #{} (comp (mapcat relation-head-contributions) (map :head)) structures)]
+    (for [{:keys [tag relation-element relation-incl derived-rule]} structures
+          :when (and relation-element (not relation-incl) (not derived-rule) (not (fed tag)))]
+      [(list (rule-sym tag) '?a '?b) ['?r :rel/from '?a] ['?r :rel/kind tag] ['?r :rel/to '?b]])))
+
 (defn ^:export terms-of
   "All derived Terms over `structures` via closed declaration lowering + every binary relation's
    closure rules (`binary-rule-names`) + the fixed substrate rules (`rules/substrate-rules`) —
@@ -2057,6 +2078,7 @@
     (vec (distinct (concat (mapcat (fn [sdef]
                                      (mapcat #(:terms (lower-declaration % sdef)) (sdef->declarations sdef)))
                                    structures)
+                           (unfed-terms structures)
                            (mapcat closure-rules (binary-rule-names structures))
                            (mapcat correspond-terms bridged)
                            (value-reflexivity-terms structures (distinct (keep :bridge bridged)))

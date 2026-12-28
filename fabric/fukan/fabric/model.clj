@@ -15,8 +15,8 @@
             [fukan.model.pipeline :as pipeline]
             ;; the whole tier, so every sort a facts file may name is declared before it is read
             [fukan.fabric]
-            [fukan.fabric.generic :as generic]
-            [fukan.fabric.role :as role]
+            [fukan.fabric.instantiation :as instantiation]
+            [fukan.fabric.players :as players]
             [fukan.fabric.facts :as fabric-facts]
             [fukan.fabric.ledger :as ledger]))
 
@@ -78,7 +78,7 @@
                              (sub/var-id v)))
                       (map first (concat (:roots code) (mapcat val (:planes code)))))
           given (fabric-facts/planes files known)
-          owned (into #{ledger/plane "code" generic/plane role/plane} (keys (:planes code)))
+          owned (into #{ledger/plane "code" instantiation/plane players/plane} (keys (:planes code)))
           _     (when-let [p (some owned (keys given))]
                   (throw (ex-info (str "facts cannot be put on the " (pr-str p) " plane — its producer owns it")
                                   {:plane p})))

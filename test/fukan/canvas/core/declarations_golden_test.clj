@@ -609,7 +609,11 @@
 ;; each sort's kind rule, and each reference slot's rule and closure.
 ;; 2026-12-27 (what a system hands out): `Registry` and `Unpacking`. Terms 531→536: their kind rules, and
 ;; the slot rule of `:registers` with its closure pair.
-(def ^:private golden-terms {:count 536 :hash -1981892249})
+;; 2026-12-28 (what code shows and hides, in the core's words): `:shows`, `:hides`, `:works-through`
+;; and `:body-of` (`fukan.common.vocab.interior`) and the Clojure extractor's four feeders. Terms
+;; 536→561, none removed: each feeder's rule (`:through-hidden-fn` has two), the rule by which it
+;; feeds its relation, and the closure pair of all eight.
+(def ^:private golden-terms {:count 561 :hash 220735542})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
