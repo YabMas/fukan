@@ -30,12 +30,12 @@
       ;; transitive containment (the rollup) reaches the op from the subsystem
       (is (= #{"m-op" "m-mod"} (names db (q 'contains+ "m-sub"))) "m-sub contains+ reaches both"))))
 
-(deftest via-contains-lands-effectful-at-module-and-subsystem
-  (testing "(via :contains Scope effectful) rolls the effectful property up the containment ladder"
+(deftest containment-lands-effectful-at-module-and-subsystem
+  (testing "the effectful property is read up the containment ladder"
     (let [db (build/vars->cozo [#'mc-op #'mc-mod #'mc-sub])]
-      (is (= #{"m-mod"} (names db (lens/focus-nodes db '[(via :contains Module effectful)])))
+      (is (= #{"m-mod"} (names db (lens/focus-nodes db '[(Module ?n) (contains+ ?n ?o) (effectful ?o)])))
           "the module that contains a directly-effectful op")
-      (is (= #{"m-sub"} (names db (lens/focus-nodes db '[(via :contains Subsystem effectful)])))
+      (is (= #{"m-sub"} (names db (lens/focus-nodes db '[(Subsystem ?n) (contains+ ?n ?o) (effectful ?o)])))
           "the subsystem that transitively contains a directly-effectful op"))))
 
 (deftest within-is-derived-from-contains-and-substrate-names-no-vocab

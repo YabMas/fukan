@@ -59,8 +59,10 @@ stored, is not Lexicon's.
 7. **A condition is declared, never evaluated.** Lexicon says what a
    condition is of: an invariant's `:violation` holds of what breaks it, a
    query's `:where` of its rows, a requirement's of what lets an action
-   run. The clauses themselves it keeps as written, neither checked nor
-   run. What a clause means is said by whoever evaluates it.
+   run. The clauses are one language, defined once in
+   `lexicon.condition`: its forms, what each means, and a reader that says
+   what is wrong with a condition. Nothing here runs one; an engine does,
+   and the shared cases hold every engine to the same answers.
 8. **The library knows no code.** It says what the words are and what a
    view reads, as data. Which code touches what is not its to say.
 
@@ -202,11 +204,11 @@ schema. It is rooted at an entity or at a value shape:
 
 A view may carry a condition, in two places: a relation's `:where`, and a
 decision, `'(::open? {:holds c})`, which reads as a boolean under a key
-that is no attribute. Both are opaque data to Lexicon. It checks where
+that is no attribute. A view keeps both as written. It checks where
 they stand (a `:where` on a relation, a decision under a key of its own)
 and nothing of what they say: `[:no-such-operator :no/attribute]` is
-carried as faithfully as a condition that means something. Whoever
-evaluates a view's conditions defines their language and checks them.
+carried as faithfully as a condition that means something. No engine here
+reads a view's conditions.
 
 ## Behaviour
 
@@ -293,8 +295,47 @@ a condition that means something. `domain` checks only the words named in
 structural slots (an effect's attribute, an input's entity, a move's
 states and edge, a requirement called and its arity, an actor, an action
 and its input keys, a view, a trigger's state) and each declaration's
-shape, and throws with every problem it found. Whoever evaluates the
-domain gives its conditions a meaning: `verdict/` does.
+shape, and throws with every problem it found. The conditions are checked
+by whoever evaluates the domain, with the reader below: which rules they
+may call and what each engine leaves out are known only there.
+
+## Conditions
+
+A condition is a vector of clauses, Datalog in Datomic's notation, over a
+world of facts `[entity attribute value]`:
+
+```clojure
+[?o :order/status :placed]              ; a pattern: entity, attribute, value
+(is ?o :order)                          ; of a sort, or a kind of it
+[(< ?q 9)]                              ; a test
+[(inc ?q) ?q2]                          ; a computed value
+[(missing? ?o :order/shipped-to)]       ; no fact
+(not [?l :line/order ?o] [?l :line/status :live])
+(or ..)  (and ..)  (not-join [?o] ..)  (or-join [?o] ..)
+(order/placeable ?o)                    ; a rule
+```
+
+`lexicon.condition` holds the whole of it as data: `forms`, `functions`
+and `refusals`, each with its meaning in a sentence. Four things hold
+throughout:
+
+- The order clauses are written in says nothing. A clause that needs a
+  variable stands after what binds it, or is refused.
+- Two entities are the same when their kind and their id are.
+- Texts compare alphabetically and numbers by size, and comparing one
+  with the other is refused.
+- `:open` and `"open"` are two values.
+
+`check` reads a condition and `check-rules` a set of rules. Each answers
+the **normal form**, a condition in fewer forms with its clauses in an
+order that can be followed, and the problems, each naming the clause,
+where it stands and why it is refused. An engine evaluates the normal
+form and hands over its `:gaps`, what it does not evaluate, so that a
+condition asking for one is refused by name.
+
+`lexicon.condition-cases` is what the forms mean, as cases: a small world,
+a condition, and the rows it answers or the reason it is refused. An
+engine runs every one, and lists the ones it cannot.
 
 ## API
 
@@ -316,6 +357,18 @@ All of `lexicon.core`:
 | `query` | a query that belongs to no entity, checked: the relation it defines, or an open one its `:sub`s fill |
 | `domain` | the checked domain of a vocabulary: behaviour beside its entities, actors, scenarios |
 | `vocabulary-of`, `describe-domain` | a domain's vocabulary, and the whole domain as plain data, each declaration with the entity it is beside |
+
+And of `lexicon.condition`:
+
+| | |
+|---|---|
+| `forms`, `functions`, `refusals` | the language as data |
+| `check`, `check-rules` | a condition, or a set of rules, in normal form, with its problems |
+| `form`, `scopes`, `terms`, `variables`, `words`, `every-clause`, `binds` | a clause read: which form it is, what it holds, what it binds |
+| `rewrite`, `with-scopes` | a condition with its clauses replaced |
+| `made-from`, `written` | clauses that stand for one an author wrote, and the one they stand for |
+| `asks`, `recursive`, `closures` | what a condition asks of an engine, which rules call themselves, and a closure's own definitions |
+| `refuse!` | the first problem, thrown |
 
 ## Reading the declarations as data, and from source
 
@@ -374,7 +427,7 @@ module of its own, and the library never requires it. See [`verdict/README.md`](
 
 The application this library grew in builds more on the same vocabulary:
 changes (what a command may set), codecs (plain values to and from a
-view's values), a condition language with a defined meaning, and guards
+view's values) and guards
 (who may read or change what, decided where a view enters an entity).
 They are written on this vocabulary and are not part of it. They stay in
 that application, which is their one user; see DECISIONS.md, 2026-11-17,

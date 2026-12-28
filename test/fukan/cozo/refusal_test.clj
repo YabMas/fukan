@@ -1,151 +1,98 @@
 (ns fukan.cozo.refusal-test
-  "A query the ENGINE refuses leaves `q` as a sentence its author can act on: plain text, the
-   engine's error code, and the clause as it was written — never the generated script the engine
-   reported against."
-  (:require [clojure.test :refer [deftest is testing]]
+  "What a query is refused with: a sentence its author can act on, in plain text, naming the clause as
+   it was written, whatever an input, a path or a slot's stored name made of it."
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
             [fukan.cozo.build :as build]
             [fukan.cozo.query :as cq]
             ;; side-effect: registers the malli dialect + Clojure extractor + check engine
             [fukan.infra.model]))
 
-(defstructure RfThing "A thing." {})
+(defstructure RfThing "A thing." {:rf-holds [:* RfThing]})
 (defstructure RfOther "Another." {})
 
 (RfThing rf-a)
-(RfOther rf-b)
+(RfThing rf-b {:rf-holds [rf-a]})
+(RfOther rf-c)
 
-(defn- db [] (build/with-grammar (build/vars->cozo [#'rf-a #'rf-b]) nil))
+(s/defrelation :rf-wrap "test relation: a vocabulary rule whose body calls a rule that does not exist"
+  [?a ?b] [(RfAbsent ?a ?b)])
+
+(defn- db [] (build/with-grammar (build/vars->cozo [#'rf-a #'rf-b #'rf-c]) nil))
+
+(def ^:private rf-b-ref [:entity/id "fukan.cozo.refusal-test/rf-b"])
 
 (defn- refused
-  "The exception `where` is refused with — `extra` rules supplied as `%` beside the vocabulary's."
-  ([where] (refused where []))
-  ([where extra]
-   (try (cq/q (vec (concat '[:find [?n ...] :in $ % :where] where)) (db)
-              (into (vec (s/vocab-rules)) extra))
-        nil
-        (catch clojure.lang.ExceptionInfo e e))))
+  "What `query` is refused with, run with `inputs` after the db and the vocab rules plus `extra`, as
+   `[reason sentence]`; nil when it ran."
+  [query extra & inputs]
+  (try (apply cq/q query (db) (into (vec (s/vocab-rules)) extra) inputs) nil
+       (catch clojure.lang.ExceptionInfo e
+         (is (not (re-find #"\u001b|:=|\*t_|\br_[A-Za-z]|rf_" (ex-message e))) "plain text, nothing of the script")
+         [(:refused (ex-data e)) (ex-message e)])))
 
-(defn- plain? [message]
-  (and (not (re-find #"\u001b" message))
-       (not (re-find #":=|\*t_str|r_Rf" message))))
+(defmacro ^:private refuses
+  "`query` is refused for `why`, naming each of `clauses`."
+  [why clauses query & more]
+  `(let [[why# says#] (refused ~query ~@(or (seq more) [[]]))]
+     (is (= ~why why#) says#)
+     (doseq [c# ~clauses] (is (str/includes? (str says#) (pr-str c#)) says#))))
 
 (deftest a-call-to-a-missing-rule-names-its-clause
-  (let [e (refused '[(or (RfThing ?n) (RfOther ?n))])
-        m (ex-message e)]
-    (is (plain? m))
-    (is (re-find #"eval::rule_not_found" m))
-    (is (re-find #"\(or \(RfThing \?n\) \(RfOther \?n\)\)" m) "the clause as written")
-    (is (re-find #"or-join" m))
-    (is (= "eval::rule_not_found" (:code (ex-data e)))))
-  (testing "a missing rule that is not `or` gets no advice about alternatives"
-    (let [m (ex-message (refused '[(RfThing ?n) (RfNowhere ?n)]))]
-      (is (re-find #"\(RfNowhere \?n\)" m))
-      (is (not (re-find #"or-join" m))))))
+  (refuses :no-such-rule '[(RfNowhere ?n)] '[:find [?n ...] :in $ % :where (RfThing ?n) (RfNowhere ?n)])
+  (testing "inside a rule handed in"
+    (refuses :no-such-rule '[(RfNowhere ?n)] '[:find [?n ...] :in $ % :where (wrap ?n)] '[[(wrap ?n) (RfNowhere ?n)]]))
+  (testing "inside a vocabulary rule, which is refused where it is reached and nowhere else"
+    (refuses :no-such-rule '[(RfAbsent ?a ?b)] '[:find ?a ?b :in $ % :where (rf-wrap ?a ?b)])
+    (is (= 2 (count (cq/q '[:find [?n ...] :in $ % :where (RfThing ?n)] (db) (s/vocab-rules)))))))
 
-(deftest an-unsafe-negation-names-what-was-negated
-  (let [m (ex-message (refused '[(not (RfThing ?n))]))]
-    (is (plain? m))
-    (is (re-find #"eval::unsafe_negation" m))
-    (is (re-find #"\(not \(RfThing \?n\)\)" m))
-    (is (re-find #"positive clause that binds \?n" m)))
-  (testing "of two negations, the one nothing binds is the one named"
-    (let [m (ex-message (refused '[(RfThing ?n) (not (RfOther ?n)) (not (RfOther ?m))]))]
-      (is (re-find #"\(not \(RfOther \?m\)\)" m))
-      (is (not (re-find #"\(not \(RfOther \?n\)\)" m)))
-      (is (re-find #"binds \?m before" m)))))
+(deftest an-unbound-variable-is-named
+  (testing "in the find" (refuses :unbound '[] '[:find [?n ...] :in $ % :where (RfThing ?m)]))
+  (testing "in a test" (refuses :unbound '[[(= ?x "a")]] '[:find [?n ...] :in $ % :where (RfThing ?n) [(= ?x "a")]]))
+  (testing "what only a negation names is not found"
+    (refuses :unbound '[] '[:find [?n ...] :in $ % :where (not (RfThing ?n))])))
 
-(deftest a-refused-clause-inside-a-supplied-rule-is-named
-  (testing "a missing rule called from a `%` rule body"
-    (let [m (ex-message (refused '[(rf-wrap ?n)] '[[(rf-wrap ?n) (RfNowhere ?n)]]))]
-      (is (plain? m))
-      (is (re-find #"\(RfNowhere \?n\)" m))))
-  (testing "an `or` inside a `%` rule body still gets the or-join advice"
-    (let [m (ex-message (refused '[(rf-wrap ?n)] '[[(rf-wrap ?n) (or (RfThing ?n) (RfOther ?n))]]))]
-      (is (re-find #"\(or \(RfThing \?n\) \(RfOther \?n\)\)" m))
-      (is (re-find #"or-join" m))))
-  (testing "an unsafe negation inside a `%` rule body, judged against that body alone"
-    (let [m (ex-message (refused '[(RfThing ?n) (rf-neg ?n)]
-                                 '[[(rf-neg ?n) (RfThing ?n) (not (RfOther ?m))]]))]
-      (is (re-find #"\(not \(RfOther \?m\)\)" m))
-      (is (re-find #"binds \?m before" m)))))
+(deftest a-negation-of-the-whole-world-is-refused
+  (doseq [n '[(not (RfOther ?m)) (not (RfOther _)) (not (or-join [?m] (RfThing ?m) (RfOther ?m))) (not [?z :entity/name ?w])]]
+    (refuses :unsupported [n] (conj '[:find [?n ...] :in $ % :where (RfThing ?n) (not (RfOther ?n))] n)))
+  (testing "in the body it stands in"
+    (refuses :unsupported '[(not (RfThing ?m))]
+             '[:find [?n ...] :in $ % :where (RfThing ?n) (or-join [?n] (and (RfThing ?n) (not (RfThing ?m))) (rf-holds ?n _))])
+    (refuses :unsupported '[(not (rf-holds ?m _))]
+             '[:find [?n ...] :in $ % :where (RfThing ?n) (RfThing ?m) (or-join [?n] (and (RfThing ?n) (not (rf-holds ?m _))))])
+    (refuses :unsupported '[(not (RfOther ?m))] '[:find [?n ...] :in $ % :where (RfThing ?n) (neg ?n)]
+             '[[(neg ?n) (RfThing ?n) (not (RfOther ?m))]]))
+  (testing "one about something given is not"
+    (is (= 2 (count (cq/q '[:find [?n ...] :in $ % ?x :where (RfThing ?n) (not (rf-holds ?n ?x)) (not (RfOther ?x))]
+                          (db) (s/vocab-rules) [:entity/id "no such node"]))))
+    (is (= [] (cq/q '[:find [?n ...] :in $ % ?x :where (RfThing ?n) (not-join [?x] (rf-holds ?x ?y) (RfThing ?y))]
+                    (db) (s/vocab-rules) rf-b-ref))
+        "a helper joined on an input alone")))
 
-(deftest a-missing-relation-in-a-path-names-the-path
-  (let [m (ex-message (refused '[(RfThing ?n) (path ?n :rf-nowhere ?m)]))]
-    (is (plain? m))
-    (is (re-find #"\(path \?n :rf-nowhere \?m\)" m))))
+(deftest a-clause-is-shown-as-it-was-written
+  (testing "with the variable an input took the place of"
+    (refuses :no-such-rule '[(RfNowhere ?n ?nm)] '[:find [?n ...] :in $ % ?nm :where (RfThing ?n) (RfNowhere ?n ?nm)] [] "rf-a"))
+  (testing "a path, not what it expands to"
+    (doseq [path '[(path ?n :rf-nowhere ?m) (path ?n rf-nowhere ?m) (path ?n [:+ :rf-nowhere] ?m) (path ?n [:cat :rf-holds :rf-nowhere] ?m)]]
+      (refuses :no-such-rule [path] (conj '[:find [?n ...] :in $ % :where (RfThing ?n)] path)))
+    (refuses :no-such-rule '[(path ?n ?rel ?m)] '[:find ?n ?m :in $ % ?rel :where (path ?n ?rel ?m)] [] :rf-nowhere)))
 
-(deftest every-path-form-names-the-path
-  (doseq [path '[(path ?n rf-nowhere ?m) (path ?n [:+ :rf-nowhere] ?m) (path ?n [:cat :child :rf-nowhere] ?m)]]
-    (let [m (ex-message (refused (conj '[(RfThing ?n)] path)))]
-      (is (plain? m) (pr-str path))
-      (is (.contains m (pr-str path)) (pr-str path)))))
+(deftest a-literal-is-not-read-as-a-clause
+  (refuses :no-such-rule '[(RfNowhere ?n)] '[:find [?n ...] :in $ % ?v :where [?n :entity/name ?v] (RfNowhere ?n)] []
+           '(not-join [1] (RfThing ?n)))
+  (refuses :no-such-rule '[(RfNowhere ?n [1 2])] '[:find [?n ...] :in $ % :where (RfThing ?n) (RfNowhere ?n [1 2])])
+  (refuses :unsupported '[(not (RfOther ?z))] '[:find [?n ...] :in $ % :where (RfThing ?n) [?n :entity/name [?z]] (not (RfOther ?z))]))
 
-(deftest a-helper-body-is-its-own-scope
-  (let [m (ex-message (refused '[(RfThing ?n)
-                                 (not (RfOther ?missing))
-                                 (not-join [?n] (RfThing ?n) (RfThing ?local) (not (RfOther ?local)))]))]
-    (is (re-find #"eval::unsafe_negation" m))
-    (is (.contains m "(not (RfOther ?missing))") "the unsafe negation is named")
-    (is (not (.contains m "(not (RfOther ?local))")) "the safe one inside the helper is not")
-    (is (re-find #"binds \?missing before" m))))
+(deftest a-value-an-expression-does-not-take-is-refused
+  (refuses :unlike '[] '[:find [?n ...] :in $ % :where [?n :entity/name ?s] [(< ?s 3)]]))
 
-(deftest a-negated-or-join-is-named-by-its-join-vars
-  (doseq [nj '[(not (or-join [?m] (RfThing ?m) (RfOther ?m)))
-               (not (or-join [?m] [?m :entity/name "x"] [?m :entity/name "y"]))]]
-    (let [m (ex-message (refused (vector '(RfThing ?n) nj)))]
-      (is (plain? m))
-      (is (re-find #"eval::unsafe_negation" m))
-      (is (.contains m (str "nothing binds those of " (pr-str nj) ".")) "that negation is named")
-      (is (re-find #"binds \?m before" m))
-      (is (not (re-find #"`_` binds nothing" m)) "no wildcard advice for a negation holding none"))))
-
-(deftest a-negated-triple-read-through-a-union-helper-is-named
-  (testing "an attribute no bucket holds compiles to a helper call, which an unbound negation of is unsafe"
-    (let [nj '(not [?z :unseen/value ?w])
-          m  (ex-message (refused (vector '(RfThing ?n) nj)))]
-      (is (plain? m))
-      (is (re-find #"eval::unsafe_negation" m))
-      (is (.contains m (str "nothing binds those of " (pr-str nj) ".")) "that negation is named")
-      (is (re-find #"binds \?w, \?z before" m))
-      (is (not (re-find #"`_` binds nothing" m))))))
-
-(deftest a-negation-of-literals-alone-is-never-named
-  (testing "a negation that holds no variable and no wildcard needs nothing bound"
-    (let [ground '(not (RfOther "literal"))
-          m      (ex-message (refused (vector '(RfThing ?n) ground '(not (RfOther ?missing)))))]
-      (is (re-find #"eval::unsafe_negation" m))
-      (is (.contains m "(not (RfOther ?missing))"))
-      (is (not (.contains m (pr-str ground)))))))
-
-(deftest a-negation-holding-only-a-wildcard-is-the-one-named
-  (let [m (ex-message (refused '[(RfThing ?n) (not (RfOther _))]))]
-    (is (plain? m))
-    (is (re-find #"eval::unsafe_negation" m))
-    (is (.contains m "nothing binds those of (not (RfOther _)).") "that negation and no other")
-    (is (re-find #"`_` binds nothing" m))))
-
-(deftest any-other-refusal-is-still-plain
-  (let [m (ex-message (refused '[(RfThing ?m)]))]
-    (is (plain? m))
-    (is (re-find #"eval::unbound_symb_in_head" m))))
-
-(deftest an-answerable-query-is-untouched
-  (is (= 1 (count (cq/q '[:find [?n ...] :in $ % :where (RfThing ?n)] (db) (s/vocab-rules))))))
-
-(deftest a-literal-collection-holds-no-variable
-  (testing "a `?name` inside a literal value is data: it neither binds nor needs binding"
-    (let [m (ex-message (refused '[(RfThing ?n) [?n :entity/name [?z]]
-                                   (not (RfOther [?phantom])) (not (RfOther ?z))]))]
-      (is (re-find #"eval::unsafe_negation" m))
-      (is (.contains m "nothing binds those of (not (RfOther ?z)).") "the unsafe negation, and no other")
-      (is (re-find #"binds \?z before" m))
-      (is (not (.contains m "?phantom"))))))
-
-(deftest a-triple-with-a-list-subject-keeps-its-three-terms
-  (testing "a triple whose subject is a literal list is no predicate: the list is one term, and
-            the `?z` inside it binds nothing"
-    (let [m (ex-message (refused '[(RfThing ?n) [(literal ?z) :entity/name ?n] (not (RfOther ?z))]))]
-      (is (re-find #"eval::unsafe_negation" m))
-      (is (.contains m "nothing binds those of (not (RfOther ?z))."))
-      (is (re-find #"binds \?z before" m)))))
+(deftest a-rule-may-need-its-caller
+  ;; One that is ONLY a negation finds nothing itself. It is a condition like any other, asked of what
+  ;; its caller binds, under a negation too.
+  (let [ask (fn [where]
+              (set (cq/q (into '[:find [?nm ...] :in $ % :where [?n :entity/name ?nm]] where) (db)
+                         (conj (vec (s/vocab-rules)) '[(rf-unheld ?x) (not (rf-holds ?x _))]))))]
+    (is (= #{"rf-a"} (ask '[(RfThing ?n) (rf-unheld ?n)])))
+    (is (= #{"rf-b"} (ask '[(RfThing ?n) (not (rf-unheld ?n))])))
+    (refuses :unbound '[] '[:find [?x ...] :in $ % :where (rf-unheld ?x)] '[[(rf-unheld ?x) (not (rf-holds ?x _))]])))

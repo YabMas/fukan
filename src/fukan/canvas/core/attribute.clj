@@ -23,7 +23,8 @@
    Every function takes `sdef-of`, a tag → its structure declaration, so nothing here holds a
    registry."
   (:require [clojure.string :as str]
-            [fukan.canvas.core.substrate :as sub]))
+            [fukan.canvas.core.substrate :as sub]
+            [lexicon.condition :as condition]))
 
 (defn ^{:malli/schema [:=> [:cat :keyword] :boolean]}
   kernel-attr?
@@ -96,8 +97,10 @@
    there alone."
   [clauses]
   (reduce (fn [m c]
-            (let [[v tag] (cond (and (seq? c) (= 'is (first c)))               [(nth c 1 nil) (nth c 2 nil)]
-                                (and (vector? c) (= :structure/of (nth c 1 nil))) [(nth c 0) (nth c 2 nil)])]
+            (let [[v tag] (case (condition/form c)
+                            :is      [(nth c 1 nil) (nth c 2 nil)]
+                            :pattern (when (= :structure/of (nth c 1)) [(nth c 0) (nth c 2)])
+                            nil)]
               (cond-> m (keyword? tag) (update v (fnil conj #{}) tag))))
           {} clauses))
 
@@ -136,34 +139,21 @@
   resolve-clauses
   "`clauses`, one body, with every short name in it as the store holds it. `outer` is what is known
    of the body's variables before it says anything, as `{?x #{tag}}`: what the body around it says,
-   or the declaration's own subject. A negation and a measure read their surroundings' variables; the
-   helper of a `not-join` or an `or-join` only those it is joined on. Resolving twice changes
+   or the declaration's own subject. A `not` and an `or` read their surroundings' variables; a
+   `not-join` and an `or-join` only those they are joined on. Resolving twice changes
    nothing."
   ([sdef-of clauses] (resolve-clauses sdef-of clauses {}))
   ([sdef-of clauses outer]
    (let [said (merge-with into outer (said clauses))
-         in   (fn [cs] (resolve-clauses sdef-of cs said))
-         on   (fn [vars cs] (resolve-clauses sdef-of cs (select-keys said vars)))
-         keep-meta (fn [c c*] (cond-> c* (meta c) (with-meta (meta c))))]
+         slot (fn [c v attr] (if (short-name? attr) (resolve-attr sdef-of said c v attr) attr))
+         in   (fn [c known] (condition/with-scopes c (map #(resolve-clauses sdef-of % known) (condition/scopes c))))]
      (mapv (fn [c]
-             (cond
-               (and (vector? c) (<= 2 (count c)) (short-name? (nth c 1)))
-               (assoc c 1 (resolve-attr sdef-of said c (nth c 0) (nth c 1)))
-
-               (and (seq? c) (symbol? (first c)))
-               (keep-meta c
-                 (case (first c)
-                   not      (apply list 'not (in (rest c)))
-                   not-join (apply list 'not-join (second c) (on (second c) (drop 2 c)))
-                   or-join  (apply list 'or-join (second c)
-                                   (for [d (drop 2 c)]
-                                     (if (and (seq? d) (= 'and (first d)))
-                                       (keep-meta d (apply list 'and (on (second c) (rest d))))
-                                       (first (on (second c) [d])))))
-                   measure  (apply list 'measure (nth c 1) (nth c 2) (in (drop 3 c)))
-                   c))
-
-               :else c))
+             (case (condition/form c)
+               :pattern             (update c 1 #(slot c (first c) %))
+               :missing             (let [[[f v attr]] c] (with-meta [(list f v (slot c v attr))] (meta c)))
+               (:not :or)           (in c said)
+               (:not-join :or-join) (in c (select-keys said (second c)))
+               c))
            clauses))))
 
 (defn ^{:malli/schema [:=> [:cat [:=> [:cat :keyword] :any] :any] :any]}

@@ -2,7 +2,6 @@
   "Fabric — the INSTANTIATION PASS: evaluates a generic's selection and makes one Claim per element it
    chooses. `Generic` (`fukan.fabric.generic`) names it, and says what an instance is."
   (:require [clojure.edn :as edn]
-            [clojure.string :as str]
             [fukan.cozo.query :as cq]
             [fukan.fabric.claim]
             [fukan.fabric.facts :as facts]
@@ -20,12 +19,7 @@
   "Throw unless `form`, the selection of the generic `gid`, reads the design alone: it names no
    relation of the fabric's own (`fabric-…`), no claim or generic sort, and not `instance-of`."
   [gid form]
-  (doseq [x (tree-seq coll? seq form)
-          :let [bad (cond
-                      (and (symbol? x) (str/starts-with? (name x) "fabric-")) x
-                      (and (symbol? x) (#{"instance-of" "Claim" "Generic"} (name x))) x
-                      (and (keyword? x) (forbidden-sorts x)) x)]
-          :when bad]
+  (when-let [bad (selection/reading-through form forbidden-sorts #{"instance-of" "Claim" "Generic"})]
     (throw (ex-info (str "the generic " gid " selects through " (pr-str bad)
                          " — a selection reads the design, never claims or what the fabric derives")
                     {:generic gid :clause bad}))))

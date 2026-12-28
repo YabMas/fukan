@@ -110,7 +110,10 @@
     "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]},
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
  "nido/describe"
  {:counters
   {:exit 0,
@@ -216,7 +219,10 @@
     "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]},
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
@@ -322,7 +328,10 @@
     "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]},
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
  "nido/elements"
  {:counters
   {:exit 0,
@@ -428,11 +437,14 @@
     "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]},
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "209cbdac92c89812",
+   :answer "15cfcd6d3f9852cf",
    :queries 653,
    :rows 238213,
    :held 32,
@@ -519,11 +531,14 @@
     "The domain reading adds 95 laws and about 2,200 nodes on nido's design (lifecycles, behaviour, deciders): every check, elements and liveness entry reads them. The check and elements answers are unchanged; the two liveness answers differ in the digests they list, and no claim's status moves."}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]},
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "786bce69f5d5bbbd",
+   :answer "e99854c101fa67b4",
    :queries 650,
    :rows 237605,
    :held 32,
@@ -617,4 +632,7 @@
     "what a system hands out: Registry and Unpacking join the vocabulary, and four laws are held; the liveness answers move by the new words' digests and nothing else"}
    {:fukan "44ac5d90f83c",
     :reason
-    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}]}}
+    "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
+   {:fukan "9c6c34929520",
+    :reason
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]}}

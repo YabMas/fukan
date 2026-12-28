@@ -69,7 +69,15 @@ structure substrate **is** the model (no separate model-map).
   focus sub-graph; also OWNS the act grammar (`Lens`/`Projection`/`Check`)
 - `cozo/` — the query engine. The model db **is a CozoDB**, and CozoScript (datalog)
   is what every query, law, and reader compiles to: `cozo/query.clj` — the kernel query
-  primitive (`q`/`entity`), fukan's datalog subset → CozoScript. ⚠ INVARIANT: every clause compiles
+  primitive (`q`/`entity`), the condition language → CozoScript. **What a clause may say and means is
+  not decided there**: `lexicon.condition` defines the one condition language and reads every where
+  and rule into its NORMAL FORM (fewer forms, each clause after what binds it), and the compiler, like
+  every other walk over clauses in fukan, reads that or uses its functions (`form`, `scopes`,
+  `rewrite`, `words`) — never a clause's shape itself. What the store is not asked is listed once, in
+  `query/gaps`, and refused by name; `test/fukan/cozo/condition_cases_test.clj` holds the store to
+  Lexicon's shared cases and to verdict's answers over drawn conditions. A new form or function is
+  added in Lexicon with its case first. ⚠ WHAT IS DIGESTED IS THE AUTHORED TEXT, never the normal
+  form: a change to the reader must move no digest. ⚠ INVARIANT: every clause compiles
   to DIRECT stored-relation access (`*t_str[e, 'attr', v]`), NEVER to a view — a view is a rule, a
   rule is materialized, and a materialized relation carries no key, so every join over it degrades
   to a scan. A unified `triple` view cost ~136x on multi-hop joins until 2026-08-25 (it also
@@ -1193,8 +1201,9 @@ mixing them corrupts history.
   a PNG + SVG) and `… selection` (the selection language for THIS model — every example printed
   was run; `canvas/projection/reference.clj`). `… domain --src src[,path…]` answers the Lexicon
   readings (vocabularies, domain/context maps, footprint, languages, translators, unread claims,
-  coverage, unspoken) as data and never judges. An engine refusal of a selection is a plain
-  sentence naming the clause (`cozo/query.clj` `refusal`), not cozo's terminal diagnostic
+  coverage, unspoken) as data and never judges. A selection that is refused is refused by the
+  condition language's reader, in a plain sentence naming the clause as written; what only the store
+  can refuse (a value of an unlike type) is its code and message, not cozo's terminal diagnostic
 - `src/fukan/canvas/projection/prose.clj` — the PROSE dual: the same declarations as SENTENCES.
   A form dual renders the AUTHOR's view (`{:may-depend [:* Band]}` is what you would write to
   change it); a reader who has to OBEY the design wants to be told the rule, not to infer it from

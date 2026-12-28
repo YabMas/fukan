@@ -2,9 +2,25 @@
   "Which nodes a declared selection chooses, by identity: what the passes over the design and the
    code share (`fukan.fabric.role`, `fukan.fabric.generic`). A node of one build means nothing in
    another, so what a pass chose in one is named by identity, and another build joins the same."
-  (:require [fukan.canvas.core.lens :as lens]
+  (:require [clojure.string :as str]
+            [fukan.canvas.core.lens :as lens]
+            [fukan.canvas.core.structure :as s]
             [fukan.cozo.query :as cq]
-            [fukan.fabric.produced :as produced]))
+            [fukan.fabric.produced :as produced]
+            [lexicon.condition :as condition]))
+
+(defn ^{:malli/schema [:=> [:cat [:sequential :any] [:set :keyword] [:set :string]] :any]}
+  reading-through
+  "What the selection `form` names that it may not read, or nil: a relation of the fabric's own
+   (`fabric-…`), a rule whose short name is in `rules` or the closure of one, or a sort of `sorts`,
+   named or written out."
+  [form sorts rules]
+  (let [clauses (condition/every-clause (s/expand-clauses form))
+        {:keys [calls] of :sorts} (condition/words clauses)
+        forbidden? (fn [rule] (or (str/starts-with? (name rule) "fabric-")
+                                  (rules (str/replace (name rule) #"(?<=.)\+$" ""))))]
+    (or (first (filter forbidden? (concat calls (filter symbol? of))))
+        (some sorts (concat (filter keyword? of) (mapcat condition/terms clauses))))))
 
 (defn- id-of
   "The identity the node `e` of `db` stands for: its own, or — a `Produced` mention — the identity

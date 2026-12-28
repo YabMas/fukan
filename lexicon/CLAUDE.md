@@ -26,10 +26,17 @@ against. Record a decision in `DECISIONS.md` and an unresolved question in
 - **The core is one namespace with one require.** `lexicon.core` is the
   library and requires only `malli.core`. `lexicon.install` is the one
   place a global is touched (Malli's default registry); the core never
-  requires it. `lexicon.layering-test` holds both.
-- **A carried condition stays opaque.** A view keeps a `:where` and a
-  decision's condition as written. Do not validate, normalize or
-  interpret one here.
+  requires it. `lexicon.condition` stands apart from both and requires
+  nothing of the library. `lexicon.layering-test` holds all three.
+- **One condition language, defined here.** `lexicon.condition` says what
+  a condition may say and mean, and reads one into normal form. An engine
+  parses no clause of its own: it evaluates the normal form. A form or a
+  function is added only with a user, a sentence of meaning and a case in
+  `lexicon.condition-cases`, which every engine then answers or lists as
+  a gap.
+- **A carried condition stays as written.** The core keeps a view's
+  `:where`, a query's and an invariant's untouched. Do not store or digest
+  a normal form in place of what its author wrote.
 - **Both platforms.** Every namespace loads and every test passes on JVM
   Clojure and on babashka, against the oldest Malli in `deps.edn`. No
   host interop in `src/`.
@@ -49,9 +56,8 @@ against. Record a decision in `DECISIONS.md` and an unresolved question in
 
 ## Tests
 
-`lexicon.core-test`, `lexicon.value-shapes-test` and
-`lexicon.layering-test`; all pure, over the toy vocabulary in
-`lexicon.toy`. Run both before believing a change:
+All pure; the core's run over the toy vocabulary in `lexicon.toy`, the
+condition language's over its own cases. Run both before believing a change:
 
 ```
 clojure -M:test              # JVM Clojure, oldest supported Malli

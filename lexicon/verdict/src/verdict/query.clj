@@ -1,45 +1,29 @@
 (ns verdict.query
-  "The condition language: a Datalog subset (Datomic's notation) over a WORLD,
-   `{kind {id {attribute value}}}`, read as [entity attribute value] facts. The
-   exact supported forms are listed in verdict/README.md; in short:
+  "Lexicon's condition language (`lexicon.condition`) evaluated over a WORLD held in memory,
+   `{kind {id {attribute value}}}`, read as [entity attribute value] facts: the attribute's namespace
+   is the kind of entity it lives on, nil is no fact, a collection is one fact per element, and a map
+   is an embedded value, taken apart with `get`.
 
-     [e a v]                       a data pattern; `a` is a constant attribute, `e`/`v` a variable,
-                                   `_` or a constant. The attribute's namespace names the entity kind.
-                                   An `e` bound to a MAP (an embedded value) is read from directly.
-                                   A collection value is one fact per element; nil is no fact.
-     [(pred x ..)]                 a builtin predicate over bound variables and constants
-     [(fn x ..) ?out]              a builtin function, its result bound to (or compared with) ?out
-     (not c ..)  (not-join [?v ..] c ..)
-     (or c ..)   (or-join [?v ..] c ..)   (and c ..) inside an `or`
-     (rule-name x ..)              a named rule (Datomic-style definitions; several heads = or)
-
-   Clauses run left to right. A predicate needs its variables bound where it stands; `not` reads
-   the bindings at its position, and variables first met inside it are local to it. Rules may not
-   be recursive (checked by `rule-problems`). Declarations are data: nothing here evaluates code
-   other than the builtins in `builtins`.
-
-   The namespace of an attribute is the kind of entity it lives on. nil is no fact; a collection
-   value is one fact per element; a map value is an embedded value, read directly when a
-   pattern's entity is bound to it."
+   What a condition may say, and what it means, is the language's. A condition is read once into its
+   normal form, each clause after what binds it, and only that is evaluated here. `gaps` is what this
+   engine does not evaluate; a condition that asks for one is refused, naming it."
   (:require [clojure.string :as str]
-            [clojure.walk :as walk]))
+            [clojure.walk :as walk]
+            [lexicon.condition :as condition]))
 
-;; ── terms ───────────────────────────────────────────────────────────────────
+(def gaps
+  "What of the language is not evaluated here, `{feature why}` (`condition/asks`)."
+  {:sort             "verdict's worlds hold no sorts: ask for a fact of the kind, [?e :kind/id _]"
+   :recursion        "verdict follows no rule into itself, nor a closure"
+   :count            "verdict counts no rows in a rule's head: collect them and count"})
 
-(defn lvar? [x] (and (symbol? x) (str/starts-with? (name x) "?")))
-(defn blank? [x] (= '_ x))
+(defn lvar? [x] (condition/variable? x))
+(defn blank? [x] (condition/blank? x))
 
 (defn kind-of
   "The entity kind an attribute belongs to: its namespace."
   [a]
   (keyword (namespace a)))
-
-(defn- resolve-term
-  "[bound? value] of term `t` under binding `b`."
-  [b t]
-  (cond (lvar? t) (if (contains? b t) [true (get b t)] [false nil])
-        (blank? t) [false nil]
-        :else [true t]))
 
 (defn values-of
   "The facts' values an attribute's stored value stands for: none for nil, each element of a
@@ -50,221 +34,214 @@
         (coll? x) (remove nil? x)
         :else [x]))
 
-(defn entity
-  "The value attribute `a` is read from for entity `e`: `e` itself when it is an embedded value
-   (a map), else world's entity of `a`'s kind with id `e`."
-  [world a e]
-  (if (map? e) e (get-in world [(kind-of a) e])))
+;; ── bindings ────────────────────────────────────────────────────────────────
+;; A binding is `{?variable value}`. An entity is bound to its id, and its kind, where a clause said
+;; it, is kept beside the binding: two entities are the same when both are.
 
-;; ── builtins ────────────────────────────────────────────────────────────────
+(defn- resolve-term
+  "[bound? value] of term `t` under binding `b`."
+  [b t]
+  (cond (lvar? t) (if (contains? b t) [true (get b t)] [false nil])
+        (blank? t) [false nil]
+        :else [true t]))
 
-(defn- ordered [f] (fn [& xs] (and (every? #(or (number? %) (string? %)) xs)
-                                   (apply f (map #(if (string? %) (count %) %) xs)))))
-
-(def builtins
-  "The functions a predicate or function clause may name. Ordering on non-numbers is false."
-  {'= =, 'not= not=, '< (ordered <), '<= (ordered <=), '> (ordered >), '>= (ordered >=)
-   'contains? (fn [c x] (boolean (and (coll? c) (contains? c x))))
-   ;; the order of two values of one kind (numbers, strings, keywords): negative, zero or positive;
-   ;; nil for values of different kinds. Distinct ids ordered this way count entities by a chain.
-   'compare (fn [a b] (when (and (some? a) (some? b)
-                                  (or (and (number? a) (number? b)) (= (type a) (type b))))
-                         (compare a b)))
-   'nil? nil?, 'some? some?, 'true? true?, 'false? false?
-   '+ (fn [& xs] (when (every? number? xs) (apply + xs))), '- (fn [& xs] (when (every? number? xs) (apply - xs)))
-   'inc (fn [x] (when (number? x) (inc x))), 'dec (fn [x] (when (number? x) (dec x)))
-   'str str, 'name (fn [x] (when x (name x))), 'get get, 'count count, 'max max, 'min min
-   'identity identity, 'vector vector, 'hash-map hash-map, 'empty? (fn [x] (empty? (values-of x)))
-   ;; text: a predicate over a string, false for anything else
-   'string? string?
-   'blank? (fn [x] (and (string? x) (str/blank? x)))
-   'ends-with? (fn [x s] (boolean (and (string? x) (string? s) (str/ends-with? x s))))
-   'includes? (fn [x s] (boolean (and (string? x) (string? s) (str/includes? x s))))
-   ;; a set of [from to] pairs, read as edges: whether they close a cycle (a self-pair is one)
-   'cyclic? (fn [pairs]
-              (let [ps (filter #(and (sequential? %) (= 2 (count %))) (values-of pairs))
-                    succ (reduce (fn [m [a b]] (update m a (fnil conj #{}) b)) {} ps)
-                    reach (fn reach [from seen]
-                            (reduce (fn [seen n] (if (seen n) seen (reach n (conj seen n)))) seen (succ from)))]
-                (boolean (some (fn [[a _]] (contains? (reach a #{}) a)) ps))))})
-
-(declare run-clauses)
-
-(defn- arg-value [b x where]
-  (let [[bound? v] (resolve-term b x)]
-    (when (and (lvar? x) (not bound?))
-      (throw (ex-info (str "unbound variable " x " in " (pr-str where)) {:var x :clause where})))
-    (if (blank? x) (throw (ex-info (str "_ in a predicate: " (pr-str where)) {:clause where})) v)))
-
-(defn- call-builtin [{:keys [world]} b [f & args :as call]]
-  (if (= 'missing? f)
-    (let [[e a] args]
-      (empty? (values-of (get (entity world a (arg-value b e call)) a))))
-    (let [fun (or (get builtins f) (throw (ex-info (str "no builtin " f) {:fn f})))]
-      (apply fun (map #(arg-value b % call) args)))))
+(defn- kind-in [b t] (get (::kinds (meta b)) t))
+(defn- with-kind [b t k] (if (and k (lvar? t) (not (kind-in b t))) (vary-meta b assoc-in [::kinds t] k) b))
+(defn- other-kind? [k k2] (and k k2 (not= k k2)))
 
 (defn- bind-term
-  "`b` with term `out` bound to (or compared with) `v`, or nil when they disagree."
-  [b out v]
-  (let [[bound? x] (resolve-term b out)]
-    (cond (blank? out) b
-          bound? (when (= x v) b)
-          :else (assoc b out v))))
+  "`b` with term `out` bound to `v`, of kind `k` where that is known, or nil when they disagree."
+  ([b out v] (bind-term b out v nil))
+  ([b out v k]
+   (let [[bound? x] (resolve-term b out)]
+     (cond (blank? out) b
+           bound? (when (and (= x v) (not (other-kind? k (kind-in b out)))) (with-kind b out k))
+           :else (with-kind (assoc b out v) out k)))))
 
-(defn- fn-clause
-  "A function clause. Its output is a variable, or Datomic's binding forms: `[?x ...]` binds ?x
-   to each element of a collection result (nil elements skipped), `[?a ?b]` destructures a tuple."
-  [ctx b [call out]]
-  (let [r (call-builtin ctx b call)]
-    (cond
-      (nil? out) (when (and r (not= false r)) [b])
-      (nil? r) []
-      (and (vector? out) (= '... (last out)))
-      (vec (keep #(bind-term b (first out) %) (values-of (if (map? r) [r] r))))
-      (vector? out)
-      (if (and (sequential? r) (= (count r) (count out)))
-        (if-let [b' (reduce (fn [b [t v]] (or (bind-term b t v) (reduced nil))) b (map vector out r))] [b'] [])
-        [])
-      :else (if-let [b' (bind-term b out r)] [b'] []))))
+;; ── functions ───────────────────────────────────────────────────────────────
 
-;; ── patterns ────────────────────────────────────────────────────────────────
+(defn- unlike! [call why]
+  (condition/refuse! [{:refused :unlike :clause call :at [] :says why}]))
 
-(defn- pattern [{:keys [world]} b [e a v :as cl]]
-  (when-not (keyword? a) (throw (ex-info (str "attribute must be a keyword: " (pr-str cl)) {:clause cl})))
-  (let [[e? ev] (resolve-term b e)
-        [v? vv] (resolve-term b v)
-        cands (if e?
-                (when-let [m (entity world a ev)] [[ev m]])
-                (get world (kind-of a)))]
-    (for [[id m] cands
-          x (values-of (get m a))
-          :when (or (not v?) (= x vv))]
-      (cond-> b
-        (and (lvar? e) (not e?)) (assoc e id)
-        (and (lvar? v) (not v?)) (assoc v x)))))
+(defn- order
+  "Negative, zero or positive as `a` comes before, is or comes after `b`."
+  [call a b]
+  (cond (or (and (number? a) (number? b)) (and (string? a) (string? b))) (compare a b)
+        (and (keyword? a) (keyword? b)) (compare (str a) (str b))
+        :else (unlike! call (str (pr-str a) " and " (pr-str b) " have no order between them"))))
 
-;; ── rules ───────────────────────────────────────────────────────────────────
+(defn- cyclic? [pairs]
+  (let [ps (filter #(and (sequential? %) (= 2 (count %))) (values-of pairs))
+        succ (reduce (fn [m [a b]] (update m a (fnil conj #{}) b)) {} ps)
+        reach (fn reach [from seen]
+                (reduce (fn [seen n] (if (seen n) seen (reach n (conj seen n)))) seen (succ from)))]
+    (boolean (some (fn [[a _]] (contains? (reach a #{}) a)) ps))))
 
-(defn compile-rules
-  "Datomic-style rule definitions `[[(name ?a ?b) clause ..] ..]` as {name [{:params :body}]}."
-  [defs]
-  (reduce (fn [m [head & body]]
-            (when-not (seq? head) (throw (ex-info (str "a rule head is a list: " (pr-str head)) {:head head})))
-            (update m (first head) (fnil conj []) {:params (vec (rest head)) :body (vec body)}))
-          {} defs))
+(def ^:private evaluated
+  "The language's functions, as this engine computes them; the ordering ones are `order`'s."
+  {'= =, 'not= not=, 'contains? contains?, 'nil? nil?, 'some? some?, 'true? true?, 'false? false?, 'string? string?
+   'blank? str/blank?, 'starts-with? str/starts-with?, 'ends-with? str/ends-with?, 'includes? str/includes?
+   'empty? empty?, 'cyclic? cyclic?, 'count count, 'get get, 'identity identity, 'str str, '+ +, '- -, 'inc inc})
 
-(defn- call-rule [{:keys [rules depth] :as ctx} b [nm & args :as call]]
-  (let [defs (or (get rules nm) (throw (ex-info (str "no rule " nm) {:rule nm :call call})))]
-    (when (> (or depth 0) 40) (throw (ex-info (str "rule nesting too deep at " nm) {:rule nm})))
+(def ^:private by-order {'< neg?, '<= (complement pos?), '> pos?, '>= (complement neg?), 'compare identity})
+
+(defn- takes? [domain x]
+  (case domain
+    :number (number? x)
+    :text (string? x)
+    :collection (or (coll? x) (string? x))
+    true))
+
+(defn- answer
+  "The function `f` of `args`; nil when it has no answer (`condition/functions`)."
+  [call f args]
+  (let [{:keys [answers takes] on-nil :nil} (get condition/functions f)
+        domains (if (vector? (first takes)) (repeat (ffirst takes)) takes)]
+    (if (and (not on-nil) (some nil? args))
+      (when (= :test answers) false)
+      (do (doseq [[d x] (map vector domains args) :when (and (some? x) (not (takes? d x)))]
+            (unlike! call (str f " does not take " (pr-str x))))
+          (if-let [g (by-order f)]
+            (g (order call (first args) (second args)))
+            (apply (evaluated f) args))))))
+
+;; ── clauses, in normal form ─────────────────────────────────────────────────
+;; Each is read once into a step, `(step ctx binding)`: the bindings that extend it and satisfy the
+;; clause. A condition is asked once per binding of what surrounds it, so nothing of how it is
+;; written is looked at again.
+
+(defn- calling
+  "`[f & args]` as a function of a binding."
+  [[f & args :as call]]
+  (let [same? (#{'= 'not=} f)]
+    (fn [b]
+      (if (and same? (other-kind? (kind-in b (first args)) (kind-in b (second args))))
+        (= 'not= f)
+        (answer call f (mapv #(second (resolve-term b %)) args))))))
+
+(defn- value-step
+  "A computed value bound to its output: a term, each element of a collection, or a tuple's parts."
+  [[call out]]
+  (let [f (calling call)
+        kind-of-arg (if (= 'identity (first call)) #(kind-in % (second call)) (constantly nil))]
+    (fn [_ b]
+      (let [r (f b)]
+        (cond
+          (nil? r) nil
+          (and (vector? out) (= '... (peek out))) (keep #(bind-term b (first out) %) (values-of (if (map? r) [r] r)))
+          (vector? out) (when (and (sequential? r) (= (count r) (count out)))
+                          (when-let [b' (reduce (fn [b [t v]] (or (bind-term b t v) (reduced nil))) b (map vector out r))] [b']))
+          :else (when-let [b' (bind-term b out r (kind-of-arg b))] [b']))))))
+
+(defn- pattern-step [[e a v]]
+  (let [k (kind-of a)]
+    (fn [{:keys [world refs]} b]
+      (let [[e? ev] (resolve-term b e)
+            [v? vv] (resolve-term b v)
+            to (get refs a)
+            cands (cond (not e?) (get world k)
+                        (other-kind? k (kind-in b e)) nil
+                        :else (when-let [m (get-in world [k ev])] [[ev m]]))]
+        (for [[id m] cands
+              x (values-of (get m a))
+              :when (or (not v?) (= x vv))
+              :let [b' (some-> (bind-term b e id k) (bind-term v x to))]
+              :when b']
+          b')))))
+
+(defn- run
+  "Every extension of the bindings `bs` that satisfies each of `steps`."
+  [ctx bs steps]
+  (reduce (fn [bs step] (mapcat #(step ctx %) bs)) bs steps))
+
+(defn- call-step [[nm & args]]
+  (fn [{:keys [rules] :as ctx} b]
     (distinct
-     (for [{:keys [params body]} defs
-           :let [_ (when (not= (count params) (count args))
-                     (throw (ex-info (str "rule " nm " takes " (count params) " arguments") {:call call})))
-                 rb (reduce (fn [rb [p x]] (let [[bound? v] (resolve-term b x)] (if bound? (assoc rb p v) rb)))
+     (for [{:keys [params steps]} (get-in rules [nm :definitions])
+           :let [rb (reduce (fn [rb [p x]]
+                              (let [[bound? v] (resolve-term b x)]
+                                (if bound? (or (bind-term rb p v (kind-in b x)) (reduced nil)) rb)))
                             {} (map vector params args))]
-           r (run-clauses (update ctx :depth (fnil inc 0)) [rb] body)
-           :let [b' (reduce (fn [b' [p x]]
-                              (if (and (lvar? x) (not (contains? b' x)) (contains? r p)) (assoc b' x (get r p)) b'))
-                            b (map vector params args))]
-           :when (every? (fn [[p x]] (or (blank? x) (not (contains? r p)) (= (get r p) (second (resolve-term b' x)))))
-                         (map vector params args))]
+           :when rb
+           r (run ctx [rb] steps)
+           :let [b' (reduce (fn [b' [p x]] (or (bind-term b' x (get r p) (kind-in r p)) (reduced nil))) b (map vector params args))]
+           :when b']
        b'))))
 
-;; ── clauses ─────────────────────────────────────────────────────────────────
+(defn- steps-of [clauses]
+  (mapv (fn [c]
+          (let [shared (second c)
+                inside (mapv steps-of (condition/scopes c))]
+            (case (condition/form c)
+              :pattern  (pattern-step c)
+              :test     (let [f (calling (first c))] (fn [_ b] (when (f b) [b])))
+              :value    (value-step c)
+              :not      (fn [ctx b] (when (empty? (run ctx [b] (first inside))) [b]))
+              :not-join (fn [ctx b] (when (empty? (run ctx [(select-keys b shared)] (first inside))) [b]))
+              :or-join  (fn [ctx b]
+                          (distinct (for [steps inside, r (run ctx [(select-keys b shared)] steps)]
+                                      (reduce (fn [b v] (bind-term b v (get r v) (kind-in r v))) b shared))))
+              :call     (call-step c)
+              ;; what verdict does not evaluate is refused before it is asked
+              (fn [_ _] (condition/refuse! [{:refused :unsupported :clause c :at [] :says "verdict does not evaluate it"}])))))
+        clauses))
 
-(defn- branch [c] (if (and (seq? c) (= 'and (first c))) (vec (rest c)) [c]))
+;; ── asking ──────────────────────────────────────────────────────────────────
 
-(defn- clause [ctx b c]
-  (cond
-    (vector? c)
-    (if (seq? (first c)) (or (fn-clause ctx b c) []) (pattern ctx b c))
+(defn compile-rules
+  "Rule definitions `[[(name ?a ?b) clause ..] ..]` read: `{:rules :problems}` (`condition/check-rules`)."
+  [defs]
+  (let [{:keys [rules problems]} (condition/check-rules defs {:gaps gaps})]
+    {:rules (into {} (for [[nm rule] rules]
+                       [nm (update rule :definitions (partial mapv #(assoc % :steps (steps-of (:body %)))))]))
+     :problems problems}))
 
-    (seq? c)
-    (case (first c)
-      not (if (empty? (run-clauses ctx [b] (rest c))) [b] [])
-      not-join (let [[_ vs & cs] c]
-                 (if (empty? (run-clauses ctx [(select-keys b vs)] cs)) [b] []))
-      or (distinct (mapcat #(run-clauses ctx [b] (branch %)) (rest c)))
-      or-join (let [[_ vs & bs] c
-                    inner (select-keys b vs)]
-                (distinct (for [br bs, r (run-clauses ctx [inner] (branch br))
-                                :let [b' (merge b (select-keys r vs))]
-                                :when (every? #(or (not (contains? b %)) (= (get b %) (get r %))) vs)]
-                            b')))
-      and (run-clauses ctx [b] (rest c))
-      (call-rule ctx b c))
+(defn context
+  "What conditions are asked of: `world`, with `rules` (`compile-rules`'s, or the definitions) to call.
+   `refs` says which attributes name an entity and of what kind, `{attribute kind}`. A condition read
+   once is kept in `plans`, an atom."
+  ([world rules] (context world rules {}))
+  ([world rules {:keys [refs plans]}]
+   (let [read (if (map? rules) rules (compile-rules rules))]
+     {:world world :rules (:rules read) :problems (:problems read) :refs refs :plans (or plans (atom {}))})))
 
-    :else (throw (ex-info (str "not a clause: " (pr-str c)) {:clause c}))))
-
-(defn run-clauses
-  "Every extension of the bindings `bs` that satisfies `clauses`."
-  [ctx bs clauses]
-  (reduce (fn [bs c] (mapcat #(clause ctx % c) bs)) bs clauses))
-
-(defn context [world rules] {:world world :rules (if (map? rules) rules (compile-rules rules))})
+(defn- plan
+  "The steps of `clauses`, to be run with the variables `given` bound and find `find`; refused when
+   they are no condition, or ask what is not evaluated here."
+  [{:keys [rules problems plans]} clauses given find]
+  (let [k [clauses given find]]
+    (or (get @plans k)
+        (let [read (condition/check clauses {:rules rules :given given :find find :gaps gaps})]
+          (condition/refuse! (:problems read))
+          (condition/refuse! problems)
+          (get (swap! plans assoc k (steps-of (:clauses read))) k)))))
 
 (defn q
   "Distinct bindings extending `b` (default {}) that satisfy `clauses` in `ctx`."
   ([ctx clauses] (q ctx clauses {}))
-  ([ctx clauses b] (distinct (run-clauses ctx [b] clauses))))
+  ([ctx clauses b] (distinct (run ctx [b] (plan ctx clauses (set (keys b)) nil)))))
 
-(defn holds? [ctx clauses b] (boolean (seq (run-clauses ctx [b] clauses))))
+(defn holds? [ctx clauses b] (boolean (seq (q ctx clauses b))))
 
 (defn query
   "{:find [?a ..] :where [..]} as a set of tuples; `b` binds variables beforehand (Datomic's :in)."
   ([ctx qm] (query ctx qm {}))
   ([ctx {:keys [find where]} b]
-   (set (for [r (q ctx where b)] (mapv #(get r %) find)))))
+   (set (for [r (run ctx [b] (plan ctx where (set (keys b)) find))] (mapv #(get r %) find)))))
 
 ;; ── reading a query (for static checks and renderings) ─────────────────────
 
-(defn clause-seq
-  "Every clause nested in `clauses`, rule calls included (not expanded)."
-  [clauses]
-  (mapcat (fn [c]
-            (cons c (when (seq? c)
-                      (case (first c)
-                        (not and) (clause-seq (rest c))
-                        (not-join or-join) (clause-seq (mapcat branch (drop 2 c)))
-                        or (clause-seq (mapcat branch (rest c)))
-                        nil))))
-          clauses))
-
-(defn rule-calls [clauses]
-  (for [c (clause-seq clauses) :when (and (seq? c) (not ('#{not not-join or or-join and} (first c))))] (first c)))
-
 (defn attributes
-  "Every attribute `clauses` read, through the rules they call (`rules` compiled)."
+  "Every attribute `clauses` read, through the rules they call (`compile-rules`'s)."
   ([clauses] (attributes clauses {}))
-  ([clauses rules]
-   (loop [todo [clauses] seen-rules #{} out #{}]
+  ([clauses {:keys [rules]}]
+   (loop [todo [clauses] seen #{} out #{}]
      (if-let [cs (first todo)]
-       (let [cls (clause-seq cs)
-             attrs (for [c cls :when (and (vector? c) (keyword? (second c)) (not (seq? (first c))))] (second c))
-             miss (for [c cls :when (and (vector? c) (seq? (first c)) (= 'missing? (ffirst c)))] (nth (first c) 2))
-             calls (remove seen-rules (rule-calls cs))]
-         (recur (into (vec (rest todo)) (mapcat #(map :body (get rules %)) calls))
-                (into seen-rules calls) (into out (concat attrs miss))))
+       (let [{:keys [attributes calls]} (condition/words cs)
+             calls (remove seen calls)]
+         (recur (into (vec (rest todo)) (mapcat #(map :body (get-in rules [% :definitions]))) calls)
+                (into seen calls) (into out attributes)))
        out))))
-
-(defn vars-of [x] (set (filter lvar? (tree-seq coll? seq x))))
-
-(defn rule-problems
-  "Undefined rules called, and recursion, among compiled `rules` and the extra `clause-sets`."
-  [rules clause-sets]
-  (let [calls-of (fn [nm] (set (mapcat #(rule-calls (:body %)) (get rules nm))))
-        undefined (for [cs clause-sets, nm (rule-calls cs) :when (not (contains? rules nm))] nm)
-        undefined-in-rules (for [nm (keys rules), c (calls-of nm) :when (not (contains? rules c))] c)
-        cyclic (for [nm (keys rules)
-                     :when (loop [todo (vec (calls-of nm)) seen #{}]
-                             (if-let [x (first todo)]
-                               (cond (= x nm) true
-                                     (seen x) (recur (subvec todo 1) seen)
-                                     :else (recur (into (subvec todo 1) (calls-of x)) (conj seen x)))
-                               false))]
-                 nm)]
-    (vec (concat (for [nm (distinct (concat undefined undefined-in-rules))] {:problem :undefined-rule :rule nm})
-                 (for [nm cyclic] {:problem :recursive-rule :rule nm})))))
 
 (defn subst
   "Term `t` with every bound variable replaced by its value (walks maps and vectors)."
@@ -279,4 +256,3 @@
   "Clauses written over `?self` read about variable `v` instead."
   [clauses v]
   (walk/postwalk #(if (= '?self %) v %) clauses))
-

@@ -1,10 +1,16 @@
 (ns fukan.cozo.query
   "The general datalog → CozoScript query compiler — the kernel query primitive on Cozo.
-   It owns the clause/rule compiler (datom / not / not-join / or-join / predicates / rule-calls
-   + the vocab-rule index and reachability closure); `fukan.cozo.law` builds the law engine on
-   top of it. `q`/`entity` are the read API the lens engine, readers, and print-duals call.
+   What a clause may say and what it means is Lexicon's (`lexicon.condition`): a where and a rule
+   are read there first, checked and put in normal form, and this compiles that form, an engine for
+   the language beside verdict's. `gaps` lists what of it the store is not asked; a condition that
+   asks for one is refused by name. The vocab-rule index and the reachability closure are here too;
+   `fukan.cozo.law` builds the law engine on top. `q`/`entity` are the read API the lens engine,
+   readers, and print-duals call.
 
-   `q` compiles the datalog subset fukan uses — relation (`[:find ?a ?b]`) and collection
+   The store keeps no keyword: one is text in it, in a fact and in a condition alike (`clit`,
+   `mirror/classify`), so `:open` and \"open\" are one value here and two in the language.
+
+   `q` compiles a query — relation (`[:find ?a ?b]`) and collection
    (`[:find [?v …]]`) find specs, an `:in` of `$` + optional `%` (rules) + bound scalar
    params, and the full where/rule machinery — and runs it. Every clause compiles to DIRECT
    stored-relation access (never a view — see `compile-datom`, where the reason is measured),
@@ -18,10 +24,11 @@
             [fukan.canvas.core.attribute :as attribute]
             [fukan.canvas.core.structure :as structure]
             [fukan.cozo.db :as db]
-            [fukan.cozo.mirror :as mirror]))
+            [fukan.cozo.mirror :as mirror]
+            [lexicon.condition :as condition]))
 
 ;; ── term + name helpers ───────────────────────────────────────────────────────
-(defn- dvar? [t] (and (symbol? t) (str/starts-with? (name t) "?")))
+(def ^:private dvar? condition/variable?)
 (defn ^{:malli/schema [:=> [:cat :any] :string]} cvar
   "?e → e — a datalog var → a CozoScript variable name, every non-alphanumeric char folded to
    `_` the way `rname` folds a rule name. A datalog var is an ordinary Clojure symbol and
@@ -125,10 +132,9 @@
       :else                           #{"t_int" "t_str" "t_bool"})))
 
 (defn- compile-datom
-  "A `[?e :attr ?v]` clause → `[fragment extra-rules refs call-args]`. Single bucket (the
-   overwhelming majority) → direct stored-relation access, which is the whole point. Several → a
-   per-attribute union helper, named by attribute so it dedupes across clauses, called with the
-   clause's subject and value (`call-args`, as `compile-clause` reports them)."
+  "A `[?e :attr ?v]` clause → `[fragment extra-rules refs]`. Single bucket (the overwhelming
+   majority) → direct stored-relation access, which is the whole point. Several → a per-attribute
+   union helper, named by attribute so it dedupes across clauses."
   [c]
   (let [a  (attr (nth c 1))
         e  (cterm (nth c 0))
@@ -139,8 +145,7 @@
       (let [hn (str "at_" (str/replace a #"[^A-Za-z0-9]" "_"))]
         [(str hn "[" e ", " v "]")
          (map #(str hn "[e, v] := *" % "[e, '" a "', v]") bs)
-         #{}
-         [(nth c 0) (nth c 2)]]))))
+         #{}]))))
 
 ;; ── synthetic rules: cozo ports of Clojure fn-predicates ──────────────────────
 ;; A `[(pred ?a ?b)]` clause whose `pred` is a Clojure fn (not a datalog rule) can't be a
@@ -167,20 +172,20 @@
   [(structure/vocabulary-generation) @port-generation])
 
 (def ^{:private true :fukan/state "the predicate-port registry: part of the vocabulary"} predicate-registry
-  "Clojure fn-predicate symbol → a builder `(arg-terms) → [cozo-fragment refs]`. Seeded with GENERIC
-   ports only; vocab registers domain predicates via `register-predicate-port!`.
-   `not=`/comparisons/`contains?` are handled separately (built-ins)."
-  (atom {'clojure.string/starts-with?
-         (fn [[s prefix]] [(str "starts_with(" s ", " prefix ")") #{}])}))
+  "Predicate symbol → `{:takes :build}`: what it takes, as `lexicon.condition/functions` says it, and
+   its builder `(arg-terms) → [cozo-fragment refs]`. Vocab registers its own via
+   `register-predicate-port!`; what the language itself has is compiled by `compile-predicate`."
+  (atom {}))
 
-(defn ^{:malli/schema [:=> [:cat :symbol :any :map] :nil]}
+(defn ^{:malli/schema [:=> [:cat :symbol [:vector :keyword] :any :map] :nil]}
   register-predicate-port!
-  "Register a vocab fn-predicate's CozoScript port: `sym` (the fn symbol used in datalog), `builder`
-   ((arg-terms) → [fragment refs]), and `synthetic` ({rule-name → {:lines :refs}}) defining the rules
-   `builder` references. Vocab calls this at load (the typing-plug-point pattern); the compiler then
-   ports `sym` and emits `synthetic`'s rules on demand. Returns nil."
-  [sym builder synthetic]
-  (swap! predicate-registry assoc sym builder)
+  "Register a vocab fn-predicate's CozoScript port: `sym` (the fn symbol used in datalog), `takes`
+   (a domain per argument, as `lexicon.condition/functions` spells one), `builder` ((arg-terms) →
+   [fragment refs]), and `synthetic` ({rule-name → {:lines :refs}}) defining the rules `builder`
+   references. Vocab calls this at load (the typing-plug-point pattern); a condition may then test
+   `sym`, and the compiler emits `synthetic`'s rules on demand. Returns nil."
+  [sym takes builder synthetic]
+  (swap! predicate-registry assoc sym {:takes takes :build builder})
   (swap! synthetic-rules merge synthetic)
   ;; the compiled index is seeded from `synthetic-rules`, so a port arriving after one was built
   ;; must retire it — the engine's own half of the vocabulary generation
@@ -213,38 +218,52 @@
 
 (declare compile-clause compile-clauses dewild)
 
-(def ^:private comparison-ops
-  "Datalog comparison-predicate symbols → their CozoScript infix operator. Both sides are
-   compiled via `cterm`, so a literal becomes its NATIVE typed form (`(> ?max 60000)` →
-   `max > 60000`, `(= ?opt true)` → `opt == true`) — comparing against the typed `triple`
-   view's native leaves. `not=` and `=` accept the `clojure.core/`-qualified form too."
-  {'=  "==" 'clojure.core/=  "=="
-   'not= "!=" 'clojure.core/not= "!="
-   '<  "<"  'clojure.core/<  "<"
-   '>  ">"  'clojure.core/>  ">"
-   '<= "<=" 'clojure.core/<= "<="
-   '>= ">=" 'clojure.core/>= ">="})
+(def ^:private operators
+  "The comparisons, each as CozoScript's infix operator. Both sides are compiled via `cterm`, so a
+   literal becomes its NATIVE typed form (`(> ?max 60000)` → `max > 60000`) — compared against the
+   stored relations' native leaves. Cozo itself refuses to order two values of unlike types."
+  {'= "==" 'not= "!=" '< "<" '> ">" '<= "<=" '>= ">="})
+
+(def gaps
+  "What of the condition language is not asked of the store, `{feature why}` (`condition/asks`)."
+  (into {:each              "the store computes no value within a condition"
+         :parts             "the store computes no value within a condition"
+         :set-in-a-variable "a set is written out where it is tested; the store holds none"
+         :recursion-given   "the store derives a rule on its own, so one that rests on itself has to bind each parameter"
+         :none-at-all       "nothing beside it binds a variable of it, so it would deny the whole model"
+         :entity-by-id      (fn [[e]] (when-not (integer? e)
+                                        "a node is a handle the query found or was given, found by its id with [?e :entity/id id]"))}
+        (for [[f {:keys [answers]}] condition/functions
+              :when (not (or (operators f) ('#{contains? starts-with?} f)))]
+          [[:function f] (if (= :value answers)
+                           "the store computes no value within a condition"
+                           (str "the store has no test " f))])))
 
 (defn- compile-predicate
   "A `(pred args…)` predicate (the content of a `[(…)]` clause) → `[cozo-fragment refs]`. A
-   comparison op (`= < > <= >= not=`, bare or `clojure.core/`-qualified) is a built-in infix
-   filter; `(contains? #{…} ?v)` is set membership; a registered fn-predicate is emitted via
-   its builder (which may name a synthetic generating rule in `refs`)."
+   comparison is a built-in infix filter; `(contains? #{…} ?v)` is set membership; a registered
+   fn-predicate is emitted via its builder (which may name a synthetic generating rule in `refs`)."
   [[op & args]]
   (cond
-    (contains? comparison-ops op)
-    [(str (cterm (first args)) " " (comparison-ops op) " " (cterm (second args))) #{}]
+    ;; what is handed in may be nothing, which no order holds of
+    (and ('#{< > <= >=} op) (some nil? args)) ["false" #{}]
+    (operators op)
+    (let [said (str (cterm (first args)) " " (operators op) " " (cterm (second args)))]
+      ;; ordered against a literal, Cozo reads the matching stretch of the `(a, v)` index, where a value
+      ;; of an unlike type is passed over in silence; as an expression it is met, and refused
+      [(if (or ('#{= not=} op) (every? dvar? args)) said (str "if(" said ", true, false)")) #{}])
     ;; (contains? #{a b …} ?v) — set membership → an or of equalities (the set is a LITERAL, not a term)
-    (and (#{'contains? 'clojure.core/contains?} op) (set? (first args)))
+    (= 'contains? op)
     [(str "or(" (str/join ", " (map #(str (cterm (second args)) " == " (clit %)) (first args))) ")") #{}]
+    (= 'starts-with? op)
+    [(str "starts_with(" (cterm (first args)) ", " (cterm (second args)) ")") #{}]
     ;; (name-match :strategy ?a ?b) — a declarative correspondence bridge → an inline match filter on
     ;; the two bound names (the strategy keyword is a LITERAL selector, not a term)
     (= 'name-match op)
     (if-let [f (name-match-strategies (first args))]
       [(f (cterm (second args)) (cterm (nth args 2))) #{}]
       (throw (ex-info (str "unknown name-match strategy: " (pr-str (first args))) {:strategy (first args)})))
-    (contains? @predicate-registry op) ((@predicate-registry op) (mapv cterm args))
-    :else (throw (ex-info (str "unsupported predicate: " (pr-str (cons op args))) {:pred op}))))
+    :else ((:build (@predicate-registry op)) (mapv cterm args))))
 
 (defn- helper-name
   "A unique-within-program name for a `not-join`/`or-join` helper rule, derived from the clause's
@@ -253,186 +272,78 @@
   [prefix c]
   (str prefix (Long/toString (Math/abs (long (hash c))) 36)))
 
-(def ^:private agg-ops
-  "Rule-head / inline-measure aggregate symbols → their native CozoScript aggregate.
-   Whitelist grows under pressure."
-  {'count "count" 'sum "sum" 'min "min" 'max "max" 'mean "mean"})
-
 (defn- chead
-  "A rule-HEAD term → CozoScript: a plain var (`?k` → `k`, a group key) or an aggregate
-   application (`(count ?v)` → `count(v)`, per `agg-ops`). Cozo aggregates live in rule
-   heads only; plain head vars are the group-by keys (Cozo semantics). Aggregate
-   stratification (no recursion through an aggregate) is enforced by Cozo itself."
+  "A rule-HEAD term → CozoScript: a plain var (`?k` → `k`, a group key) or a count
+   (`(count ?v)` → `count(v)`). Cozo aggregates live in rule heads only; plain head vars are the
+   group-by keys, and a group of none yields no row."
   [t]
-  (cond
-    (dvar? t) (cvar t)
-    (and (seq? t) (= 2 (count t)) (contains? agg-ops (first t)) (dvar? (second t)))
-    (str (agg-ops (first t)) "(" (cvar (second t)) ")")
-    :else (throw (ex-info (str "unsupported rule-head term: " (pr-str t)) {:term t}))))
-
-;; ── inline measures: (measure ?out (agg ?var) body…) lifted to aux rules ──────
-;; Cozo aggregates only in rule heads, so an inline measure is lifted at compile time into a
-;; content-addressed auxiliary rule and replaced with a call binding the inferred GROUP vars +
-;; the out var — the same synthesis move as the not-join helpers and predicate-ports.
-
-(defn- vars-of
-  "Every ?var in `form`, first-appearance order, deduped."
-  [form]
-  (distinct (filter dvar? (tree-seq coll? seq form))))
-
-(defn- clause-kind
-  "What clause `c` IS, as the clause compiler reads it — the ONE classification `compile-clause`
-   dispatches on and every other reader of a clause asks, so none of them can read a clause as a
-   shape the compiler does not: `:datom` (`[?e :attr ?v]`), `:predicate` (`[(f …)]`, exactly one
-   call), `:not`, `:not-join`, `:or-join`, `:measure`, `:is`, `:call` (a rule call), or nil for a
-   form the compiler refuses."
-  [c]
-  (cond
-    (vector? c) (cond (and (= 3 (count c)) (keyword? (nth c 1))) :datom
-                      (and (= 1 (count c)) (seq? (first c)))     :predicate)
-    (and (seq? c) (symbol? (first c)))
-    (case (first c)
-      not :not, not-join :not-join, or-join :or-join, measure :measure, is :is
-      :call)))
-
-(defn- disjunct-clauses
-  "The clauses of one `or-join` disjunct: an `(and …)`'s, else the disjunct itself."
-  [d]
-  (if (and (seq? d) (= 'and (first d))) (rest d) [d]))
-
-(defn- measure-clause? [c] (= :measure (clause-kind c)))
-
-(defn- parse-measure
-  "Validate `(measure ?out (agg ?v) body…)` → {:out :agg :avar :body}. Throws on malformed."
-  [[_ out agg-form & body :as c]]
-  (let [[agg avar] (when (seq? agg-form) agg-form)]
-    (when-not (and (dvar? out) (seq? agg-form) (= 2 (count agg-form))
-                   (contains? agg-ops agg) (dvar? avar) (seq body))
-      (throw (ex-info (str "malformed measure clause — want (measure ?out (agg ?var) body…), agg one of "
-                           (keys agg-ops) ": " (pr-str c)) {:clause c})))
-    (when (some #{out} (vars-of body))
-      (throw (ex-info (str "measure out-var " out " must not appear in its body: " (pr-str c)) {:clause c})))
-    (when-not (some #{avar} (vars-of body))
-      (throw (ex-info (str "measure aggregate var " avar " must appear in its body: " (pr-str c)) {:clause c})))
-    {:out out :agg agg :avar avar :body (vec body)}))
-
-(defn- expand-measures
-  "Lift each TOP-LEVEL `(measure ?out (agg ?v) body…)` in `clauses` into a synthesized aggregate
-   rule, replacing it with a call binding the inferred group vars + `?out`. Group vars = body
-   vars ∩ (sibling-clause vars ∪ `outer-vars`) — Soufflé-style inference; `outer-vars` carries
-   the enclosing scope (find vars / rule-head vars / law offenders). Returns [clauses' aux-rules];
-   an aux body may itself contain measures — they expand when the aux rule is compiled (nesting
-   falls out of the recursion). Note the inner-join semantics: an empty group yields NO row (not
-   a zero) — callers wanting defaults supply them after the query.
-   ⚠ Body-local var names are NOT private across sibling measure clauses: grouping inference
-   tree-walks the sibling clauses INCLUDING other measures' bodies, so a var reused as a body
-   local in two sibling measures becomes a group key of both — and an aggregate var that also
-   appears in a sibling clause or the find spec becomes a group key, degenerating the aggregate
-   to per-value counts. Give each measure body fresh local names."
-  [outer-vars clauses]
-  (reduce (fn [[cs rules] c]
-            (if (measure-clause? c)
-              (let [{:keys [out agg avar body]} (parse-measure c)
-                    shared (set (concat outer-vars (vars-of (remove #{c} clauses))))
-                    gvars  (vec (filter shared (vars-of body)))
-                    head   (symbol (helper-name "measure_" [gvars c]))]
-                [(conj cs (apply list head (conj gvars out)))
-                 (conj rules (into [(apply list head (conj gvars (list agg avar)))] body))])
-              [(conj cs c) rules]))
-          [[] []] clauses))
+  (if (dvar? t) (cvar t) (str "count(" (cvar (second t)) ")")))
 
 ;; ── clause shapes ────────────────────────────────────────────────────────────
-(defn- predicate-clause?
-  "True for a predicate clause — `[(= ?a ?b)]`, `[(starts-with? ?n ?p)]`: a one-element vector
-   wrapping a call. Distinguishes it from a datom clause `[?e :attr ?v]` and a rule call
-   `(rule ?a ?b)`, neither of which is order-sensitive here."
-  [c]
-  (= :predicate (clause-kind c)))
-
 (defn- literal-datom?
   "True for a datom clause whose VALUE is a literal — `[?r :rel/kind :calls]` — and for a sort pin
    that lowers to one (`structure/pin-clause` answers by triple for a stored sort, by rule for a
    genus). With the entity free that is a seek on the `(a, v)` index rather than a scan of the
    attribute, which is what `order-expansion` needs to know to open an unanchored body."
   [c]
-  (case (clause-kind c)
-    :datom (not (dvar? (nth c 2)))
-    :is    (if (and (= 3 (count c)) (keyword? (nth c 2)))
-             (recur (structure/pin-clause (nth c 2) (nth c 1)))
-             false)
+  (case (condition/form c)
+    :pattern (not (dvar? (nth c 2)))
+    :is      (if (keyword? (nth c 2))
+               (recur (structure/pin-clause (nth c 2) (nth c 1)))
+               false)
     false))
 
-(defn- negation? [c] (contains? #{:not :not-join} (clause-kind c)))
-
-(defn- visible-vars
-  "The vars of `c` its SIBLINGS can see. A `not-join` exposes its join vars and nothing else — the
-   rest are private to the helper rule it compiles to, and a sibling that happens to reuse one of
-   their names shares nothing with it."
-  [c]
-  (if (= :not-join (clause-kind c))
-    (filter dvar? (second c))
-    (vars-of c)))
+(defn- negation? [c] (contains? #{:not :not-join} (condition/form c)))
 
 (defn- bound-by
   "The vars `c` leaves BOUND for the clauses after it — none, for a negation."
   [c]
-  (if (negation? c) () (vars-of c)))
+  (if (negation? c) () (condition/variables [c])))
 
 (defn- plain-rule-call?
   "A positive rule call — the only clause shape inlining touches. `not`/`not-join`/`or-join` are
    left alone: `not (A, B)` is not `not A, B`, and the join helpers already compile to their own
-   rules. `is`/`measure` are handled by the clause compiler.
+   rules. `is` is handled by the clause compiler.
 
    A call under a negation therefore stays a rule call. That is a statement about SOUNDNESS — the
    expansion is not equivalent — and no longer doubles as the reason a filtered generator survives
    inside a `not-join`: `inline-index` refuses those outright, so the two decisions agree instead
    of one silently standing in for the other."
   [c]
-  (= :call (clause-kind c)))
+  (= :call (condition/form c)))
+
+(defn- compile-helper
+  "The helper rule `hn` over the variables `vars`, one definition per body of `bodies` → `[call
+   lines refs]`. Cozo takes no rule without a column, so one that shares no variable has a constant."
+  [hn vars bodies]
+  (let [vs    (str/join ", " (map cvar vars))
+        parts (map compile-clauses bodies)]
+    [(str hn "[" (if (seq vars) vs "1") "]")
+     (concat (for [[body] parts]
+               (if (seq vars)
+                 (str hn "[" vs "] := " body)
+                 (str hn "[one] := " body ", one = 1")))
+             (mapcat second parts))
+     (reduce into #{} (map #(nth % 2) parts))]))
 
 (defn- compile-clause
-  "One datalog clause → `[cozo-fragment extra-rules refs call-args]` (PURE): `extra-rules` are the
+  "One clause in normal form → `[cozo-fragment extra-rules refs]` (PURE): `extra-rules` are the
    not-join/or-join helper definitions it spawns (uniquely named by content), `refs` the set of rule
-   names it CALLS (so the program emits just the reachable rules), and `call-args` — present only
-   when the fragment IS a rule call, a `not`'s when what it negates is one — the datalog terms that
-   call passes, in order. Throws on an unsupported form."
+   names it CALLS (so the program emits just the reachable rules)."
   [c]
-  (case (clause-kind c)
-    :datom
-    (compile-datom c)
-    :predicate
-    (let [[frag refs] (compile-predicate (first c))] [frag nil refs])
-    :not
-    (if (= 2 (count c))                                   ; (not <single-clause>)
-      (let [[frag extra refs args] (compile-clause (second c))] [(str "not " frag) extra refs args])
-      ;; (not c1 c2 …) — use (not-join […] …)
-      (throw (ex-info (str "multi-clause `not` is unsupported — write it as `not-join`: " (pr-str c)) {:clause c})))
-    :not-join
-    (let [[_ vars & clauses] c
-          hn (helper-name "nj_" c)
-          vs (str/join ", " (map cvar vars))
-          [body extra refs] (compile-clauses clauses)]
-      [(str "not " hn "[" vs "]") (cons (str hn "[" vs "] := " body) extra) refs vars])
-    :or-join
-    (let [[_ vars & disjuncts] c
-          hn (helper-name "oj_" c)
-          vs (str/join ", " (map cvar vars))
-          parts (map (comp compile-clauses disjunct-clauses) disjuncts)]
-      [(str hn "[" vs "]")
-       (concat (map (fn [[body _ _]] (str hn "[" vs "] := " body)) parts)
-               (mapcat second parts))
-       (reduce into #{} (map #(nth % 2) parts))
-       vars])
-    :measure
-    (throw (ex-info (str "(measure …) is not supported inside not-join/or-join — lift it to the top level: "
-                         (pr-str c)) {:clause c}))
+  (case (condition/form c)
+    :pattern (compile-datom c)
+    :test    (let [[frag refs] (compile-predicate (first c))] [frag nil refs])
+    :not     (update (compile-clause (second c)) 0 #(str "not " %))
+    :not-join (update (compile-helper (helper-name "nj_" c) (second c) (condition/scopes c)) 0 #(str "not " %))
+    :or-join (compile-helper (helper-name "oj_" c) (second c) (condition/scopes c))
     ;; (is ?v <qualified-tag>) — the ns-precise sort pin. Declaration forms resolve the sort
     ;; SYMBOL to its tag at parse (structure/resolve-sorts); here the resolved tag LOWERS
     ;; through the algebra, which owns how a sort is pinned (`structure/pin-clause`). Recursion
     ;; through not/not-join/or-join bodies comes free.
     :is
     (let [[_ v tag] c]
-      (when-not (and (= 3 (count c)) (keyword? tag))
+      (when-not (keyword? tag)
         (throw (ex-info (str "(is ?var <qualified-tag>) — a bare sort symbol resolves only in a "
                              "declaration form; evaluated contexts pass the tag: " (pr-str c))
                         {:clause c})))
@@ -445,8 +356,7 @@
         (compile-clause (structure/pin-clause tag v))))
     :call
     (let [nm (rname (first c))]
-      [(str nm "[" (str/join ", " (map cterm (rest c))) "]") nil #{nm} (rest c)])
-    (throw (ex-info (str "unsupported clause: " (pr-str c)) {:clause c}))))
+      [(str nm "[" (str/join ", " (map cterm (rest c))) "]") nil #{nm}])))
 
 (defn- arrivals
   "`clauses` with each hop taken BACKWARDS to a relation read by one key: where `[?r :rel/to ?t]`
@@ -456,7 +366,7 @@
    function's callers arrive at it as its one container does. Forwards needs none of this, since what
    leaves a node is bounded by what its author wrote."
   [clauses]
-  (let [datom?  (fn [c a] (and (= :datom (clause-kind c)) (= a (nth c 1)) (dvar? (nth c 0))))
+  (let [datom?  (fn [c a] (and (= :pattern (condition/form c)) (= a (nth c 1)) (dvar? (nth c 0))))
         kind-of (into {} (for [c clauses :when (and (datom? c :rel/kind) (not (dvar? (nth c 2))))]
                            [(nth c 0) c]))]
     (loop [[c & more :as pending] clauses, bound #{}, spent #{}, out []]
@@ -517,6 +427,7 @@
     (and (symbol? form) (contains? m form)) (m form)
     (vector? form) (cond-> (mapv #(subst-form % m) form) (meta form) (with-meta (meta form)))
     (seq? form)    (cond-> (apply list (map #(subst-form % m) form)) (meta form) (with-meta (meta form)))
+    (coll? form)   (walk/postwalk-replace m form)
     :else          form))
 
 (defn- filtered-generator?
@@ -525,7 +436,7 @@
    constrains that negation's own scope, not the rows the rule yields."
   [params body]
   (let [head (set params)]
-    (boolean (some #(and (predicate-clause? %) (not-every? head (vars-of %))) body))))
+    (boolean (some #(and (= :test (condition/form %)) (not-every? head (condition/variables [%]))) body))))
 
 (defn ^:private ^{:malli/schema [:=> [:cat :any] :any]}
   inline-index
@@ -563,7 +474,8 @@
     (when-let [{:keys [params body]} (get idx (rname (first c)))]
       (let [args (vec (rest c))]
         (when (and (= (count args) (count params)) (every? #(or (dvar? %) (not (coll? %))) args))
-          (let [inner (remove (set params) (vars-of body))
+          (let [inner (into [] (comp (mapcat condition/terms) (filter dvar?) (remove (set params)) (distinct))
+                            (condition/every-clause body))
                 fresh (into {} (map-indexed (fn [i v] [v (symbol (str "?i" n "_" i))]) inner))
                 sub   (merge fresh (zipmap params args))
                 body* (mapv #(subst-form % sub) body)]
@@ -591,7 +503,8 @@
    chosen as a probe on a `?t` that is still free, which is the scan this function exists to
    avoid. Measured on fukan's own model, the signature-agreement law: 258ms → 744ms. So a negation
    is held back until what it mentions is bound, exactly as a predicate is, and it is judged on
-   its `visible-vars` — a `not-join`'s private vars are nobody's business but its helper's.
+   what its siblings can see (`condition/variables`) — a `not-join`'s private vars are nobody's
+   business but its helper's.
 
    It is NOT safe for a PREDICATE. That analysis covers relational atoms; a predicate compiles
    to an expression — a comparison, or a registered predicate port's function call — and a
@@ -630,10 +543,10 @@
      (if (empty? pending)
        out
        (let [ready? (fn [i] (let [c (pending i)]
-                              (or (not (or (predicate-clause? c) (negation? c)))
-                                  (every? bound (visible-vars c)))))
+                              (or (not (or (= :test (condition/form c)) (negation? c)))
+                                  (every? bound (condition/variables [c])))))
              scored (into bound assumed)
-             score  (fn [i] (let [c (pending i), vs (visible-vars c)]
+             score  (fn [i] (let [c (pending i), vs (condition/variables [c])]
                               [(count (filter scored vs))
                                (count (filter bound vs))
                                (if (literal-datom? c) 1 0)]))
@@ -665,21 +578,10 @@
               (recur (vec more) (into bound (mapcat bound-by cs*)) n* (into out cs*)))
             (recur (vec more) (into bound (bound-by c)) n (conj out c))))))))
 
-(defn- rule-as-compiled
-  "The body `compile-rule` compiles for `rule` — its measures lifted (`expand-measures`), its rule
-   calls inlined by `inl`, the result oriented against the head — as `{:body clauses :aux rules}`,
-   `:aux` the lifted measure rules, each compiled as a rule in turn."
-  [[head & body] inl]
-  (let [head-vars   (filter dvar? (rest head))
-        [body* aux] (expand-measures head-vars body)
-        body*       (cond-> body* inl (inline-clauses inl))]
-    {:body (order-expansion body* #{} (set head-vars)) :aux aux}))
-
 (defn- compile-rule
-  "A datalog rule `[(head args…) body…]` → `[def-lines refs]`: the head line, any not-join/
-   or-join helpers, and any lifted-measure aux rules its body spawned (compiled recursively —
-   nested measures fall out), plus the rule names its body calls (PURE). A head arg may be an
-   aggregate application `(agg ?v)` (see `chead`) — the rule is then a MEASURE.
+  "A rule `[(head args…) body…]` in normal form → `[def-lines refs]`: the head line and any
+   not-join/or-join helpers its body spawned, plus the rule names its body calls (PURE). A head arg
+   may be a count (see `chead`).
 
    The body is ORIENTED AGAINST ITS OWN HEAD VARS — the same transform `inline-clauses` applies to
    an expansion, for the same reason and with the other side of the call in mind. A rule that
@@ -695,42 +597,170 @@
    the opposite of one. Cozo restricts a rule call by the caller's bindings, so moving a call to
    the front of its body removes the restriction: doing that globally took fukan's own 93 laws
    from 0.87s to 236s."
-  ([rule] (compile-rule rule nil))
-  ([[head :as rule] inl]
-  (let [{body* :body aux :aux} (rule-as-compiled rule inl)
-        [bodystr extra refs] (compile-clauses body*)
-        [aux-lines aux-refs] (reduce (fn [[ls rs] r]
-                                       (let [[l rf] (compile-rule (dewild r) inl)]
-                                         [(into ls l) (into rs rf)]))
-                                     [[] #{}] aux)]
-    [(concat [(str (rname (first head)) "[" (str/join ", " (map chead (rest head))) "] := " bodystr)]
-             extra aux-lines)
-     (into refs aux-refs)])))
+  [[head & body] inl]
+  (let [clauses (order-expansion (cond-> body inl (inline-clauses inl)) #{} (set (filter dvar? (rest head))))
+        [bodystr extra refs] (compile-clauses clauses)]
+    [(cons (str (rname (first head)) "[" (str/join ", " (map chead (rest head))) "] := " bodystr) extra)
+     refs]))
 
 ;; ── the vocab-rule index + reachability closure ───────────────────────────────
-(defn- compile-vocab-index
-  "The compile `vocab-index` caches — `structure/vocab-rules` folded into
-   `rule-name → {:lines :refs}`."
+(defn- language
+  "What `lexicon.condition` reads a condition under here: the tests the kernel and the vocabulary have
+   beside the language's own, and the store's `gaps`."
   []
-  (let [rules (structure/vocab-rules)
-        inl   (inline-index rules)]
-    (-> (reduce (fn [idx rule]
-                  (try
-                    (let [[lines refs] (compile-rule rule inl)
-                          nm           (rname (ffirst rule))]
-                      (-> idx
-                          (update-in [nm :lines] (fnil into []) lines)
-                          (update-in [nm :refs] (fnil into #{}) refs)
-                          (update ::kept conj rule)))
-                    (catch clojure.lang.ExceptionInfo _ idx)))
-                (assoc @synthetic-rules ::kept []) rules)
-        ;; carried on the index so `compile-body` reaches them without a signature change; the keys
+  {:functions (into {'name-match {:answers :test :takes [:any :any :any]}}
+                    (for [[sym {:keys [takes]}] @predicate-registry] [sym {:answers :test :takes takes}]))
+   :gaps gaps})
+
+;; ── a rule stands alone ──────────────────────────────────────────────────────
+;; In the language a `-join`, or a rule, may take a variable as bound outside: an alternative may only
+;; test. The store derives a helper on its own, so what is given has to be found inside it: the clauses
+;; around it that bind the variable are said again within.
+
+(defn- binders
+  "The clauses of `before` that bind the variables `wanted`, and what those need in turn, every variable
+   but the `shared` ones renamed: said again in a scope that has its own."
+  [rules before wanted shared]
+  (let [found (loop [[c & more] (rseq (vec before)), wanted (set wanted), out ()]
+                (cond
+                  (or (nil? c) (empty? wanted)) out
+                  (some wanted (condition/binds [c] rules))
+                  (let [binds (condition/binds [c] rules)]
+                    (recur more (into (reduce disj wanted binds) (remove binds) (condition/variables [c])) (cons c out)))
+                  :else (recur more wanted out)))
+        again (into {} (for [v (condition/variables found) :when (not (some #{v} shared))]
+                         [v (symbol (str "?_g" (subs (name v) 1)))]))]
+    (mapv #(subst-form % again) found)))
+
+(defn- as-alternatives
+  "Call `c` of a rule that must be given a parameter, as an `or-join` of its definitions, whose own
+   variables are named for the call: one of them may call such a rule again."
+  [rules c]
+  (let [args (filterv dvar? (distinct (rest c)))
+        own  (fn [v] (symbol (str (helper-name "?_c" c) "_" (subs (name v) 1))))]
+    (condition/made-from c
+      [(apply list 'or-join args
+              (for [{:keys [params body]} (:definitions (rules (first c)))
+                    :let [inner (remove (set params) (distinct (filter dvar? (mapcat condition/terms (condition/every-clause body)))))
+                          subst (merge (zipmap inner (map own inner)) (zipmap params (rest c)))]]
+                (list* 'and (map #(subst-form % subst) (dewild body)))))])))
+
+(defn- takes-given?
+  "Whether `-join` `c` shares a variable that one of its conditions does not bind."
+  [rules c]
+  (and (#{:not-join :or-join} (condition/form c))
+       (some #(not-every? (condition/binds % rules) (second c)) (condition/scopes c))))
+
+(defn- standing-alone
+  "`clauses` (in normal form) with each `-join` inside holding what binds the variables it is given.
+   `around` are the clauses before them that share their variables.
+
+   A negation's own clauses may come in an order that counts on what surrounds it; one with a `-join`
+   inside that is given something is read again with nothing given."
+  ([rules clauses] (standing-alone rules clauses []))
+  ([rules clauses around]
+   (reduce
+    (fn [out c]
+      (let [c      (if (and (= :call (condition/form c)) (seq (:needs (rules (first c)))))
+                     (first (as-alternatives rules c))
+                     c)
+            before (into (vec around) out)]
+        (conj out
+              (condition/with-scopes c
+                (for [s (condition/scopes c)]
+                  (if (= :not (condition/form c))
+                    (standing-alone rules s before)
+                    (let [given (remove (condition/binds s rules) (second c))
+                          whole (into (binders rules before given (second c)) s)]
+                      (standing-alone rules
+                                      (if (some #(or (seq (:needs (rules (first %)))) (takes-given? rules %)) (condition/every-clause whole))
+                                        (:clauses (condition/check whole (assoc (language) :rules rules :find (second c))))
+                                        whole)))))))))
+    [] clauses)))
+
+(defn- definitions
+  "The rules `nms` of `rules` (`condition/check-rules`) in normal form, as `[(name ?a ..) clause ..]`,
+   each `_` a variable (`dewild`), so one folded into another still reads any value there, and each
+   helper `standing-alone`."
+  [rules nms]
+  (vec (for [nm nms, {:keys [params body]} (:definitions (rules nm))]
+         (into [(apply list nm params)] (standing-alone rules (dewild body))))))
+
+(def ^:private vocabulary-cache
+  (db/cache! ::vocabulary
+             {:scope :vocabulary
+              :key   "the vocabulary generation"
+              :bound 2
+              :doc   "the vocabulary's rules read into normal form, with what is wrong with any"}))
+
+(defn- vocabulary
+  "The vocabulary's rules read: `:authored`, the set of them as written, `:rules`, as
+   `condition/check-rules` answers them, and `:refused`, `{name exception}` for each with a
+   definition that is no condition or asks for what the store does not answer."
+  []
+  (db/cached vocabulary-cache (compiled-generation)
+    (fn []
+      (let [authored   (structure/vocab-rules)
+            registered (into {} (for [{:keys [sym arity]} (vals @synthetic-rules) :when sym]
+                                  [sym {:arity arity :needs #{} :definitions []}]))
+            {:keys [rules problems]} (condition/check-rules authored (assoc (language) :rules registered))]
+        {:authored (set authored)
+         :rules    rules
+         :refused  (update-vals (group-by :rule problems)
+                                #(try (condition/refuse! %) (catch clojure.lang.ExceptionInfo e e)))}))))
+
+(defn- read-rules
+  "The caller's `extra` rules read beside the vocabulary's: `:rules`, all there are to call, and
+   `:extra`, the definitions the vocabulary does not have already, with those of a closure they or
+   `where` call. Refused with the first problem of any: a rule handed in is a rule meant."
+  [{:keys [authored rules]} extra where]
+  (let [extra (vec (remove authored extra))
+        read  (fn [rules defs]
+                (if (empty? defs)
+                  (or rules {})
+                  (let [read (condition/check-rules defs (assoc (language) :rules rules))]
+                    (condition/refuse! (:problems read))
+                    (:rules read))))
+        given    (read rules extra)
+        closures (condition/closures given (into (vec where) (mapcat rest) extra))
+        all      (read given closures)]
+    {:rules all
+     :extra (vec (for [nm (distinct (map ffirst (into extra closures)))
+                       d  (drop (count (:definitions (rules nm))) (definitions all [nm]))]
+                   d))}))
+
+(defn- compile-into
+  "The compiled index `idx` with the rules `defs` (in normal form) folded in under the inline index
+   `inl`: `rule-name → {:lines :refs}`, a rule's definitions merged, or `{:refused exception}` for one
+   that does not compile."
+  [idx defs inl]
+  (reduce (fn [idx [[nm] :as rule]]
+            (let [n (rname nm)]
+              (if (:refused (idx n))
+                idx
+                (try
+                  (let [[lines refs] (compile-rule rule inl)]
+                    (-> idx
+                        (update-in [n :lines] (fnil into []) lines)
+                        (update-in [n :refs] (fnil into #{}) refs)))
+                  (catch clojure.lang.ExceptionInfo e (assoc idx n {:refused e}))))))
+          idx defs))
+
+(defn- compile-vocab-index
+  "The compile `vocab-index` caches — the vocabulary's rules folded into `rule-name → {:lines :refs}`,
+   or `{:refused exception}` for one that is no condition or does not compile."
+  []
+  (let [{:keys [rules refused] :as read} (vocabulary)
+        kept (definitions rules (remove refused (keys rules)))
+        inl  (inline-index kept)]
+    (-> (reduce-kv (fn [idx nm e] (assoc idx (rname nm) {:refused e})) @synthetic-rules refused)
+        (compile-into kept inl)
+        ;; carried on the index, all `compile-body` needs of the vocabulary; the keys
         ;; are keywords and rule names are strings, so neither can shadow a rule. `::rules` is the
-        ;; raw rule FORMS — a scope with its own `%` rules rebuilds the inline index over the
-        ;; MERGED set, which is the only way to tell a caller's redefinition from the same rule
-        ;; simply being passed through again. `::kept` is the definitions that COMPILED — the only
-        ;; vocabulary bodies a program can hold, which is what a reader of a refusal walks.
-        (assoc ::inline inl ::rules rules ::inline-scoped (inline-index (distinct rules))))))
+        ;; rules in normal form — a scope with rules of its own rebuilds the inline index over the
+        ;; MERGED set, which is the only way to tell a caller's addition to a rule from a rule of
+        ;; its own.
+        (assoc ::inline inl ::rules kept ::vocabulary read))))
 
 (declare held-index)
 
@@ -744,8 +774,8 @@
 (defn ^{:malli/schema [:=> [:cat] :any]}
   vocab-index
   "The compiled index of the always-injected vocab rules — `rule-name → {:lines [cozo-defs]
-   :refs #{names it calls}}`, a rule's multiple definitions merged, uncompilable rules skipped,
-   the synthetic predicate-port rules seeded in.
+   :refs #{names it calls}}`, a rule's multiple definitions merged, one that cannot be asked holding
+   why (`:refused`), the synthetic predicate-port rules seeded in.
 
    Under `with-held` the index is the one programs over those held relations compile against
    (`held-index`): every rule that had folded a held relation in reads its stored rows instead.
@@ -806,17 +836,9 @@
           (let [inl'     (reduce dissoc inl hs)
                 touched  (into #{} (comp (filter #(some hs (inlined-names % inl)))
                                          (map #(rname (ffirst %))))
-                               (::kept index))
-                defs     (filter #(touched (rname (ffirst %))) (::kept index))
-                idx      (reduce (fn [idx rule]
-                                   (let [[lines refs] (compile-rule rule inl')
-                                         nm           (rname (ffirst rule))]
-                                     (-> idx
-                                         (update-in [nm :lines] (fnil into []) lines)
-                                         (update-in [nm :refs] (fnil into #{}) refs))))
-                                 (assoc (reduce dissoc index touched) ::inline inl')
-                                 defs)]
-            idx))))))
+                               (::rules index))
+                defs     (filter #(touched (rname (ffirst %))) (::rules index))]
+            (compile-into (assoc (reduce dissoc index touched) ::inline inl') defs inl')))))))
 
 (defn- held-line
   "The rule definition a held relation compiles to: a read of the stored relation holding it."
@@ -826,7 +848,8 @@
 
 (defn- closure
   "The set of vocab-rule names reachable from `seeds` through the index's `:refs`. A HELD name is
-   reached but not walked through: its rows are stored, so what it calls is not needed."
+   reached but not walked through: its rows are stored, so what it calls is not needed. Reaching a
+   rule that cannot be asked throws why."
   [index seeds]
   (loop [seen #{}, todo (vec seeds)]
     (if-let [n (peek todo)]
@@ -835,6 +858,7 @@
           (seen n)                   (recur seen todo)
           (contains? *held* n)       (recur (conj seen n) todo)
           (not (contains? index n))  (recur seen todo)
+          (:refused (index n))       (throw (:refused (index n)))
           :else                      (recur (conj seen n) (into todo (:refs (index n))))))
       seen)))
 
@@ -858,55 +882,32 @@
     (first (go form 0))))
 
 
-(defn- body-as-compiled
-  "The where `compile-body` compiles, with the rules it compiles beside it and the inline index it
-   compiles them under: `where` with its `_` made variables (`dewild`), its measures lifted to
-   rules joining `extra-rules`, and its rule calls inlined — `{:where :rules :inline}`."
-  [where extra-rules index outer-vars]
-  (let [where               (dewild where)
-        [where* aux]        (expand-measures outer-vars where)
-        extra-rules         (into (vec extra-rules) aux)
-        ;; Inlinability is decided over the rules IN SCOPE — the caller's `%` rules merged with the
-        ;; vocab's, deduped by form. A name the caller REDEFINES then has two definitions and stops
-        ;; being a view, so the call reaches the caller's rule (a test fixture's `:pair` slot
-        ;; shadowing a `%`-supplied `pair` is how this surfaced); a name the caller merely passes
-        ;; through again dedups to one and still inlines — which matters, because the readings hand
-        ;; `q` the WHOLE vocab rule set as `%`.
-        ;; With no rules of its own the merged set IS the vocabulary's, whose index was built once
-        ;; with it (`::inline-scoped`); rebuilding it per query was a pass over every rule form.
-        ;; A HELD name is never inlined: its rows are stored, and folding its body back in is
-        ;; deriving it again in every program that reaches it — the cost holding exists to remove.
-        inl                 (cond
-                              (and (::rules index) (seq extra-rules))
-                              (inline-index (distinct (concat extra-rules (::rules index))))
-                              (::rules index)
-                              (or (::inline-scoped index) (inline-index (distinct (::rules index))))
-                              :else (::inline index))
-        inl                 (if *held* (reduce dissoc inl (keys *held*)) inl)
-        where*              (cond-> where* (seq inl) (inline-clauses inl))]
-    {:where where* :rules extra-rules :inline inl}))
-
 (defn ^{:malli/schema [:=> [:cat :any :any :any :any] :any]}
   compile-body
   "Compile `where` (a seq of clauses) + caller-supplied `extra-rules` (datalog rules) into
    `[rule-lines body-str]`: the vocab rules in the reference closure, then the extra rules,
    then any not-join/or-join helpers (deduped), and the joined where body. Shared by the
-   law engine (`compile-law`) and `q`. PURE — `_` wildcards are expanded (per scope) first,
-   then top-level `(measure …)` clauses are lifted to aux rules (`expand-measures`), with
-   `outer-vars` (find vars / law offenders) counting toward grouping inference."
+   law engine (`compile-law`) and `q`. PURE. Both are read first (`lexicon.condition`), `outer-vars`
+   (find vars / law offenders) being what the where must bind; what is wrong is refused, naming the
+   clause. `_` wildcards are expanded per scope."
   [where extra-rules index outer-vars]
-  (let [{where* :where extra-rules :rules inl :inline} (body-as-compiled where extra-rules index outer-vars)
+  (let [{:keys [rules extra]} (read-rules (::vocabulary index) extra-rules where)
+        {:keys [clauses problems]} (condition/check where (assoc (language) :rules rules :find outer-vars))
+        _     (condition/refuse! problems)
+        ;; Inlinability is decided over the rules IN SCOPE — the caller's own merged with the
+        ;; vocab's. A name the caller ADDS a definition to then has two and stops being a view, so
+        ;; the call reaches both (a test fixture's `:pair` slot beside a `%`-supplied `pair` is how
+        ;; this surfaced). With no rules of its own the scope IS the vocabulary's, whose index was
+        ;; built once with it.
+        ;; A HELD name is never inlined: its rows are stored, and folding its body back in is
+        ;; deriving it again in every program that reaches it — the cost holding exists to remove.
+        inl   (cond-> (if (seq extra) (inline-index (concat extra (::rules index))) (::inline index))
+                *held* (#(reduce dissoc % (keys *held*))))
         ;; a held relation's definitions are its stored rows: a `%` rule defining it is not compiled
-        extra-rules         (cond->> extra-rules
-                              *held* (remove #(contains? *held* (rname (ffirst %)))))
-        [rule-lines erefs]  (reduce (fn [[lines refs] r]
-                                      (let [[l rf] (compile-rule (dewild r) inl)]
-                                        [(into lines l) (into refs rf)]))
-                                    [[] #{}] extra-rules)
-        [body extra wrefs]  (compile-clauses where*)
-        vocab-lines         (mapcat #(if-let [h (get *held* %)] [(held-line % h)] (:lines (index %)))
-                                    (closure index (into erefs wrefs)))]
-    [(distinct (concat vocab-lines rule-lines extra)) body]))
+        index (compile-into index (remove #(contains? *held* (rname (ffirst %))) extra) inl)
+        [body helpers refs] (compile-clauses (inline-clauses (standing-alone rules (dewild clauses)) inl))
+        lines (mapcat #(if-let [h (get *held* %)] [(held-line % h)] (:lines (index %))) (closure index refs))]
+    [(distinct (concat lines helpers)) body]))
 
 (def ^:private attr-bucket-cache
   (db/cache! ::attr-buckets
@@ -979,281 +980,35 @@
 
 (defn- resolve-param
   "A query `:in` scalar param → the value substituted into the where body: a lookup-ref is
-   resolved to its native eid; any other scalar passes through unchanged."
-  [cdb v] (if (lookup-ref? v) (resolve-lookup cdb v) v))
+   resolved to its native eid, one that finds nothing to a handle no node has; any other scalar
+   passes through unchanged."
+  [cdb v] (if (lookup-ref? v) (or (resolve-lookup cdb v) -1) v))
 
-;; ── an engine refusal, as a sentence ───────────────────────────────────────────
-;; Attribution reads the bodies `q` COMPILED — its where after the query's inputs were substituted
-;; in, its paths expanded and its rule calls inlined, each rule the program emits — because that is
-;; what the engine refused: an input changes which rule a `path` calls and which variables a
-;; negation still has, and an inlined rule's negation is judged among its caller's clauses. What is
-;; SHOWN is the clause its author wrote. Each clause OCCURRENCE carries that on its metadata
-;; (`mark`), put there positionally before any of it is compiled — never looked up by value, so a
-;; literal that equals a clause, or two clauses that compile alike, cannot take another's source.
-
-(defn- sub-clauses
-  "The clauses written inside clause `c`, as the clause compiler reads them — a `not`'s, a
-   `not-join`'s after its join vars, each `or-join` disjunct (an `and`'s clauses), a `measure`'s
-   body. Nothing else in a clause is a clause: a triple, a predicate, a rule call's arguments and
-   any value an input put there are terms."
-  [c]
-  (case (clause-kind c)
-    :not      (rest c)
-    :not-join (drop 2 c)
-    :or-join  (mapcat disjunct-clauses (drop 2 c))
-    :measure  (drop 3 c)
-    nil))
-
-(defn- rebuild
-  "`c` with its `sub-clauses` replaced, in order, by `subs` (its metadata kept). An `or-join`'s
-   `and` disjunct takes as many as it held."
-  [c subs]
-  (if (empty? (sub-clauses c))
-    c
-    (with-meta
-      (case (clause-kind c)
-        :not      (apply list 'not subs)
-        :not-join (apply list (concat (take 2 c) subs))
-        :measure  (apply list (concat (take 3 c) subs))
-        :or-join  (apply list (concat (take 2 c)
-                                     (first (reduce (fn [[out subs] d]
-                                                      (if (not= [d] (disjunct-clauses d))
-                                                        (let [k (count (disjunct-clauses d))]
-                                                          [(conj out (with-meta (apply list 'and (take k subs)) (meta d)))
-                                                           (drop k subs)])
-                                                        [(conj out (first subs)) (rest subs)]))
-                                                    [[] subs] (drop 2 c))))))
-      (meta c))))
-
-(defn- mark
-  "`c` with every clause occurrence in it — itself and its `sub-clauses` at any depth — carrying
-   `::written` and `::source`: the clause at the same position of `w`, as its author wrote it, and
-   of `s`, after inputs were substituted. Where `c` is not shaped like them (a `path` expanded into
-   other clauses) every occurrence in it carries `w` and `s` themselves."
-  [c w s]
-  (let [cs (sub-clauses c), ws (sub-clauses w), ss (sub-clauses s)
-        subs (if (= (count cs) (count ws) (count ss)) (map mark cs ws ss) (map #(mark % w s) cs))]
-    (vary-meta (rebuild c subs) assoc ::written w ::source s)))
-
-(defn- mark-rule
-  "A rule whose body clauses each carry themselves as written and as source."
-  [[head & body]]
-  (into [head] (map #(mark % % %)) body))
-
-(defn- written-of [c] (get (meta c) ::written c))
-(defn- source-of [c] (get (meta c) ::source c))
-
-(defn- clause-refs
-  "The rule names the engine is handed for the compiled clause `c` — read off the clause compiler
-   itself (`compile-clause`'s `refs`). A form the compiler refuses calls nothing."
-  [c]
-  (try (nth (compile-clauses (dewild [c])) 2)
-       (catch clojure.lang.ExceptionInfo _ #{})))
-
-(defn- rule-scopes
-  "The bodies compiling `rule` under `inl` hands the engine — its own, as `compile-rule` compiles
-   it, and those of the measure rules lifted out of it, compiled as `compile-rule` compiles them."
-  [rule inl]
-  (let [{:keys [body aux]} (rule-as-compiled rule inl)]
-    (cons body (mapcat #(rule-scopes (dewild %) inl) aux))))
-
-(defn- compiled-scopes
-  "Every body the program for a query compiles, derived through the compiler's OWN steps, so a name
-   it generates — a `path`'s intermediate variable, a `_` made a variable, an inlined rule's
-   renamed interior — is the name the engine was handed: the where — `written` as authored,
-   `substituted` once its inputs were put in — expanded whole by `structure/expand-clauses` as `q`
-   expands it, then made into the body `compile-body` compiles (`body-as-compiled`) with `outer`
-   the query's find vars; every rule that compiles beside it — the `%` `rules` and the lifted
-   measures — as `compile-rule` compiles it; and every vocabulary rule a call in those reaches, as
-   the vocabulary index compiles it — of `kept`, the definitions that index compiled, and no
-   other: one it skipped is in no program. A rule only ever inlined is no body the engine sees.
-
-   Each clause is `mark`ed with what was written before any of that runs; a `path` expands into
-   clauses that carry the path clause's marks. The expansion of the whole where is split back into
-   the clauses it came from by the length each expands to alone — the same clauses, under names
-   indexed by position."
-  [written substituted rules outer kept]
-  (let [vocab    (map mark-rule (structure/vocab-rules))
-        index    {::rules vocab ::inline (inline-index vocab)}
-        by-name  (group-by #(rname (ffirst %)) (map mark-rule kept))
-        calls    (fn [body] (into #{} (mapcat clause-refs) body))
-        expanded (structure/expand-clauses (vec substituted))
-        where    (loop [[w & ws] written, [s & ss] substituted, out (seq expanded), acc []]
-                   (if (nil? s)
-                     acc
-                     (let [k (count (structure/expand-clauses [s]))]
-                       (recur ws ss (drop k out) (into acc (map #(mark % w s)) (take k out))))))
-        {where :where rules :rules inl :inline} (body-as-compiled where (map mark-rule rules) index outer)]
-    (loop [scopes (into [where] (mapcat #(rule-scopes (dewild %) inl)) rules)
-           seen   #{}
-           todo   (vec (mapcat calls scopes))]
-      (if-let [n (peek todo)]
-        (let [todo (pop todo)]
-          (if (seen n)
-            (recur scopes seen todo)
-            (let [more (mapcat #(rule-scopes % (::inline index)) (by-name n))]
-              (recur (into scopes more) (conj seen n) (into todo (mapcat calls more))))))
-        scopes))))
-
-(defn- clause-terms
-  "The terms clause `c` holds where the clause compiler reads a TERM — a triple's positions, a
-   predicate's or a rule call's arguments, a join-var list, a measure's out and aggregate vars —
-   and, through `sub-clauses`, those of every clause written inside it. A collection in a term
-   position is ONE term: the compiler writes it as a quoted value, so nothing inside it is a
-   variable or a wildcard."
-  [c]
-  (case (clause-kind c)
-    :datom                 c
-    :predicate             (rest (first c))
-    :measure               (concat [(second c) (second (nth c 2))] (mapcat clause-terms (sub-clauses c)))
-    :not                   (mapcat clause-terms (sub-clauses c))
-    (:not-join :or-join)   (concat (second c) (mapcat clause-terms (sub-clauses c)))
-    (:is :call)            (rest c)
-    ()))
-
-(defn- calling-clauses
-  "The innermost clauses of the compiled `body` that call the rule named `missing`: every clause
-   at any depth whose compiled refs hold it, less one that does only because a clause inside it
-   does."
-  [body missing]
-  (let [hits (fn hits [c]
-               (let [inner (mapcat hits (sub-clauses c))]
-                 (cond (seq inner)              inner
-                       ((clause-refs c) missing) [c])))]
-    (mapcat hits body)))
-
-(defn- called-name
-  "The name the author of `call` wrote for the rule the engine knows as `missing`: the clause's
-   head when that is the rule, else the relation named inside it (a `path` calls its relations,
-   and their closures under a name derived from theirs) — the longest whose compiled name `missing`
-   starts with. The compiled name less its prefix when the clause names neither."
-  [call missing]
-  (let [h (first call)]
-    (if (and (symbol? h) (= missing (rname h)))
-      (str h)
-      (or (->> (tree-seq coll? seq (rest call))
-               (filter #(or (keyword? %) (and (symbol? %) (not (dvar? %)) (not= '_ %))))
-               (map (comp str symbol))
-               (filter #(str/starts-with? missing (rname (symbol %))))
-               (sort-by (comp - count))
-               first)
-          (subs missing 2)))))
-
-(defn- negation-scopes
-  "`body` and every helper body the clause compiler spawns inside it — a `not-join`'s clauses, each
-   `or-join` disjunct — each its own scope, as the helper rule it compiles to is: what binds a
-   variable in one says nothing about another. (A measure is no clause of a compiled body: it was
-   lifted into a rule, which `compiled-scopes` gives as a scope of its own.)"
-  [body]
-  (cons body
-        (mapcat (fn [c]
-                  (case (clause-kind c)
-                    :not-join            (negation-scopes (sub-clauses c))
-                    :or-join             (mapcat (comp negation-scopes disjunct-clauses) (drop 2 c))
-                    :not                 (rest (negation-scopes (sub-clauses c)))
-                    nil))
-                body)))
-
-(defn- plain-refusal
-  "The engine's refusal `data` as plain text: its code, its message and its help, and nothing of
-   the script it reported against. What every refusal says at the least."
-  [{:keys [code message help]}]
-  (str "The engine refused this query (" code "): " message (when help (str ". " help))))
-
-(defn- refusal
-  "The engine's refusal `data` (the ex-data cozo throws: `:code`, `:message`, `:help`) of a query,
-   as one plain-text sentence. `scopes` are the bodies the query compiled to (`compiled-scopes`),
-   each clause of them carrying the clause its author wrote (`mark`).
-
-   The engine reports against the script this compiler generated, which the author of a clause
-   never sees, so the two refusals an author can act on are restated in terms of what they
-   wrote: a call to a rule that does not exist names the calling clause, and an unsafe negation
-   names the negation nothing binds. Any other refusal carries the engine's own message. No span of
-   generated script and no terminal escape survives into it."
-  [scopes {:keys [code message] :as data}]
-  (let [said    (fn [& parts] (str "The engine refused this query (" code "): " (apply str parts)))
-        quoted  #(str/join ", " (distinct (map (comp pr-str written-of) %)))]
-    (case code
-      "eval::rule_not_found"
-      (let [missing (second (re-find #"rule (\S+)" (str message)))
-            calls   (mapcat #(calling-clauses % missing) scopes)
-            names   (distinct (map #(called-name (source-of %) missing) calls))]
-        (if (empty? calls)
-          (said message ".")
-          (said (quoted calls) " calls a rule named `" (str/join "`, `" names)
-                "`, and no rule of that name exists."
-                (when (some #{"or"} names)
-                  " Alternatives are written `(or-join [?vars] clause clause …)`."))))
-
-      "eval::unsafe_negation"
-      ;; The engine says only that some negation is unsafe. Which one is read off the compiled
-      ;; bodies, scope by scope — a helper body is judged against its own clauses, as the rule it
-      ;; compiles to is — by the rule the engine was measured to apply: a negated RULE CALL is
-      ;; refused when none of its arguments is a value and none is a variable a positive clause
-      ;; beside it binds. So a negation is a candidate only where it compiles to a rule call, with
-      ;; that call's arguments — read off the clause compiler itself (`compile-clause`'s
-      ;; `call-args`), never off the clause's kind: a `not-join` or an `or-join` calls its helper, a
-      ;; triple calls an attribute's union helper when the attribute spans buckets and otherwise reads
-      ;; a stored relation, which is never refused. A value among the arguments makes it safe
-      ;; whether an input put it there or its author wrote it, and a `_` is a variable nothing
-      ;; binds. Variables are compared as the engine sees them (`cvar`: `?a-b` and `?a_b` are one).
-      ;; This names the culprit after a refusal and decides nothing — when it singles none out,
-      ;; every candidate is named rather than a wrong one. A variable is reported by the name its
-      ;; author wrote: terms are paired by position with the written clause's, since inlining
-      ;; renames a rule's interior variables and a `_` reaches the engine as a fresh variable.
-      (let [pairs   (fn [n] (let [ct (clause-terms n), wt (clause-terms (written-of n))]
-                              (when (= (count ct) (count wt)) (map vector ct wt))))
-            args    (fn [n] (try (nth (compile-clause n) 3 nil)
-                              (catch clojure.lang.ExceptionInfo _ nil)))
-            binds   (fn [c] (cond (negation? c)                        ()
-                                  (= :or-join (clause-kind c))          (filter dvar? (second c))
-                                  :else                                (filter dvar? (clause-terms c))))
-            judged  (for [scope (mapcat negation-scopes scopes)
-                          :let [bound (into #{} (map cvar) (mapcat binds scope))]
-                          n scope
-                          :when (negation? n)
-                          :let [terms (args n)]
-                          :when (seq terms)
-                          :let [vars  (filter #(or (dvar? %) (= '_ %)) terms)
-                                wild? (into #{'_} (keep (fn [[c w]] (when (= '_ w) c))) (pairs n))
-                                as    (into {} (filter #(every? dvar? %)) (pairs n))]]
-                      {:negation n
-                       :unbound  (map #(get as % %) (remove #(or (wild? %) (bound (cvar %))) vars))
-                       :culprit? (and (= (count vars) (count terms))
-                                      (not-any? #(and (not= '_ %) (bound (cvar %))) vars))})
-            culprits (filter :culprit? judged)
-            named    (if (seq culprits) culprits judged)
-            vars     (sort (distinct (mapcat :unbound named)))
-            named    (map :negation named)]
-        (said "a negation is only safe once a positive clause binds its variables"
-              (when (seq named) (str ", and nothing binds those of " (quoted named)))
-              ". Write a positive clause that binds "
-              (if (seq vars) (str/join ", " vars) "a variable of the negation")
-              " before negating."
-              (when (empty? vars) " A `_` binds nothing: a negation needs a variable a positive clause binds.")))
-
-      (plain-refusal data))))
+(defn- substitute
+  "`where` with the inputs `subst` in place of their variables, each clause keeping what its author
+   wrote (`condition/written`). A helper joined on an input is joined on a value, so the join drops it."
+  [where subst]
+  (->> (condition/rewrite #(first (condition/made-from % [%])) where)
+       (mapv #(subst-form % subst))
+       (condition/rewrite (fn [c]
+                            (if (#{:not-join :or-join} (condition/form c))
+                              (with-meta (apply list (first c) (filterv dvar? (second c)) (drop 2 c)) (meta c))
+                              c)))))
 
 (defn- run
-  "Run the compiled `program` for the query whose where-clauses are `where` as written and
-   `substituted` once its inputs were put in, whose `%` rules are `rules`, whose find vars are
-   `outer`, and whose vocabulary index kept the definitions `kept`. An engine refusal is rethrown
-   as its `refusal` sentence — attributed against every body the query compiled to, compiled
-   against the attribute buckets `q` compiled it against, worded in the clauses as written — with
-   the engine's `:code` and `:message` kept as data.
-
-   Naming a clause is best effort and the sentence is not: whatever attribution throws, the
-   refusal is still rethrown as plain text carrying the engine's code and its own message."
-  [db program where substituted rules outer kept]
+  "Run the compiled `program`. What a condition gets wrong was refused before it was compiled; what
+   the engine still refuses is about the values it met, or about this compiler. Rethrown as plain
+   text, the engine's code and message and nothing of the script, both kept as data."
+  [db program]
   (try (db/q db program)
        (catch clojure.lang.ExceptionInfo e
-         (let [data (ex-data e)]
-           (if (:code data)
-             (throw (ex-info (try (binding [*attr-buckets* (buckets-of db)]
-                                    (refusal (compiled-scopes where substituted rules outer kept) data))
-                                  (catch Throwable _ (plain-refusal data)))
-                             {:code (:code data) :engine-message (:message data)}))
-             (throw e))))))
+         (let [{:keys [code message help]} (ex-data e)]
+           (throw (if code
+                    (ex-info (str "The engine refused this query (" code "): " message (when help (str ". " help)))
+                             ;; an expression fails only on a value it does not take
+                             (cond-> {:code code :engine-message message}
+                               (= "eval::throw" code) (assoc :refused :unlike)))
+                    e))))))
 
 (declare compiled)
 
@@ -1274,38 +1029,33 @@
    NATIVE (Int) handles; leaf values in their real Int/String/Bool type. A relation find
    returns a SET of tuples; a collection find a distinct vector.
 
-   A query the engine refuses throws a plain-text sentence naming the engine's error code, and
-   the offending clause as it was written where the refusal is about one (`refusal`)."
+   A query that is no condition, or asks for what the store does not answer (`gaps`), throws a
+   sentence naming the clause as it was written; its `:refused` says why."
   [query db & inputs]
-  (let [{:keys [find program] :as c} (db/clocked [:queries :compile-ms] #(compiled query db inputs))
+  (let [{:keys [find program]} (db/clocked [:queries :compile-ms] #(compiled query db inputs))
         _    (when (and *held* (db/stats?)) (note-held-reads! program))
-        rows (run db program (:where c) (:substituted c) (:rules c) (find-vars find) (:kept c))]
+        rows (run db program)]
     (if (collection-find? find)
       (vec (distinct (map first rows)))
       (set rows))))
 
 (defn- compiled
-  "`query` compiled against `db` with `inputs`: its CozoScript `:program`, and what a refusal of
-   it is attributed against (`run`)."
+  "`query` compiled against `db` with `inputs`: its `:find` and its CozoScript `:program`."
   [query db inputs]
   (let [{:keys [find in where]} (split-query query)
         {:keys [rules subst]}   (bind-inputs in inputs)
-        subst   (into {} (map (fn [[k v]] [k (resolve-param db v)]) subst))
+        subst   (update-vals subst #(resolve-param db %))
         ;; scalar params bind only the WHERE-body's vars; a `%` rule's vars are head-scoped
         ;; and never close over query `:in` inputs — substituting a scalar into a rule would
         ;; corrupt its head (e.g. a shared name like `?op`), so the rules are passed verbatim.
-        ;; a slot is read as the store holds it (`attribute/resolve-clauses`): clause for clause, so
-        ;; a refusal still finds the one its author wrote
+        ;; a slot is read as the store holds it (`attribute/resolve-clauses`)
         rules   (mapv #(attribute/resolve-rule structure/structure-by-tag %) rules)
-        substituted (attribute/resolve-clauses structure/structure-by-tag (walk/postwalk-replace subst where))
-        where*  (structure/expand-clauses substituted)
-        [rule-lines body kept]
+        where   (structure/expand-clauses (attribute/resolve-clauses structure/structure-by-tag (substitute where subst)))
+        [rule-lines body]
         (binding [*attr-buckets* (buckets-of db)]
-          (let [index (vocab-index)]
-            (conj (compile-body where* rules index (find-vars find)) (::kept index))))
+          (compile-body where rules (vocab-index) (find-vars find)))
         head    (str/join ", " (map cvar (find-vars find)))]
-    {:find find :where where :substituted substituted :rules rules :kept kept
-     :program (str (str/join "\n" rule-lines) "\n?[" head "] := " body)}))
+    {:find find :program (str (str/join "\n" rule-lines) "\n?[" head "] := " body)}))
 
 ;; ── held relations: a derived relation evaluated once, read by every later query ──────────────
 

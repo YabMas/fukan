@@ -6,6 +6,7 @@
 
 (def namespaces
   '[verdict.query-test
+    verdict.condition-cases-test
     verdict.model-test
     verdict.check-test
     verdict.render-test])

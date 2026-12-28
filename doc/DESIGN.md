@@ -244,8 +244,8 @@ performs on them):
 
 Selection and traversal are one expression — `(path ?from E ?to)` composes relation
 paths (the same regular-expression language E used by relation inclusions and
-correspondence realization entries), and `(via R Scope P)` transports a property along a
-relation's compiler-minted closure. The grammar is dormant as a projection surface
+correspondence realization entries), and a relation's compiler-minted closure `R+` carries a
+property along it. The grammar is dormant as a projection surface
 (see the cut above) but live for inspection: the print-duals resolve focus through
 `focus-nodes`.
 

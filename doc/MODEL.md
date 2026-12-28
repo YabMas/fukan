@@ -82,9 +82,13 @@ are added, removed or reordered. If any registered law cannot be compiled or eva
   `(law "desc" (combinator …) {:key :ns/name})` and expand to datalog emitting `not-join` directly
   (the Cozo query compiler lowers stratified negation correctly); the authored form
   rides the law as `:src` and round-trips through the print-dual.
-- **Measures.** An inline `(measure ?out (agg ?var) body…)` clause aggregates
-  inside a law or query body; a defrelation head may itself carry an aggregate
-  (`[?m (count ?op)]`), making the derived relation a measure.
+- **Measures.** A defrelation head may count (`[?m (count ?op)]`), making the
+  derived relation a measure: one row per group, none for a group of none.
+- **What a clause means** is not fukan's to say. The condition language is
+  defined once, in `lexicon.condition`: its forms, their meaning, the reader that
+  checks one and puts it in normal form, and the cases every engine answers to.
+  fukan compiles the normal form and names in `fukan.cozo.query/gaps` what the
+  store is not asked.
 
 ## The registry
 
@@ -128,8 +132,7 @@ of one joint model, not an amalgamation theorem.
 - **`focus-nodes`** runs datalog `:where` clauses (binding `?n`) with the
   vocab-derived rules → the focus node-set; the sub-graph is those nodes and their
   induced relations. `(path ?from E ?to)` composes relation paths (the shared
-  regular-expression language E); `(via R Scope P)` transports a property along a
-  relation's closure.
+  regular-expression language E).
 - **`evaluate-lens`** runs a Lens's own stored `:select`; a prose-only lens yields
   `nil` (not evaluable — a Maybe, never a throw). **`projection-focus`** resolves a
   Projection's focus three ways: its inline `:select`, its `:through` Lens, or —

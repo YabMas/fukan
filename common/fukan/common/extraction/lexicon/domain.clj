@@ -41,7 +41,8 @@
             [fukan.common.extraction.clojure.method :refer [Method]]
             [fukan.common.extraction.lexicon :as lx :refer [Attribute Edge Entity State View]]
             [fukan.common.extraction.lexicon.decider :as decider]
-            [fukan.common.extraction.source :as source]))
+            [fukan.common.extraction.source :as source]
+            [lexicon.condition :as condition]))
 
 ;; ── the FACT vocabulary ──────────────────────────────────────────────────────
 
@@ -274,33 +275,14 @@
      :clock     (get decl :clock)}))
 
 ;; ── what a declaration says ─────────────────────────────────────────────────
-;; A condition is Datalog in Datomic's notation, carried unread by Lexicon. Read here only for the
-;; words it names: an attribute in a pattern's attribute position, a query called as a rule.
-
-(def ^:private joins '#{not and or})
-(def ^:private joins-with-vars '#{not-join or-join})
-
-(defn- lvar? [x] (and (symbol? x) (str/starts-with? (name x) "?")))
+;; A condition is read here only for the words it names (`condition/words`): an attribute, a query
+;; called as a rule.
 
 (defn- condition-words
-  "The words the clauses `cs` name: `{:attributes #{kw} :queries #{sym}}` — the attribute of every
-   data pattern `[e a v]`, the head of every rule call `(q …)`, through `not`, `or`, `and` and their
-   `-join`s. A function expression (`[(f …) ?x]`) names neither."
+  "The words the clauses `cs` name, those inside another clause too: `{:attributes #{kw} :queries #{sym}}`."
   [cs]
-  (letfn [(walk [acc c]
-            (cond
-              (vector? c) (if (seq? (first c))
-                            acc
-                            (let [a (second c)]
-                              (cond-> acc (qualified-keyword? a) (update :attributes conj a))))
-              (seq? c)    (let [h (first c)]
-                            (cond
-                              (joins h)           (reduce walk acc (rest c))
-                              (joins-with-vars h) (reduce walk acc (drop 2 c))
-                              (symbol? h)         (update acc :queries conj h)
-                              :else               acc))
-              :else acc))]
-    (reduce walk {:attributes #{} :queries #{}} (when (sequential? cs) cs))))
+  (let [{:keys [attributes calls]} (condition/words (when (sequential? cs) cs))]
+    {:attributes (into #{} (filter qualified-keyword?) attributes) :queries calls}))
 
 (defn- effect-words
   "What the effects `es` write and read: `{:writes #{kw} :moves [[attribute from to] …] :reads
@@ -382,10 +364,10 @@
                                (when-let [lc (or (lifecycle a) (miss! who "lifecycle" a))]
                                  (let [fs (if (set? f) f #{f})]
                                    (or (seq (for [[ef et] (:edges lc)
-                                                  :when (and (or (lvar? f) (contains? fs ef))
-                                                             (or (lvar? t) (= t et)))]
+                                                  :when (and (or (condition/variable? f) (contains? fs ef))
+                                                             (or (condition/variable? t) (= t et)))]
                                               (lx/edge-id a ef et)))
-                                       (when-not (and (not (lvar? f)) (not (lvar? t)) (= fs #{t}))
+                                       (when-not (and (not (condition/variable? f)) (not (condition/variable? t)) (= fs #{t}))
                                          (miss! who "edge" (str (word-name a) " " (pr-str f) " → " (pr-str t))))))))
                              ms))
         conditions (fn [who & cs]
