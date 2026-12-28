@@ -135,7 +135,7 @@
 
 (defn- rule-calls
   "The NAMES of the rules `clauses` call, those inside another clause too. A test's name is no rule's:
-   a predicate is a Clojure var, a different category."
+   it is a function of the language's."
   [clauses]
   (into #{} (map name) (:calls (condition/words clauses))))
 
@@ -147,21 +147,13 @@
   (concat (mapcat (fn [l] (concat (:where l) (mapcat rest (:rules l)))) (:laws sd))
           (:eq sd)))
 
-(defn- expr-atoms
-  "The relation names an inclusion expression references — the atoms of the regular term
-   (`[:alt :via :contextualizes]` → via, contextualizes)."
-  [e]
-  (cond (keyword? e) [(name e)]
-        (vector? e)  (mapcat expr-atoms (rest e))
-        :else        nil))
-
 (defn- element-refs
   "The names a relation ELEMENT's own declaration references: its derived bodies' rule calls
    and its inclusion expression's atoms (an inclusion is a cross-fragment reference like any
    other — `:child (:sub :contains)` reaches grouping)."
   [el]
   (concat (rule-calls (apply concat (:bodies (:derived-rule el))))
-          (expr-atoms (:expr (:relation-incl el)))))
+          (s/expression-relations (:expr (:relation-incl el)))))
 
 (defn- ns-closure
   "Expand seed namespaces to a fixpoint through everything a presentation fragment in scope REACHES: its

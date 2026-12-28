@@ -9,9 +9,9 @@
    names by its keyword is no such edge, so a layer that knows another's words that way is not seen
    here.
 
-   Three regions stand outside the layers, because each declares and evaluates in one namespace:
-   `ClaimStatement`, `TypeDialect` and `Areas`. Each says what holds it back. A layer that
-   reaches one of them reaches an evaluator through it; every other edge the layers have is theirs."
+   One region stands outside the layers, because it declares and evaluates in one namespace:
+   `TypeDialect`, which says what holds it back. A layer that reaches it reaches an evaluator through
+   it; every other edge the layers have is theirs."
   (:require [fukan.common.vocab.code.region :refer [Region]]))
 
 ;; ── declaring ────────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@
             "fukan.fabric.level" "fukan.fabric.produced"
             "lexicon"]})
 
-(declare ClaimStatement TypeDialect)
+(declare TypeDialect)
 
 (Region SelectingStatements
   "The fabric's statements made of whatever a selection chooses: the generic, and the player a role's
@@ -36,9 +36,10 @@
    :may-depend [Language]})
 
 (Region Statements
-  "The fabric's statements that rest on a claim: the realization link, the justification, the decision."
-  {:prefix     ["fukan.fabric.realizes" "fukan.fabric.justification" "fukan.fabric.decision"]
-   :may-depend [Language ClaimStatement]})
+  "The claim, and the fabric's statements that rest on one: the realization link, the justification,
+   the decision."
+  {:prefix     ["fukan.fabric.claim" "fukan.fabric.realizes" "fukan.fabric.justification" "fukan.fabric.decision"]
+   :may-depend [Language SelectingStatements]})
 
 (Region SoftwareVocabulary
   "The software package's words: Module, Operation, Kind, Effect and the rest, its patterns, and the
@@ -76,7 +77,7 @@
   "What evaluates a statement by adding to the model: the players a role's description finds and the
    claims a generic's selection makes. The statement names its pass and requires none of this."
   {:prefix     ["fukan.fabric.players" "fukan.fabric.instantiation"]
-   :may-depend [SelectingStatements ClaimStatement Conditions Observing]})
+   :may-depend [SelectingStatements Statements Conditions Observing]})
 
 (Region Evaluating
   "The evaluating layer: one statement against the world. It combines no statements, so nothing here
@@ -90,14 +91,9 @@
    calculus and its reading. It is handed a model and queries it. It reaches neither what reads the
    world nor any package."
   {:prefix     ["fukan.fabric.calculus" "fukan.fabric.liveness"]
-   :may-depend [Language SelectingStatements Statements ClaimStatement Conditions]})
+   :may-depend [Language SelectingStatements Statements Conditions]})
 
 ;; ── in no one layer ──────────────────────────────────────────────────────────
-
-(Region ClaimStatement
-  "The claim, which also carries the engine's spelling of a predicate its law uses."
-  {:prefix     ["fukan.fabric.claim"]
-   :may-depend [Language SelectingStatements Conditions]})
 
 (Region TypeDialect
   "The malli dialect: the vocabulary a type is written in, which declares, beside checking a value
@@ -105,13 +101,6 @@
    registers all of it."
   {:prefix     ["fukan.common.typing" "fukan.common.generated-names"]
    :may-depend [Language Conditions]})
-
-(Region Areas
-  "The groupings claimed by namespace prefix. They declare, beside the engine's spelling of the two
-   predicates and the one computed rule their membership needs, which is an evaluator's."
-  {:prefix     ["fukan.common.vocab.code.region" "fukan.common.vocab.code.band"
-                "fukan.common.vocab.code.part"]
-   :may-depend [Language SoftwareVocabulary Conditions]})
 
 ;; ── above the layers ─────────────────────────────────────────────────────────
 
@@ -123,4 +112,4 @@
   {:prefix     ["fukan.canvas.projection" "fukan.web" "fukan.cli" "fukan.repl" "fukan.core"
                 "fukan.infra" "fukan.common" "fukan.fabric" "fukan.fabric.model"]
    :may-depend [Language SelectingStatements Statements SoftwareVocabulary Conditions Observing SoftwareExtraction
-                Reasoning ClaimStatement TypeDialect Areas Passes]})
+                Reasoning TypeDialect Passes]})

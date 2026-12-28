@@ -1,5 +1,7 @@
-(ns fukan.cozo.predicate-port-test
+(ns fukan.cozo.builtin-test
   (:require [clojure.test :refer [deftest is testing]]
+            [fukan.canvas.core.structure :as s]
+            [fukan.common.vocab.code.region]
             [fukan.cozo.query :as cq]
             [fukan.cozo.build :as build]))
 
@@ -34,23 +36,30 @@
         (is (not (re-find #"module-corresponds|code\.module|Module" src))
             "no code-vocab predicate/tag hardcoded in the compiler")))))
 
-(deftest unported-predicate-in-injected-rule-throws
-  (testing "an extra rule calling an unregistered predicate fails LOUDLY at query compile —
-            a portless rule silently dropping would be a false-green hazard (e.g. a corresponds
-            bridge whose port was never registered would silently lose its twin disjunct)"
+(deftest a-function-the-language-lacks-is-refused
+  (testing "a rule testing a function the language does not have fails LOUDLY at query compile:
+            dropped in silence, it would be a false green"
     (let [db (build/maps->cozo [{:entity/id "n" :structure/of :x/T :entity/name "n"}] [])]
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-ported"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-there"
                             (cq/q '[:find ?a :in $ %
                                     :where (ghost ?a ?b)]
                                   db
                                   '[[(ghost ?a ?b) [?a :entity/name ?an] [?b :entity/name ?bn]
-                                     [(no.such.ns/not-ported ?an ?bn)]]])))
+                                     [(no.such.ns/not-there ?an ?bn)]]])))
       ;; discriminating variant: query whose :where does NOT call the ghost rule but
       ;; the ruleset still contains it — the whole ruleset is read, so an
-      ;; unported predicate in an unused rule still explodes (no silent skip)
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-ported"
+      ;; unknown function in an unused rule still explodes (no silent skip)
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-there"
                             (cq/q '[:find ?a :in $ %
                                     :where [?a :entity/name "n"]]
                                   db
                                   '[[(ghost ?a ?b) [?a :entity/name ?an] [?b :entity/name ?bn]
-                                     [(no.such.ns/not-ported ?an ?bn)]]]))))))
+                                     [(no.such.ns/not-there ?an ?bn)]]]))))))
+
+(deftest a-relation-written-as-a-test-is-refused
+  (testing "a vocabulary's relation is asked with a call, and the refusal says so by its name"
+    (let [db (build/maps->cozo [{:entity/id "n" :structure/of :x/T :entity/name "n"}] [])]
+      (doseq [written '[[(longer? "ab" ?n)] [(fukan.common.vocab.code.region/longer? "ab" ?n)]]]
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"longer\? is a rule, which is called: \(longer\? \"ab\" \?n\)"
+                              (cq/q [:find '?n :in '$ '% :where '[?a :entity/name ?n] written] db (s/vocab-rules)))))
+      (is (= #{["n"]} (set (cq/q '[:find ?n :in $ % :where [?a :entity/name ?n] (longer? "ab" ?n)] db (s/vocab-rules))))))))

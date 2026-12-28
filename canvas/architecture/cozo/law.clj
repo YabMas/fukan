@@ -25,7 +25,7 @@
     "Run every law over the Cozo db, returning offenders (or :unsupported for laws whose form isn't compiled yet). Compiles each law to CozoScript, except the scalar TYPE-CHECK laws, which run a HYBRID — Cozo finds each instance's leaf value, typing/value-valid? (malli) checks it. MEMOIZED on the model, the vocabulary and the budget: every law runs on every call and a consumer cannot see that, so a report counting three laws paid three evaluations. The Cozo analog of structure/check."
     {:signature [:=> [:catn [:cdb db/CozoDb]] :any]
      :performs  [:state :throws]
-     :delegates [cquery/compiled-generation cquery/buckets-of kstructure/all-structures
+     :delegates [kstructure/vocabulary-generation cquery/buckets-of kstructure/all-structures
                  cquery/vocab-index ktyping/value-valid? db/q]})
   (Operation structural-where
     "check-structural's roll-call over the laws of the structures whose tag a selection admits, and only those — what a reading that owns a tier of the vocabulary runs over its own model. Never throws on an undecided law: it comes back :unsupported or :over-budget for the caller to say. Not memoized: a selection is a function, which no key can name."

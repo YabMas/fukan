@@ -38,24 +38,23 @@
    vocabulary adds a body for each claim its rules decide, by a derived relation feeding one of
    them — `(defrelation :x \"…\" (:sub :fabric-computed-holds) [?c ?c] […])`. A computed claim no body
    answers is neither held nor failed."
-  (:require [clojure.string :as str]
-            [fukan.canvas.core.structure :refer [defstructure defrelation]]
+  (:require [fukan.canvas.core.structure :refer [defstructure defrelation]]
             [fukan.common.vocab.grouping]
-            [fukan.cozo.query :as cq]
             [fukan.fabric.level]
             [fukan.fabric.produced]
             [fukan.fabric.generic :refer [Generic]]))
 
-(def bracket-cite
-  "The text a citation in brackets takes, as a regex: a lowercase name of two characters or more
-   between square brackets. A malli form (`[:map`), a datalog clause (`[?n …]`), a one-letter
-   vector and anything holding a space or a slash are none."
-  "\\[[a-z][a-z0-9!?*-]*[a-z0-9!?*]\\]")
+(defrelation :fabric-bracketed
+  "`(fabric-bracketed ?s ?m)` — `?m` is a citation in brackets the text `?s` holds: a lowercase name of
+   two characters or more between square brackets. A malli form (`[:map`), a datalog clause (`[?n …]`),
+   a one-letter vector and anything holding a space or a slash are none."
+  [?s ?m]
+  [[(re-seq "\\[[a-z][a-z0-9!?*-]*[a-z0-9!?*]\\]" ?s) [?m ...]]])
 
-;; `(fabric-bracket-cite ?s)` in a law: whether the text `?s` holds a citation in brackets
-(cq/register-predicate-port! 'fabric-bracket-cite [:text]
-                             (fn [[s]] [(str "regex_matches(" s ", '" (str/replace bracket-cite "\\" "\\\\") "')") #{}])
-                             {})
+(defrelation :fabric-bracket-cite
+  "`(fabric-bracket-cite ?s)` — the text `?s` holds a citation in brackets."
+  [?s]
+  [(fabric-bracketed ?s ?m)])
 
 (defrelation :fabric-computed-holds
   "`(fabric-computed-holds ?c ?c)` — a rule over the current model answers the computed claim `?c`:
@@ -177,7 +176,7 @@
      ;; a digest with its docstring beside its own is stored for exactly the nodes whose docstring is
      ;; no part of their content, so a statement of any vocabulary is left out without naming one: a
      ;; citation there is a premise left unsaid — a reading's to list (`:cited-premises`)
-     :where [(design ?n) (digest-with-doc ?n ?w) [?n :entity/doc ?d] [(fabric-bracket-cite ?d)]]}))
+     :where [(design ?n) (digest-with-doc ?n ?w) [?n :entity/doc ?d] (fabric-bracket-cite ?d)]}))
 
 ;; ── statement types: the species of `Claim` (doc/STACK.md §4) ────────────────
 

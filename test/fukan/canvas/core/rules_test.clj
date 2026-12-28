@@ -135,3 +135,13 @@
     (is (= '[[(fed-elsewhere ?a ?b) (feeder ?a ?b)]]
            (own [bare (assoc bare :tag :feeder :relation-incl {:incl :sub :expr :fed-elsewhere})]))
         "once something feeds it, only that does")))
+
+(deftest what-a-body-reads-is-told-by-name
+  (testing "calls and closures, slots by attribute and by edge, and a path's steps, at any depth"
+    (is (= #{"a" "b" "c" "d" "e" "f" "g" "h" "i" "kind" "from"}
+           (s/relations-named '[(a ?x ?y) (not (b+ ?x ?y) (c ?x)) [(= ?x "z")]
+                                (or [?x :val/d ?v] (and [?r :rel/kind :e] [?r :rel/from ?x]))
+                                (path ?x [:cat :f [:* [:alt :g :h]] [:inv :i]] ?y)]))))
+  (testing "a value written out names nothing"
+    (is (= #{"source"} (s/relations-named '[[?c :val/source "computed"]])))
+    (is (= #{"state"} (s/relations-named '[[?c :val/state :open]])))))

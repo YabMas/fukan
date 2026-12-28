@@ -77,11 +77,15 @@
                 (reduce (fn [seen n] (if (seen n) seen (reach n (conj seen n)))) seen (succ from)))]
     (boolean (some (fn [[a _]] (contains? (reach a #{}) a)) ps))))
 
+(defn- prefixes [s separator]
+  (for [n (range (inc (count s))) :let [p (subs s 0 n)] :when (or (= p s) (str/starts-with? s (str p separator)))] p))
+
 (def ^:private evaluated
   "The language's functions, as this engine computes them; the ordering ones are `order`'s."
   {'= =, 'not= not=, 'contains? contains?, 'nil? nil?, 'some? some?, 'true? true?, 'false? false?, 'string? string?
    'blank? str/blank?, 'starts-with? str/starts-with?, 'ends-with? str/ends-with?, 'includes? str/includes?
-   'empty? empty?, 'cyclic? cyclic?, 'count count, 'get get, 'identity identity, 'str str, '+ +, '- -, 'inc inc})
+   'empty? empty?, 'cyclic? cyclic?, 'count count, 'get get, 'identity identity, 'str str, '+ +, '- -, 'inc inc
+   'prefixes prefixes, 're-seq (fn [pattern s] (map #(if (vector? %) (first %) %) (re-seq (re-pattern pattern) s)))})
 
 (def ^:private by-order {'< neg?, '<= (complement pos?), '> pos?, '>= (complement neg?), 'compare identity})
 

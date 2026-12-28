@@ -3,9 +3,9 @@
   {:exit 0,
    :answer "6215d87fcc49224a",
    :queries 1005,
-   :rows 198066,
+   :rows 198086,
    :held 29,
-   :held-rows 89469,
+   :held-rows 89473,
    :laws {"held" 487},
    :scans
    {"held_claimable" 1,
@@ -113,13 +113,16 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]},
  "nido/describe"
  {:counters
   {:exit 0,
    :answer "e3d8ce1fcb000f61",
    :queries 15993,
-   :rows 184052,
+   :rows 184068,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -222,13 +225,16 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]},
  "nido/describe-bands"
  {:counters
   {:exit 0,
    :answer "3448478d6d3cc222",
    :queries 304,
-   :rows 119652,
+   :rows 119668,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -331,13 +337,16 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]},
  "nido/elements"
  {:counters
   {:exit 0,
    :answer "695ce75de808ecce",
    :queries 213,
-   :rows 301835,
+   :rows 301855,
    :held 0,
    :held-rows 0,
    :laws {},
@@ -440,15 +449,18 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]},
  "nido/liveness"
  {:counters
   {:exit 1,
-   :answer "15cfcd6d3f9852cf",
-   :queries 653,
-   :rows 238213,
+   :answer "075ccf477348edce",
+   :queries 654,
+   :rows 238581,
    :held 32,
-   :held-rows 80434,
+   :held-rows 80438,
    :laws {"fired" 5, "held" 159},
    :scans {"held_fabric_resolves" 2}},
   :accepted
@@ -534,15 +546,18 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]},
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]},
  "nido/liveness-base"
  {:counters
   {:exit 1,
-   :answer "e99854c101fa67b4",
-   :queries 650,
-   :rows 237605,
+   :answer "b15e025a7b3f17c9",
+   :queries 651,
+   :rows 237973,
    :held 32,
-   :held-rows 80344,
+   :held-rows 80348,
    :laws {"held" 164},
    :scans {"held_fabric_resolves" 2}},
   :accepted
@@ -635,4 +650,7 @@
     "Reasoning reads what code shows and hides through four relations of the core (shows, hides, works-through, body-of) that the Clojure extractor feeds: the 20 grammar nodes these add are about 40 more rows in every reading, and the liveness entries read about 5% fewer rows. Only the liveness answers move, by the digests of those grammar nodes; no claim's status and no law's result does."}
    {:fukan "9c6c34929520",
     :reason
-    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}]}}
+    "effectful's docstring no longer cites the removed via form: its with-doc digest moves, no counter does"}
+   {:fukan "53775d3b77ea",
+    :reason
+    "Four relations are words of the vocabularies now (claimable, longer?, fabric-bracketed, fabric-bracket-cite), which the engine was handed as script before: their grammar nodes are 16 to 20 more rows in the check and describe readings, and a claim's citations are found by a query, one more in each liveness reading and about 370 rows. The liveness answers move by digests alone: those four, the two vocabularies that list them, region-claim-outranked, and the docstring law on Claim, the last two asking a relation with a call. No status, trace or law result moves."}]}}

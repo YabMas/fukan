@@ -32,7 +32,7 @@ query is empty. Its map table is the contract with this codebase. The operationa
   declaration/reflection/checking discipline. A derived form must eliminate completely
   into the four kernel forms. A model producer may add facts but not rules or laws.
 - **Registration does not erase semantic effect.** Readers and inline syntax hooks are elaborators;
-  extractors are model producers; type dialects and predicate ports are explicit semantic/compiler
+  extractors are model producers; type dialects are explicit semantic
   configuration because they can change satisfaction. Declaration lowering is closed and exhaustive;
   correspondence matching is ordinary Datalog, not a handler/comparator/callback registry.
 - **Three semantic growth modes.** A fresh closed IDB view is definitional and
@@ -95,7 +95,7 @@ structure substrate **is** the model (no separate model-map).
   REDEFINES gains a second definition and stops being a view, while one merely passed through again
   dedups to one and still inlines, which the readings depend on since they hand `q` the whole vocab
   rule set. Re-ordering may move a `not` ahead of its binder (Cozo binds by analysis, not by position
-  — measured), but NEVER a PREDICATE: a comparison or a registered predicate PORT compiles to an
+  — measured), but NEVER a PREDICATE: a comparison or a function call compiles to an
   EXPRESSION, and a function call reached before its argument is bound can fail outright
   (`starts_with` on an unbound var), which `check` swallows into an UNDECIDABLE law. `order-expansion`
   holds a predicate back until every var it mentions is bound.
@@ -111,8 +111,9 @@ structure substrate **is** the model (no separate model-map).
   ⚠ AND A GENERATOR WHOSE TWO SIDES BOTH GROW IS NOT SAVED BY BEING PAID ONCE: **derive what can
   match and look it up.** Region's claims tested every prefix against every namespace, and a brian
   rule of the same shape cost 23s of its check at 1,500 prefixes × 2,100 namespaces (2026-12-23). A
-  name has a handful of names above it, so `claimable` derives those and a prefix is a key into them
-  (`query/register-rule!`, for a rule that computes a value, which the datalog cannot state).
+  name has a handful of names above it, so `claimable` derives those (`(prefixes ?n ".")`) and a prefix is a key into them.
+  A rule whose body MAKES ROWS (`[(prefixes …) [?p ...]]`, `[(re-seq …) [?m ...]]`) is therefore
+  derived once, through a rule that counts, and never folded: Cozo would else fold it itself.
   `fukan.common.vocab.code.region-scale-test` holds it.
   ⚠ AND WHAT TO DO WITH A RULE THAT CANNOT STOP BEING ONE: a multi-bodied head must materialize, so
   **its own body is ORIENTED AGAINST ITS HEAD VARS** (`compile-rule`) — Cozo runs such a call under
@@ -997,8 +998,8 @@ Laid out by **tier** (shipped library vs fukan's own use) and, within a tier, by
   extractor are tools fukan *uses*, not part of its built design. `layers.clj` covers the whole
   repository: the stack's three layers (`doc/STACK.md` §2) as `Region`s over `src`, `common`,
   `fabric`, `resource/src`, `lexicon/src` and `lexicon/verdict/src`, each namespace in exactly one, their
-  `:may-depend` the layer laws. Three regions stand outside the layers because their namespaces both
-  declare and evaluate; each says what holds it back. So fukan's check of itself reads every root:
+  `:may-depend` the layer laws. One region, the type dialect, stands outside the layers because its namespace
+  both declares and evaluates. So fukan's check of itself reads every root:
   `clojure -M:fukan-check` (`fukan.layers-test` runs the same, and refuses a declared reach no code
   uses). Over `src` alone the regions of the other roots claim nothing and are reported.
 - `.legacy-allium/` — pre-canvas Allium/Boundary specs (read-only archive; not on

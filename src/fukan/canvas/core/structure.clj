@@ -444,6 +444,29 @@
                [clause]))
            clauses))))
 
+(defn ^{:malli/schema [:=> [:cat :any] [:set :string]]}
+  expression-relations
+  "The names of the relations the regular-relation expression `expr` is made of (`path-steps`)."
+  [expr]
+  (cond (or (keyword? expr) (symbol? expr)) #{(name expr)}
+        (vector? expr)                      (into #{} (mapcat expression-relations) (rest expr))
+        :else                               #{}))
+
+(defn ^{:malli/schema [:=> [:cat :any] [:set :string]]}
+  relations-named
+  "The names of the relations `clauses` read, those inside another clause too: what they call, a closure
+   `r+` as the relation it closes, what a `path` expression is made of, and a slot, whether its
+   attribute is read or its edges (`[?r :rel/kind slot]`)."
+  [clauses]
+  (let [{:keys [attributes calls]} (condition/words clauses)]
+    (into (into #{} (comp (map name) (map #(str/replace % #"(?<=.)\+$" ""))) (concat attributes (disj (set calls) 'path)))
+          (mapcat (fn [c]
+                    (case (condition/form c)
+                      :call    (when (= 'path (first c)) (expression-relations (nth c 2)))
+                      :pattern (when (and (= :rel/kind (nth c 1)) (keyword? (nth c 2))) [(name (nth c 2))])
+                      nil)))
+          (condition/every-clause clauses))))
+
 (defn- path-lowerable?
   "True when `E` lowers inline through the `path` clause, safe wherever the law binds its
    endpoints: an atom; `:cat` of lowerables; `:+`/`:*`/`:?` over atoms; `:alt` whose every branch

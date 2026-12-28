@@ -143,6 +143,13 @@ means. Both evaluators evaluate that normal form and parse nothing themselves. E
 does not evaluate (`fukan.cozo.query/gaps`, `verdict.query/gaps`) and refuses it by name, and both
 are held to the shared cases and to each other over conditions drawn at random.
 
+No vocabulary hands an evaluator a spelling of its own. What a condition computes is a function of
+the language, with a meaning, cases and both evaluators' answer to it (a text's `prefixes`, the
+matches of a pattern in it, `re-seq`); everything else a vocabulary means it says in the language,
+as a relation. How a rule that makes rows is kept cheap is the store's to know, for any such rule. A
+rule that calls itself computes nothing, so no derivation is endless. What a rule reads is asked of
+the language too (`structure/relations-named`), never of its raw form.
+
 ## 4. Contracts live on elements
 
 A **clause** is a statement declared on an element, in the element's own form, the way `law`
@@ -296,19 +303,15 @@ language.
    (`fukan.common.vocab.interior`), which the extractor feeds; `fukan.fabric.package-words-test` holds
    its source to naming no package's word, which no dependency shows.
 
-   **Not separated,** and declared as regions outside the layers, so that nothing is hidden:
-
-   - *The type dialect* (`fukan.common.typing.malli`) declares the type vocabulary and checks values
-     against it and renders it, registered by the one load. A build that needs a dialect and has none
-     is refused, so nothing is silently missing; there is one dialect, and nothing yet asks for the
-     two halves apart.
-   - *`Claim` and the prefix groupings* (`fukan.common.vocab.code.region`, and `Band` and `Part`
-     through it) hand the engine its own spelling of a predicate or a rule. That is step 6's.
+   **Not separated,** and declared as a region outside the layers, so that nothing is hidden: *the
+   type dialect* (`fukan.common.typing.malli`) declares the type vocabulary and checks values
+   against it and renders it, registered by the one load. A build that needs a dialect and has none
+   is refused, so nothing is silently missing; there is one dialect, and nothing yet asks for the
+   two halves apart.
 6. **One condition language, and verdict as a core evaluator.** The language is done (§3): one
-   definition in Lexicon, and both evaluators on its normal form. What is left: `:enacts` becomes `Realizes`. nido's
-   domain-model run reports evaluations into the fabric. The evaluator owns the spelling of the
-   predicates and the rule `Claim`, `Region`, `Band` and `Part` hand it today (step 5).
-   `:lexicon/requirements` is renamed (§4), `:lexicon/guards` proposed, both keys read until nido has
+   definition in Lexicon, both evaluators on its normal form, and every vocabulary's rules said in it,
+   so `Claim` and the prefix groupings only declare. What is left: `:enacts` becomes `Realizes`. nido's
+   domain-model run reports evaluations into the fabric.    `:lexicon/requirements` is renamed (§4), `:lexicon/guards` proposed, both keys read until nido has
    moved. Admission's Waiter lifecycle is declared with the ordering invariant verdict holds `decide`
    to.
 7. **Given and made.** Actor generalized into the given quality; the Rely/Assumption law;

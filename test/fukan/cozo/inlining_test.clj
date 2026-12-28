@@ -63,8 +63,7 @@
 
 (deftest a-predicate-inside-an-expansion-is-not-hoisted-above-its-binder
   (testing "a `not` may be re-ordered ahead of what binds it, but a PREDICATE may not: it compiles
-            to an expression, and a registered predicate PORT compiles to a CozoScript function
-            call. Evaluated before its argument is bound, Cozo may fail outright — the query ERRORS
+            to an expression, a function call. Evaluated before its argument is bound, Cozo may fail outright — the query ERRORS
             rather than answering wrong, and `check` then reports the law as undecidable. That is
             what a band's membership relation hit when it derived a namespace's band from its path
             with clojure.string/starts-with?:

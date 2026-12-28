@@ -25,7 +25,7 @@
 (defn- region-of [n]
   (some->> (keys regions) (filter #(or (= n %) (str/starts-with? n (str % ".")))) seq (apply max-key count) regions))
 
-(def ^:private packages #{"SoftwareVocabulary" "SoftwareExtraction" "TypeDialect" "Areas"})
+(def ^:private packages #{"SoftwareVocabulary" "SoftwareExtraction" "TypeDialect"})
 
 (defn- declared-in
   "The namespace declaring `sdef`: a relation's own, a sort's by its tag."

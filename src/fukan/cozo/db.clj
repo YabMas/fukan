@@ -284,7 +284,7 @@
 
      :operation   one reading, one render, one law run — a batch loader; dies with the call
      :snapshot    one db's contents (`snapshot-id` is in the key); dies with a write
-     :vocabulary  the registered rules and ports (`compiled-generation` is in the key)
+     :vocabulary  the registered vocabulary (`structure/vocabulary-generation` is in the key)
      :persistent  content-addressed disk state, keyed by everything it was derived from"
   #{:operation :snapshot :vocabulary :persistent})
 
