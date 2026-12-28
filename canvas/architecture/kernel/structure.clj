@@ -65,6 +65,16 @@
    evaluate the identical laws."
   {:signature [:=> [:catn [:sdef :any]] :any]
    :performs  [:throws :state]})
+(Operation expression-relations
+  "The names of the relations a regular-relation expression is made of."
+  {:signature [:=> [:cat :any] [:set :string]]})
+
+(Operation relations-named
+  "The names of the relations a body's clauses read, at any depth: called, stepped through or read as a
+   slot."
+  {:signature [:=> [:cat :any] [:set :string]]
+   :delegates [expression-relations]})
+
 (Operation pin-clause
   "The datalog clause binding a var to the instances of a sort — the ONE answer to how a sort is
    pinned, which the query compiler's (is …) lowering and the law engine's scope clause ask rather
@@ -81,6 +91,6 @@
   "The defstructure grammar — the registry + value-construction + laws → violations over the graph."
   {:child [vocab-rules vocabulary-generation structure-by-tag declaration-of value-literal->iv scalar-slot? all-structures
            all-corresponds correspond-by-pair pairing-relation
-           laws-of pin-clause rule-name
+           laws-of expression-relations relations-named pin-clause rule-name
            Violation Form                         ; check-output SHAPE (cozo-law produces it) + the print-dual code-form (projections produce it)
            Rule]})                                ; the rules-output type

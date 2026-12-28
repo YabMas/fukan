@@ -61,6 +61,7 @@
    `:laws-undecided`."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [fukan.canvas.core.structure :as s]
             [fukan.cozo.db :as db]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
@@ -134,14 +135,6 @@
 
 ;; ── the rules a computed claim is answered by ─────────────────────────────────
 
-(defn- names-in
-  "Every relation `form` could name: its symbols and keywords by short name, a closure (`r+`) as the
-   relation it closes."
-  [form]
-  (into #{} (comp (filter #(or (symbol? %) (keyword? %)))
-                  (map #(str/replace (name %) #"(?<=.)\+$" "")))
-        (tree-seq coll? seq form)))
-
 (defn- rules-answering
   "`{claim-eid #{eid}}` — for each computed claim of `computed`, the relations its answer rests on:
    every rule feeding `fabric-computed-holds` or `fabric-computed-fails` that answers it now, and
@@ -167,9 +160,9 @@
           over  (memoize (fn [n]
                            (into (or (feeds n) #{})
                                  (filter eids)
-                                 (cond (rule n)            (names-in (:bodies (rule n)))
+                                 (cond (rule n)            (s/relations-named (mapcat identity (:bodies (rule n))))
                                        (= ":sub" (incl n)) nil
-                                       :else               (names-in (expr n))))))
+                                       :else               (s/expression-relations (expr n))))))
           rests (memoize (fn [n]
                            (loop [seen #{n} todo [n]]
                              (if-let [r (peek todo)]

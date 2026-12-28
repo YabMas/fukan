@@ -147,7 +147,8 @@ No vocabulary hands an evaluator a spelling of its own. What a condition compute
 the language, with a meaning, cases and both evaluators' answer to it (a text's `prefixes`, the
 matches of a pattern in it, `re-seq`); everything else a vocabulary means it says in the language,
 as a relation. How a rule that makes rows is kept cheap is the store's to know, for any such rule. A
-rule that calls itself computes nothing, so no derivation is endless.
+rule that calls itself computes nothing, so no derivation is endless. What a rule reads is asked of
+the language too (`structure/relations-named`), never of its raw form.
 
 ## 4. Contracts live on elements
 
