@@ -1,9 +1,10 @@
 (ns canvas.architecture.cozo.query
   "Self-spec: `fukan.cozo.query` — the general datalog→CozoScript query compiler + entity
    accessor: the engine's read interface (the `d/q` + `d/entity` replacement at cut-over). Its
-   callers hand it datalog as data and name no CozoScript; the CozoScript is this module's. It owns
-   the clause/rule compiler (datom / not / not-join / or-join /
-   predicates / rule-calls + the vocab-rule index and reachability closure); the law engine
+   callers hand it datalog as data and name no CozoScript; the CozoScript is this module's. What a
+   clause may say and means is Lexicon's (`lexicon.condition`), which reads every where and rule into
+   its normal form; this module compiles that form, and owns the vocab-rule index and the
+   reachability closure; the law engine
    and the ported readers build on it. `q` compiles each clause to DIRECT stored-relation
    access (never a view — a view is materialized and a materialized relation has no key), so
    eids come back as native handles; `entity` resolves an eid to its typed attribute map."
@@ -18,8 +19,8 @@
   "The Cozo query primitive — compile a datalog query/where to CozoScript and run it; resolve
    an eid to its attributes. The clause/rule compiler the law engine and readers share."
   (Kind Clause "A datalog clause — a where/rule fragment the compiler lowers. Owned here (the datalog primitive); consumers adopt this one Kind.")
-  (Operation register-predicate-port! "Register a vocab fn-predicate's CozoScript port (sym, builder, synthetic rule defs) into the compiler's atom-backed registry. Vocab calls this at load (the typing-plug-point pattern)."
-    {:signature [:=> [:catn [:sym :symbol] [:builder :any] [:synthetic :map]] :nil]
+  (Operation register-predicate-port! "Register a vocab fn-predicate's CozoScript port (sym, what it takes, builder, synthetic rule defs) into the compiler's atom-backed registry. Vocab calls this at load (the typing-plug-point pattern)."
+    {:signature [:=> [:catn [:sym :symbol] [:takes [:vector :keyword]] [:builder :any] [:synthetic :map]] :nil]
      :performs  [:state]})
   (Operation register-rule! "Register a rule the datalog cannot state, one that computes a value (sym, params, CozoScript lines), into the compiler's atom-backed registry; a clause calls it as any relation."
     {:signature [:=> [:catn [:sym :symbol] [:params [:vector :symbol]] [:lines [:vector :string]]] :nil]
@@ -34,7 +35,7 @@
     {:signature [:=> [:cat] :any]
      :performs  [:throws :state]                   ; reads vocab registries; may reject unsupported forms
      :delegates [compiled-generation kstructure/vocab-rules]})
-  (Operation compile-body "Compile where-clauses + caller rules + outer-scope vars (find vars / law offenders — they count toward inline-measure grouping inference) → [rule-lines body-str], emitting the reachable vocab rules. A PURE compiler (content-named helpers, threaded wildcard counter, lifted-measure aux rules)."
+  (Operation compile-body "Compile where-clauses + caller rules + outer-scope vars (find vars / law offenders, which the where must bind) → [rule-lines body-str], emitting the reachable vocab rules. A PURE compiler (content-named helpers, threaded wildcard counter)."
     {:signature [:=> [:catn [:where :any] [:rules :any] [:index :any] [:outer-vars :any]] :any]
      :performs  [:throws]
      :delegates [kstructure/pin-clause kstructure/rule-name]})
@@ -42,7 +43,7 @@
     {:signature [:=> [:catn [:cdb db/CozoDb]] :any]
      :performs  [:throws :state]
      :delegates [db/q db/snapshot-id db/cached]})
-  (Operation q "Run a datalog query over a Cozo db like d/q — relation/collection finds, an :in of $ + optional % (rules) + scalar params. Eids come back as native handles. A query the engine refuses is thrown as a sentence — plain text naming the engine's error code and, where the refusal is about one, the clause — never as the engine's terminal-formatted diagnostic."
+  (Operation q "Run a datalog query over a Cozo db like d/q — relation/collection finds, an :in of $ + optional % (rules) + scalar params. Eids come back as native handles. A query that is no condition, or asks what the store does not evaluate, is refused in the condition language's words, naming the clause as it was written; what the engine itself refuses is a plain sentence with its code, never its terminal-formatted diagnostic."
     {:signature [:=> [:catn [:query :any] [:db db/CozoDb] [:inputs [:* :any]]] :any]
      :performs  [:throws :state]
      :delegates [compile-body vocab-index buckets-of db/q]})

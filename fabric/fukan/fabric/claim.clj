@@ -53,7 +53,7 @@
   "\\[[a-z][a-z0-9!?*-]*[a-z0-9!?*]\\]")
 
 ;; `(fabric-bracket-cite ?s)` in a law: whether the text `?s` holds a citation in brackets
-(cq/register-predicate-port! 'fabric-bracket-cite
+(cq/register-predicate-port! 'fabric-bracket-cite [:text]
                              (fn [[s]] [(str "regex_matches(" s ", '" (str/replace bracket-cite "\\" "\\\\") "')") #{}])
                              {})
 

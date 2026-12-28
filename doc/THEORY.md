@@ -94,7 +94,7 @@ them. This table is the frame's contract with the codebase.
 | `(sub G)` sort inclusion | the unary analogue of `(:sub R)`: this sort contributes its members to the open kind predicate `G`, which is therefore extensible without editing `G` |
 | `(eq φ)` sort definition | the unary analogue of `(:eq E)`: membership defined by `φ`, conjoined with the members its genus already admits; the sort stores no tag and interns no constructor |
 | inline path `E` | the deliberately small regular-path surface fragment; compound recursion graduates to a named `defrelation` |
-| `measure` | stratified aggregation, lowered to an auxiliary rule head |
+| a counting head `[?m (count ?x)]` | stratified aggregation: a derived relation with one row per group |
 | `correspond` | a **bridge presentation** over design and fact vocabularies: two typed queries and a realization map, lowering to definitional pairing and `realized-*` rules; constraints are ordinary laws authored over those rules, riding the codomain structures |
 | grammar reflection | reification of the normalized presentation as facts in a meta-vocabulary |
 | Lens / Projection | queries and readback over the closure; they add no new model semantics |

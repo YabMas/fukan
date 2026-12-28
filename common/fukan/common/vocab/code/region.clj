@@ -146,7 +146,7 @@
 ;; retires any compiled rule index built before it. Each argument arrives already compiled to a
 ;; CozoScript term, so a builder only splices.
 (cq/register-predicate-port!
-  `segment-prefix?
+  `segment-prefix? [:text :text]
   (fn [[n p]]
     [(str "if(ends_with(" p ", '.'), starts_with(" n ", " p "), "
           "or(" n " == " p ", starts_with(" n ", concat(" p ", '.'))))")
@@ -154,7 +154,7 @@
   {})
 
 (cq/register-predicate-port!
-  `longer?
+  `longer? [:text :text]
   (fn [[a b]] [(str "length(" a ") > length(" b ")") #{}])
   {})
 

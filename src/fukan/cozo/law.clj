@@ -18,7 +18,8 @@
             [fukan.canvas.core.structure :as structure]
             [fukan.canvas.core.typing :as typing]
             [fukan.cozo.db :as db]
-            [fukan.cozo.query :as query]))
+            [fukan.cozo.query :as query]
+            [lexicon.condition :as condition]))
 
 (defn- scope-tag
   "The structure tag a free law's first offender var is scoped to, or nil when nothing is to be
@@ -66,17 +67,12 @@
    `[(typing/value-valid? <target> ?v) ?ok]` clause (malli, not CozoScript-expressible) —
    return `{:tag :val-attr :target}`; else nil."
   [{:keys [where]}]
-  (when-let [vv (some #(when (and (vector? %) (= 2 (count %)) (seq? (first %))
-                                  (= 'fukan.canvas.core.typing/value-valid? (ffirst %)))
-                         (first %))
-                      where)]
-    (let [vvar (nth vv 2)]
-      {:target (second vv)
-       :val-attr (some #(when (and (vector? %) (= 3 (count %)) (keyword? (nth % 1))
-                                   (= vvar (nth % 2))) (nth % 1))
-                       where)
-       :tag (some #(when (and (vector? %) (= 3 (count %)) (= :structure/of (nth % 1))) (nth % 2))
-                  where)})))
+  (let [{values :value patterns :pattern} (group-by condition/form where)]
+    (when-let [[_ target v] (some (fn [[call]] (when (= 'fukan.canvas.core.typing/value-valid? (first call)) call))
+                                  values)]
+      {:target   target
+       :val-attr (some (fn [[_ a x]] (when (= v x) a)) patterns)
+       :tag      (some (fn [[_ a x]] (when (= :structure/of a) x)) patterns)})))
 
 (defn- value-offenders
   "Run a type-check law as the hybrid: query each typed bucket for the instances of `tag`

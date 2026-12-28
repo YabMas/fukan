@@ -28,7 +28,9 @@
             [fukan.canvas.core.rules :as rules]
             ;; the node substrate this grammar sits on (the InstanceValue the macro emits,
             ;; node identity, the empty db) lives one layer down
-            [fukan.canvas.core.substrate :as sub :refer [->InstanceValue]]))
+            [fukan.canvas.core.substrate :as sub :refer [->InstanceValue]]
+            ;; the language a law's and a rule's clauses are written in: the one place a clause is read
+            [lexicon.condition :as condition]))
 
 ;; ── value-slot classification ─────────────────────────────────────────────────
 ;; A slot is a VALUE slot when its target is a TYPE FORM — a scalar keyword or a
@@ -424,7 +426,7 @@
      zero-or-more (includes the zero-hop case), `:?` zero-or-one; both fuse the path's remainder
      into their or-join. (The old suffix-segment vectors `[:r :s* :t+]` are retired.)
 
-   Expansion is top-level only, matching the existing `(via …)` behavior."
+   Expansion is top-level only."
   [clauses]
   (vec
    (apply concat
@@ -438,7 +440,7 @@
                  (let [counter (atom 0)
                        fresh (fn []
                                (symbol (str "?_path" i "_" (swap! counter inc))))]
-                   (path-clauses* from (path-steps expr) to fresh)))
+                   (condition/made-from clause (path-clauses* from (path-steps expr) to fresh))))
                [clause]))
            clauses))))
 
@@ -1160,7 +1162,7 @@
    same-ns registered tag (derived sorts intern no var); a keyword passes through
    (validated at compile). Anything else — or an unresolvable symbol — throws, naming the sort."
   [c]
-  (if-not (and (seq? c) (= 'is (first c)))
+  (if-not (= :is (condition/form c))
     c
     (let [[_ v target] c]
       (when-not (= 3 (count c))
@@ -1181,21 +1183,10 @@
                              " keyword: " (pr-str c)) {:clause c}))))))
 
 (defn- resolve-sorts
-  "Walk `clauses` — into not / not-join / or-join / and / measure containers — resolving every
-   `(is ?v Sort)` sort symbol to its qualified tag (`resolve-is-clause`)."
+  "`clauses`, those inside another too, with every `(is ?v Sort)` sort symbol resolved to its
+   qualified tag (`resolve-is-clause`)."
   [clauses]
-  (mapv (fn [c]
-          (let [c (resolve-is-clause c)]
-            (if-not (seq? c)
-              c
-              (let [[h & args] c]
-                (cond
-                  ('#{not and} h)          (apply list h (resolve-sorts (vec args)))
-                  ('#{not-join or-join} h) (apply list h (first args) (resolve-sorts (vec (rest args))))
-                  (= 'measure h)           (apply list h (first args) (second args)
-                                                  (resolve-sorts (vec (drop 2 args))))
-                  :else c)))))
-        clauses))
+  (condition/rewrite resolve-is-clause clauses))
 
 ;; ── the essential correspondence: two queries + a realization map ─────────────
 ;; `(correspond [Design ?d Fact ?f] match-body {rel → E})` — the WHOLE bridge declaration.

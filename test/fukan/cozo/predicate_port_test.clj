@@ -39,16 +39,16 @@
             a portless rule silently dropping would be a false-green hazard (e.g. a corresponds
             bridge whose port was never registered would silently lose its twin disjunct)"
     (let [db (build/maps->cozo [{:entity/id "n" :structure/of :x/T :entity/name "n"}] [])]
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"unsupported predicate"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-ported"
                             (cq/q '[:find ?a :in $ %
                                     :where (ghost ?a ?b)]
                                   db
                                   '[[(ghost ?a ?b) [?a :entity/name ?an] [?b :entity/name ?bn]
                                      [(no.such.ns/not-ported ?an ?bn)]]])))
       ;; discriminating variant: query whose :where does NOT call the ghost rule but
-      ;; the ruleset still contains it — the whole ruleset is compiled eagerly, so an
+      ;; the ruleset still contains it — the whole ruleset is read, so an
       ;; unported predicate in an unused rule still explodes (no silent skip)
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"unsupported predicate"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no function is named no.such.ns/not-ported"
                             (cq/q '[:find ?a :in $ %
                                     :where [?a :entity/name "n"]]
                                   db

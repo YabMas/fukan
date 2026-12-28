@@ -136,8 +136,12 @@ structure: §10 says how the one maps onto the other.
 
 There is one specification of what a condition means, owned by the language, and several
 evaluators tested against it: fukan over its graph store (laws over design and code) and verdict
-in memory (a domain's world as it steps). Lexicon declares conditions and never evaluates them (its
-principle 7). What a clause means is still each evaluator's to say; the one specification is step 6's.
+in memory (a domain's world as it steps). Lexicon defines conditions and never evaluates them (its
+principle 7): `lexicon.condition` holds the forms, their meaning, and the reader that checks a
+condition and puts it in normal form; `lexicon.condition-cases` holds the cases that say what it
+means. Both evaluators evaluate that normal form and parse nothing themselves. Each lists what it
+does not evaluate (`fukan.cozo.query/gaps`, `verdict.query/gaps`) and refuses it by name, and both
+are held to the shared cases and to each other over conditions drawn at random.
 
 ## 4. Contracts live on elements
 
@@ -300,8 +304,8 @@ language.
      two halves apart.
    - *`Claim` and the prefix groupings* (`fukan.common.vocab.code.region`, and `Band` and `Part`
      through it) hand the engine its own spelling of a predicate or a rule. That is step 6's.
-6. **One condition language, and verdict as a core evaluator.** One specification, with fukan's
-   graph evaluation and verdict tested against it. `:enacts` becomes `Realizes`. nido's
+6. **One condition language, and verdict as a core evaluator.** The language is done (§3): one
+   definition in Lexicon, and both evaluators on its normal form. What is left: `:enacts` becomes `Realizes`. nido's
    domain-model run reports evaluations into the fabric. The evaluator owns the spelling of the
    predicates and the rule `Claim`, `Region`, `Band` and `Part` hand it today (step 5).
    `:lexicon/requirements` is renamed (§4), `:lexicon/guards` proposed, both keys read until nido has

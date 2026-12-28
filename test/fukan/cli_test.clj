@@ -229,9 +229,9 @@
       (is (= 2 code))
       (is (re-find #"rejected.*chld" error))))
   (testing "a selection the engine refuses, in a sentence about the clause"
-    (let [{:keys [code error]} (#'cli/run ["view" "--nest" "child" "--select" "[(or (Subsystem ?n) (Module ?n))]"])]
+    (let [{:keys [code error]} (#'cli/run ["view" "--nest" "child" "--select" "[(or (Subsystem ?n) (Modul ?n))]"])]
       (is (= 2 code))
-      (is (re-find #"unanswerable.*\(or \(Subsystem \?n\) \(Module \?n\)\).*or-join" error))
+      (is (re-find #"unanswerable.*no rule is named Modul, in \(Modul \?n\)" error))
       (is (not (re-find #"\u001b" error)))))
   (testing "a view flag given with no value reaches the explorer's parse and is refused there,
             never dropped into an answer the caller did not ask for"

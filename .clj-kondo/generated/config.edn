@@ -200,15 +200,15 @@
    fukan.common.vocab.patterns.fulfilment/Fulfilment hooks.fukan.structure/instance
    fukan.common.vocab.patterns.plug-point/PlugPoint hooks.fukan.structure/instance
    fukan.common.vocab.role/Role hooks.fukan.structure/instance
+   fukan.cozo.condition-cases-test/CcBox hooks.fukan.structure/instance
+   fukan.cozo.condition-cases-test/CcGift hooks.fukan.structure/instance
+   fukan.cozo.condition-cases-test/CcItem hooks.fukan.structure/instance
    fukan.cozo.digest-test/Hearsay hooks.fukan.structure/instance
    fukan.cozo.digest-test/Part hooks.fukan.structure/instance
    fukan.cozo.digest-test/Saying hooks.fukan.structure/instance
    fukan.cozo.digest-test/Shelf hooks.fukan.structure/instance
    fukan.cozo.entity-test/EThing hooks.fukan.structure/instance
    fukan.cozo.law-test/MemoThing hooks.fukan.structure/instance
-   fukan.cozo.measure-test/MtCrate hooks.fukan.structure/instance
-   fukan.cozo.measure-test/MtThing hooks.fukan.structure/instance
-   fukan.cozo.refusal-paths-test/RpThing hooks.fukan.structure/instance
    fukan.cozo.refusal-test/RfOther hooks.fukan.structure/instance
    fukan.cozo.refusal-test/RfThing hooks.fukan.structure/instance
    fukan.cozo.vocab-index-test/VIThing hooks.fukan.structure/instance

@@ -185,9 +185,10 @@
                                             [(within ?r ?anc) [?r :val/self ?anc]]
                                             [(dd ?fr ?tr)
                                              (within ?fr ?fa) (within ?tr ?ta)
-                                             [?e :rel/from ?fa] [?e :rel/to ?ta] [?e :rel/kind :may-depend]]]
+                                             [?e :rel/from ?fa] [?e :rel/to ?ta] [?e :rel/kind :may-depend]]
+                                            [(dd ?fr ?tr) [?fr :val/self ?tr]]]
                                           (cq/vocab-index) '[?fr ?tr])))
-          ^String rule (first (filter #(re-find #"^r_dd\[" %) lines))]
+          ^String rule (first (filter #(re-find #"^r_dd\[.*may-depend" %) lines))]
       (is rule "precondition: `dd` is emitted as a rule")
       (is (< (.indexOf rule "r_within[fr, fa]") (.indexOf rule "'rel/from', fa]") (.indexOf rule "r_within[tr, ta]"))
           (str "the hop joining the two ends must run BETWEEN them; got: " rule)))))
