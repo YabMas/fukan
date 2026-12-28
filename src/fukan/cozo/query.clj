@@ -49,7 +49,7 @@
     (keyword? v) (str \' (subs (str v) 1) \')
     (boolean? v) (str v)
     (integer? v) (str v)
-    :else        (str \' v \')))
+    :else        (str \' (str/escape (str v) {\\ "\\\\", \' "\\'"}) \')))
 (defn- cterm "a datalog term → its CozoScript form (var → name, literal → quoted)"
   [t] (if (dvar? t) (cvar t) (clit t)))
 (defn- attr "​:rel/from → rel/from" [kw] (subs (str kw) 1))
@@ -147,62 +147,6 @@
          (map #(str hn "[e, v] := *" % "[e, '" a "', v]") bs)
          #{}]))))
 
-;; ── synthetic rules: cozo ports of Clojure fn-predicates ──────────────────────
-;; A `[(pred ?a ?b)]` clause whose `pred` is a Clojure fn (not a datalog rule) can't be a
-;; CozoScript filter when one arg is otherwise unbound — Cozo requires every helper-rule
-;; head var range-restricted. So such a predicate is ported as a GENERATING rule (both
-;; sides produced, then filtered), merged into the vocab index and pulled by the closure.
-(def ^{:private true :fukan/state "the predicate ports' rules: part of the vocabulary, registered not derived"} synthetic-rules
-  "rule-name → {:lines :refs} CozoScript defs that registered predicate-ports reference (seeded into
-   the index). Vocab-contributed via `register-predicate-port!` — the kernel seeds none."
-  (atom {}))
-
-(def ^{:private true :fukan/state "the port generation: half of what the vocabulary scope keys on"} port-generation
-  "Bumped by every predicate-port registration — the engine's half of the key `vocab-index` caches
-   under (the kernel's half is `structure/vocabulary-generation`)."
-  (atom 0))
-
-(defn ^{:malli/schema [:=> [:cat] [:vector :int]]}
-  compiled-generation
-  "What the compiled world is made of: the kernel's vocabulary generation and the engine's port
-   generation. Anything derived from the rules — the compiled index here, the law results in
-   `cozo/law` — keys its memo on this, so there is ONE answer to `has the vocabulary moved` and
-   two caches cannot disagree about it."
-  []
-  [(structure/vocabulary-generation) @port-generation])
-
-(def ^{:private true :fukan/state "the predicate-port registry: part of the vocabulary"} predicate-registry
-  "Predicate symbol → `{:takes :build}`: what it takes, as `lexicon.condition/functions` says it, and
-   its builder `(arg-terms) → [cozo-fragment refs]`. Vocab registers its own via
-   `register-predicate-port!`; what the language itself has is compiled by `compile-predicate`."
-  (atom {}))
-
-(defn ^{:malli/schema [:=> [:cat :symbol [:vector :keyword] :any :map] :nil]}
-  register-predicate-port!
-  "Register a vocab fn-predicate's CozoScript port: `sym` (the fn symbol used in datalog), `takes`
-   (a domain per argument, as `lexicon.condition/functions` spells one), `builder` ((arg-terms) →
-   [fragment refs]), and `synthetic` ({rule-name → {:lines :refs}}) defining the rules `builder`
-   references. Vocab calls this at load (the typing-plug-point pattern); a condition may then test
-   `sym`, and the compiler emits `synthetic`'s rules on demand. Returns nil."
-  [sym takes builder synthetic]
-  (swap! predicate-registry assoc sym {:takes takes :build builder})
-  (swap! synthetic-rules merge synthetic)
-  ;; the compiled index is seeded from `synthetic-rules`, so a port arriving after one was built
-  ;; must retire it — the engine's own half of the vocabulary generation
-  (swap! port-generation inc)
-  nil)
-
-(defn ^{:malli/schema [:=> [:cat :symbol [:vector :symbol] [:vector :string]] :nil]}
-  register-rule!
-  "Register a rule the datalog cannot state because it COMPUTES a value rather than testing one, as
-   the CozoScript `lines` that define it — helper rules, and `r_<sym>` itself. A clause then calls
-   `(sym …)` as it does any relation, and `hold!` can store it. `params` are its columns in key
-   order: lead with what a caller has bound. Vocab calls this at load. Returns nil."
-  [sym params lines]
-  (swap! synthetic-rules assoc (rname sym) {:lines lines :refs #{} :sym sym :arity (count params)})
-  (swap! port-generation inc)
-  nil)
-
 ;; ── name-match: a configured predicate for ordinary Datalog carriers ──────────
 ;; A vocabulary may use `(name-match :strategy ?design-name ?fact-name)` in a named carrier
 ;; `defrelation`. The compiler lowers it to an inline CozoScript filter per this closed table.
@@ -224,46 +168,65 @@
    stored relations' native leaves. Cozo itself refuses to order two values of unlike types."
   {'= "==" 'not= "!=" '< "<" '> ">" '<= "<=" '>= ">="})
 
+(defn- each?
+  "Whether the computed value `c` takes each of what its function answers, `[?x ...]`."
+  [c]
+  (let [out (second c)] (and (vector? out) (= '... (peek out)))))
+
+(def ^:private values
+  "The functions the store computes, name → (arguments) → the CozoScript expression of the answer. The
+   store holds no collection, so `count` is told of one only where it is written out or handed in."
+  {'count (fn [[x]] (if (or (nil? x) (coll? x)) (str (count x)) (str "length(" (cterm x) ")")))
+   'str   (fn [xs] (str "concat(" (str/join ", " (cons "''" (map #(str "to_string(" (cterm %) ")") (remove nil? xs)))) ")"))})
+
+(def ^:private rows-of
+  "The functions that answer several values, name → (compiled arguments, the variable each is bound to, a
+   name no other clause has) → the CozoScript that finds them."
+  {'re-seq   (fn [[pattern s] out _] (str out " in regex_extract(" s ", " pattern ")"))
+   ;; one character more than the text has, so that there is a last one to stop before
+   'prefixes (fn [[s separator] out own]
+               (str own "c = chars(concat(" s ", ' ')), " own "n in int_range(0, length(" own "c)), "
+                    out " = from_substrings(slice(" own "c, 0, " own "n)), "
+                    "or(" out " == " s ", starts_with(" s ", concat(" out ", " separator ")))"))})
+
 (def gaps
   "What of the condition language is not asked of the store, `{feature why}` (`condition/asks`)."
-  (into {:each              "the store computes no value within a condition"
-         :parts             "the store computes no value within a condition"
+  (into {:each              (fn [c] (when-not (rows-of (ffirst c)) "the store holds no collection to take apart"))
+         :parts             "the store holds no tuple to take apart"
          :set-in-a-variable "a set is written out where it is tested; the store holds none"
          :recursion-given   "the store derives a rule on its own, so one that rests on itself has to bind each parameter"
          :none-at-all       "nothing beside it binds a variable of it, so it would deny the whole model"
          :entity-by-id      (fn [[e]] (when-not (integer? e)
                                         "a node is a handle the query found or was given, found by its id with [?e :entity/id id]"))}
         (for [[f {:keys [answers]}] condition/functions
-              :when (not (or (operators f) ('#{contains? starts-with?} f)))]
-          [[:function f] (if (= :value answers)
-                           "the store computes no value within a condition"
-                           (str "the store has no test " f))])))
+              :when (not (or (operators f) (values f) ('#{contains? starts-with?} f)))]
+          [[:function f] (cond (rows-of f)        (fn [c] (when-not (each? c) "the store holds no collection: take each of its answers, [?x ...]"))
+                               (= :value answers) (str "the store does not compute " f)
+                               :else              (str "the store has no test " f))])))
 
 (defn- compile-predicate
-  "A `(pred args…)` predicate (the content of a `[(…)]` clause) → `[cozo-fragment refs]`. A
-   comparison is a built-in infix filter; `(contains? #{…} ?v)` is set membership; a registered
-   fn-predicate is emitted via its builder (which may name a synthetic generating rule in `refs`)."
+  "A `(pred args…)` predicate (the content of a `[(…)]` clause) → its CozoScript. A
+   comparison is a built-in infix filter; `(contains? #{…} ?v)` is set membership."
   [[op & args]]
   (cond
     ;; what is handed in may be nothing, which no order holds of
-    (and ('#{< > <= >=} op) (some nil? args)) ["false" #{}]
+    (and ('#{< > <= >=} op) (some nil? args)) "false"
     (operators op)
     (let [said (str (cterm (first args)) " " (operators op) " " (cterm (second args)))]
       ;; ordered against a literal, Cozo reads the matching stretch of the `(a, v)` index, where a value
       ;; of an unlike type is passed over in silence; as an expression it is met, and refused
-      [(if (or ('#{= not=} op) (every? dvar? args)) said (str "if(" said ", true, false)")) #{}])
+      (if (or ('#{= not=} op) (every? dvar? args)) said (str "if(" said ", true, false)")))
     ;; (contains? #{a b …} ?v) — set membership → an or of equalities (the set is a LITERAL, not a term)
     (= 'contains? op)
-    [(str "or(" (str/join ", " (map #(str (cterm (second args)) " == " (clit %)) (first args))) ")") #{}]
+    (str "or(" (str/join ", " (map #(str (cterm (second args)) " == " (clit %)) (first args))) ")")
     (= 'starts-with? op)
-    [(str "starts_with(" (cterm (first args)) ", " (cterm (second args)) ")") #{}]
+    (str "starts_with(" (cterm (first args)) ", " (cterm (second args)) ")")
     ;; (name-match :strategy ?a ?b) — a declarative correspondence bridge → an inline match filter on
     ;; the two bound names (the strategy keyword is a LITERAL selector, not a term)
     (= 'name-match op)
     (if-let [f (name-match-strategies (first args))]
-      [(f (cterm (second args)) (cterm (nth args 2))) #{}]
-      (throw (ex-info (str "unknown name-match strategy: " (pr-str (first args))) {:strategy (first args)})))
-    :else ((:build (@predicate-registry op)) (mapv cterm args))))
+      (f (cterm (second args)) (cterm (nth args 2)))
+      (throw (ex-info (str "unknown name-match strategy: " (pr-str (first args))) {:strategy (first args)})))))
 
 (defn- helper-name
   "A unique-within-program name for a `not-join`/`or-join` helper rule, derived from the clause's
@@ -271,6 +234,23 @@
    one helper (correct — the program de-dupes rule lines). `prefix` keeps `nj_`/`oj_` apart."
   [prefix c]
   (str prefix (Long/toString (Math/abs (long (hash c))) 36)))
+
+(defn- compile-value
+  "A computed value `[(f args…) out]` → its CozoScript. Bound already, or written out, `out` is compared
+   with the answer; `[?x ...]` takes each of several. An `out` the value is computed from is compared
+   too: bound by the answer, neither could be reached before the other."
+  [[[f & args] out :as c]]
+  (let [own   (helper-name "v" c)
+        to    (if (each? c) (first out) out)
+        from? (some #{to} args)
+        v     (if (and (dvar? to) (not from?)) (cvar to) (str own "o"))]
+    (str (when-not (dvar? to) (str v " = " (clit to) ", "))
+         (cond
+           (values f)       (str v " = " ((values f) args))
+           ;; of nothing there is no answer
+           (some nil? args) (str v " = '', false")
+           :else            ((rows-of f) (mapv cterm args) v own))
+         (when from? (str ", " v " == " (cvar to))))))
 
 (defn- chead
   "A rule-HEAD term → CozoScript: a plain var (`?k` → `k`, a group key) or a count
@@ -294,6 +274,20 @@
     false))
 
 (defn- negation? [c] (contains? #{:not :not-join} (condition/form c)))
+
+(defn- needed
+  "The variables that have to be bound before `c` is reached: those of a test and of a negation, and what
+   a computed value is computed from."
+  [c]
+  (case (condition/form c)
+    (:test :not :not-join) (condition/variables [c])
+    :value                 (filter dvar? (rest (first c)))
+    ()))
+
+(defn- makes-rows?
+  "Whether a rule of the condition `body` makes rows by computing several values from one."
+  [body]
+  (boolean (some #(and (= :value (condition/form %)) (each? %)) body)))
 
 (defn- bound-by
   "The vars `c` leaves BOUND for the clauses after it — none, for a negation."
@@ -333,7 +327,8 @@
   [c]
   (case (condition/form c)
     :pattern (compile-datom c)
-    :test    (let [[frag refs] (compile-predicate (first c))] [frag nil refs])
+    :test    [(compile-predicate (first c)) nil #{}]
+    :value   [(compile-value c) nil #{}]
     :not     (update (compile-clause (second c)) 0 #(str "not " %))
     :not-join (update (compile-helper (helper-name "nj_" c) (second c) (condition/scopes c)) 0 #(str "not " %))
     :or-join (compile-helper (helper-name "oj_" c) (second c) (condition/scopes c))
@@ -442,8 +437,8 @@
   inline-index
   "The vocab rules that are INLINABLE — `rule-name → {:params :body}`. A rule qualifies when it
    has exactly ONE definition (a multi-bodied head is a union or a recursion, which must
-   materialize), its head args are distinct plain vars (no aggregate heads), and its body does not
-   FILTER on a var the head hides. Purely a datalog-level analysis of the rule forms, so it needs
+   materialize), its head args are distinct plain vars (no aggregate heads), and its body neither
+   makes rows (`makes-rows?`) nor FILTERS on a var the head hides. Purely a datalog-level analysis of the rule forms, so it needs
    no compilation and can be built before the compiled index.
 
    ⚠ THAT LAST CLAUSE IS THE COMPANION TO THE INVARIANT ABOVE, one level up: that one says how to
@@ -462,6 +457,7 @@
                  :let  [[head & body] (first defs)
                         args (vec (rest head))]
                  :when (and (seq args) (every? dvar? args) (apply distinct? args)
+                            (not (makes-rows? body))
                             (not (filtered-generator? args body)))]
              [nm {:params args :body (vec body)}])))
 
@@ -507,10 +503,10 @@
    business but its helper's.
 
    It is NOT safe for a PREDICATE. That analysis covers relational atoms; a predicate compiles
-   to an expression — a comparison, or a registered predicate port's function call — and a
-   function call evaluated before its argument is bound fails outright (`starts_with(n, p)`
-   ahead of what binds `p`: \"'starts_with' requires strings or bytes\"). A predicate is
-   therefore held back until every var it mentions is bound, falling back to written order when
+   to an expression, and one evaluated before its argument is bound fails outright
+   (`starts_with(n, p)` ahead of what binds `p`: \"'starts_with' requires strings or bytes\"); so
+   does a computed value. Either is therefore held back until every var it is of is bound (`needed`),
+   falling back to written order when
    no such clause remains (a predicate over vars an OUTER clause binds later can only go last).
 
    `assumed` names vars to ORDER against without treating them as bound — the head vars of a rule
@@ -542,9 +538,7 @@
    (loop [pending (vec clauses), bound bound, out []]
      (if (empty? pending)
        out
-       (let [ready? (fn [i] (let [c (pending i)]
-                              (or (not (or (= :test (condition/form c)) (negation? c)))
-                                  (every? bound (condition/variables [c])))))
+       (let [ready? (fn [i] (every? bound (needed (pending i))))
              scored (into bound assumed)
              score  (fn [i] (let [c (pending i), vs (condition/variables [c])]
                               [(count (filter scored vs))
@@ -596,20 +590,30 @@
    Orienting is the whole transform; HOISTING the call is not the answer and was measured to be
    the opposite of one. Cozo restricts a rule call by the caller's bindings, so moving a call to
    the front of its body removes the restriction: doing that globally took fukan's own 93 laws
-   from 0.87s to 236s."
+   from 0.87s to 236s.
+
+   ONE THAT MAKES ROWS (`makes-rows?`) IS DERIVED ONCE. The same restriction would compute its rows
+   again for each value a caller has bound: every name above every namespace, for each of 1,500
+   prefixes. Cozo never rewrites a rule that aggregates, so its rows go through one that counts, the
+   count read by nobody, and are looked up there."
   [[head & body] inl]
   (let [clauses (order-expansion (cond-> body inl (inline-clauses inl)) #{} (set (filter dvar? (rest head))))
-        [bodystr extra refs] (compile-clauses clauses)]
-    [(cons (str (rname (first head)) "[" (str/join ", " (map chead (rest head))) "] := " bodystr) extra)
+        [bodystr extra refs] (compile-clauses clauses)
+        nm      (rname (first head))
+        params  (map chead (rest head))
+        head-of (fn [nm params] (str nm "[" (str/join ", " params) "] := "))]
+    [(into (if (and (makes-rows? body) (seq params) (every? dvar? (rest head)))
+             [(str (head-of (str "once_" nm) (concat params [(str "count(" (first params) ")")])) bodystr)
+              (str (head-of nm params) "once_" nm "[" (str/join ", " (concat params ["_n"])) "]")]
+             [(str (head-of nm params) bodystr)])
+           extra)
      refs]))
 
 ;; ── the vocab-rule index + reachability closure ───────────────────────────────
-(defn- language
-  "What `lexicon.condition` reads a condition under here: the tests the kernel and the vocabulary have
-   beside the language's own, and the store's `gaps`."
-  []
-  {:functions (into {'name-match {:answers :test :takes [:any :any :any]}}
-                    (for [[sym {:keys [takes]}] @predicate-registry] [sym {:answers :test :takes takes}]))
+(def ^:private language
+  "What `lexicon.condition` reads a condition under here: the test the kernel has beside the language's
+   own, and the store's `gaps`."
+  {:functions {'name-match {:answers :test :takes [:any :any :any]}}
    :gaps gaps})
 
 ;; ── a rule stands alone ──────────────────────────────────────────────────────
@@ -632,24 +636,53 @@
                          [v (symbol (str "?_g" (subs (name v) 1)))]))]
     (mapv #(subst-form % again) found)))
 
-(defn- as-alternatives
-  "Call `c` of a rule that must be given a parameter, as an `or-join` of its definitions, whose own
-   variables are named for the call: one of them may call such a rule again."
+(defn- given-call?
+  "Whether `c` calls a rule that must be given a parameter."
   [rules c]
-  (let [args (filterv dvar? (distinct (rest c)))
-        own  (fn [v] (symbol (str (helper-name "?_c" c) "_" (subs (name v) 1))))]
-    (condition/made-from c
-      [(apply list 'or-join args
-              (for [{:keys [params body]} (:definitions (rules (first c)))
-                    :let [inner (remove (set params) (distinct (filter dvar? (mapcat condition/terms (condition/every-clause body)))))
-                          subst (merge (zipmap inner (map own inner)) (zipmap params (rest c)))]]
-                (list* 'and (map #(subst-form % subst) (dewild body)))))])))
+  (and (= :call (condition/form c)) (boolean (seq (:needs (rules (first c)))))))
+
+(defn- said-for
+  "What each definition of the rule that `c` calls says of its arguments, a definition's own variables
+   named for the call: it may call such a rule again."
+  [rules c]
+  (let [own (fn [v] (symbol (str (helper-name "?_c" c) "_" (subs (name v) 1))))]
+    (for [{:keys [params body]} (:definitions (rules (first c)))
+          :let [inner (remove (set params) (distinct (filter dvar? (mapcat condition/terms (condition/every-clause body)))))
+                subst (merge (zipmap inner (map own inner)) (zipmap params (rest c)))]]
+      (mapv #(subst-form % subst) (dewild body)))))
+
+(defn- as-alternatives
+  "Call `c` of a rule that must be given a parameter, as an `or-join` of its definitions."
+  [rules c]
+  (first (condition/made-from c
+           [(apply list 'or-join (filterv dvar? (distinct (rest c))) (map #(list* 'and %) (said-for rules c)))])))
+
+(defn- as-clauses
+  "Call `c` of a rule that must be given a parameter, as clauses beside its own: what the one definition
+   says, or an `or-join` of several."
+  [rules c]
+  (let [[one & more] (said-for rules c)]
+    (if more [(as-alternatives rules c)] (condition/made-from c one))))
 
 (defn- takes-given?
   "Whether `-join` `c` shares a variable that one of its conditions does not bind."
   [rules c]
   (and (#{:not-join :or-join} (condition/form c))
-       (some #(not-every? (condition/binds % rules) (second c)) (condition/scopes c))))
+       (some #(not-every? (condition/binds-alone % rules) (second c)) (condition/scopes c))))
+
+(defn- values-last
+  "`clauses` in the order written, but that where any computes a value, each comes only once what it
+   needs is bound, where another can bind it: Cozo binds a relation's variables whatever the order, and
+   not those of an expression."
+  [clauses]
+  (if (not-any? #(= :value (condition/form %)) (condition/every-clause clauses))
+    clauses
+    (loop [pending (vec clauses), bound #{}, out []]
+      (if (empty? pending)
+        out
+        (let [i (or (first (keep-indexed (fn [i c] (when (every? bound (needed c)) i)) pending)) 0)
+              c (pending i)]
+          (recur (into (subvec pending 0 i) (subvec pending (inc i))) (into bound (bound-by c)) (conj out c)))))))
 
 (defn- standing-alone
   "`clauses` (in normal form) with each `-join` inside holding what binds the variables it is given.
@@ -661,22 +694,22 @@
   ([rules clauses around]
    (reduce
     (fn [out c]
-      (let [c      (if (and (= :call (condition/form c)) (seq (:needs (rules (first c)))))
-                     (first (as-alternatives rules c))
-                     c)
-            before (into (vec around) out)]
-        (conj out
-              (condition/with-scopes c
-                (for [s (condition/scopes c)]
-                  (if (= :not (condition/form c))
-                    (standing-alone rules s before)
-                    (let [given (remove (condition/binds s rules) (second c))
-                          whole (into (binders rules before given (second c)) s)]
-                      (standing-alone rules
-                                      (if (some #(or (seq (:needs (rules (first %)))) (takes-given? rules %)) (condition/every-clause whole))
-                                        (:clauses (condition/check whole (assoc (language) :rules rules :find (second c))))
-                                        whole)))))))))
-    [] clauses)))
+      (let [before (into (vec around) out)]
+        (if (given-call? rules c)
+          (into out (standing-alone rules (as-clauses rules c) before))
+          (conj out
+                (condition/with-scopes c
+                  (for [s (condition/scopes c)]
+                    (if (= :not (condition/form c))
+                      ;; a `not` is of one clause
+                      (standing-alone rules (mapv #(if (given-call? rules %) (as-alternatives rules %) %) s) before)
+                      (let [given (remove (condition/binds-alone s rules) (second c))
+                            whole (into (binders rules before given (second c)) s)]
+                        (standing-alone rules
+                                        (if (some #(or (given-call? rules %) (takes-given? rules %)) (condition/every-clause whole))
+                                          (:clauses (condition/check whole (assoc language :rules rules :find (second c))))
+                                          whole))))))))))
+    [] (values-last clauses))))
 
 (defn- definitions
   "The rules `nms` of `rules` (`condition/check-rules`) in normal form, as `[(name ?a ..) clause ..]`,
@@ -698,12 +731,10 @@
    `condition/check-rules` answers them, and `:refused`, `{name exception}` for each with a
    definition that is no condition or asks for what the store does not answer."
   []
-  (db/cached vocabulary-cache (compiled-generation)
+  (db/cached vocabulary-cache (structure/vocabulary-generation)
     (fn []
-      (let [authored   (structure/vocab-rules)
-            registered (into {} (for [{:keys [sym arity]} (vals @synthetic-rules) :when sym]
-                                  [sym {:arity arity :needs #{} :definitions []}]))
-            {:keys [rules problems]} (condition/check-rules authored (assoc (language) :rules registered))]
+      (let [authored (structure/vocab-rules)
+            {:keys [rules problems]} (condition/check-rules authored language)]
         {:authored (set authored)
          :rules    rules
          :refused  (update-vals (group-by :rule problems)
@@ -718,7 +749,7 @@
         read  (fn [rules defs]
                 (if (empty? defs)
                   (or rules {})
-                  (let [read (condition/check-rules defs (assoc (language) :rules rules))]
+                  (let [read (condition/check-rules defs (assoc language :rules rules))]
                     (condition/refuse! (:problems read))
                     (:rules read))))
         given    (read rules extra)
@@ -753,7 +784,7 @@
   (let [{:keys [rules refused] :as read} (vocabulary)
         kept (definitions rules (remove refused (keys rules)))
         inl  (inline-index kept)]
-    (-> (reduce-kv (fn [idx nm e] (assoc idx (rname nm) {:refused e})) @synthetic-rules refused)
+    (-> (reduce-kv (fn [idx nm e] (assoc idx (rname nm) {:refused e})) {} refused)
         (compile-into kept inl)
         ;; carried on the index, all `compile-body` needs of the vocabulary; the keys
         ;; are keywords and rule names are strings, so neither can shadow a rule. `::rules` is the
@@ -775,17 +806,17 @@
   vocab-index
   "The compiled index of the always-injected vocab rules — `rule-name → {:lines [cozo-defs]
    :refs #{names it calls}}`, a rule's multiple definitions merged, one that cannot be asked holding
-   why (`:refused`), the synthetic predicate-port rules seeded in.
+   why (`:refused`).
 
    Under `with-held` the index is the one programs over those held relations compile against
    (`held-index`): every rule that had folded a held relation in reads its stored rows instead.
 
    Kept in the vocabulary scope (`vocab-index-cache`), keyed on the vocabulary generation and the
-   bucket map: registering a structure, a correspondence or a predicate port bumps the generation,
+   bucket map: registering a structure or a correspondence bumps the generation,
    and a db whose buckets differ compiles its own, so a stale index cannot be served — and a
    process holding a few models keeps an index for each rather than trading one for another."
   []
-  (held-index (db/cached vocab-index-cache [(compiled-generation) *attr-buckets*] compile-vocab-index)))
+  (held-index (db/cached vocab-index-cache [(structure/vocabulary-generation) *attr-buckets*] compile-vocab-index)))
 
 (def ^:dynamic *held*
   "rule-name → `{:rel :arity}` for the derived relations HELD on the db being queried: evaluated
@@ -892,7 +923,7 @@
    clause. `_` wildcards are expanded per scope."
   [where extra-rules index outer-vars]
   (let [{:keys [rules extra]} (read-rules (::vocabulary index) extra-rules where)
-        {:keys [clauses problems]} (condition/check where (assoc (language) :rules rules :find outer-vars))
+        {:keys [clauses problems]} (condition/check where (assoc language :rules rules :find outer-vars))
         _     (condition/refuse! problems)
         ;; Inlinability is decided over the rules IN SCOPE — the caller's own merged with the
         ;; vocab's. A name the caller ADDS a definition to then has two and stops being a view, so
@@ -1070,9 +1101,8 @@
   "rule symbol → the head arity every vocabulary definition of it shares, for every relation a
    hold can store: none with an aggregate head, which is no set of rows to hold."
   []
-  (db/cached arities-cache (compiled-generation)
-             (fn [] (into (into {} (keep (fn [{:keys [sym arity]}] (when sym [sym arity])))
-                                (vals @synthetic-rules))
+  (db/cached arities-cache (structure/vocabulary-generation)
+             (fn [] (into {}
                           (for [[sym rules] (group-by ffirst (structure/vocab-rules))
                              :let  [heads (map (comp rest first) rules)]
                              :when (and (seq (first heads)) (apply = (map count heads))

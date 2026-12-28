@@ -96,11 +96,9 @@
    verdict there would be a claim nobody checked. A project with a different extractor should
    expect this vocabulary to report as unevaluated, not as satisfied. The fix is the
    extractor-neutral code-unit sort, and a second extractor is its trigger."
-  (:require [clojure.string :as str]
-            [fukan.common.vocab.code.module :as module :refer [Module]]
+  (:require [fukan.common.vocab.code.module :as module :refer [Module]]
             [fukan.common.vocab.code.resource :refer [Resource]]
-            [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.cozo.query :as cq]))
+            [fukan.canvas.core.structure :as s :refer [defstructure]]))
 
 (defn ^:export read-prefix
   "A bare string in a `:prefix` vector → `NsPrefix` clauses, so a grouping authors its prefixes as
@@ -123,56 +121,23 @@
   {:prefix    [:* NsPrefix]
    :resources [:* Resource]})
 
-;; ── the two predicates membership needs ──────────────────────────────────────
-;; Each is a Clojure function AND a CozoScript lowering of it, and the function is the
-;; specification: the laws only ever run the lowering, so the two must agree, which the tests
-;; check over real namespace names rather than trusting a string template.
+;; ── what a prefix claims ─────────────────────────────────────────────────────
 
-(defn segment-prefix?
-  "True when prefix `p` claims the namespace named `n`: `n` is `p`, or lies below it at a `.`
-   boundary. A `p` ending in `.` already spells its boundary and claims only what lies below."
-  [n p]
-  (if (str/ends-with? p ".")
-    (str/starts-with? n p)
-    (or (= n p) (str/starts-with? n (str p ".")))))
+(s/defrelation :claimable
+  "Prefix ?p claims namespace ?ns: it is ?ns's name, or a name above it, with or without the `.` that
+   ends it; one that ends in `.` claims only what lies below. Every such ?p is made from the name, and
+   a name has few above it, so a prefix is LOOKED UP: testing each prefix against each namespace costs
+   their product (`region-scale-test`)."
+  [?p ?ns]
+  [(is ?ns :fukan.common.extraction.clojure.module/Ns) [?ns :entity/name ?n] [(prefixes ?n ".") [?p ...]]]
+  [(is ?ns :fukan.common.extraction.clojure.module/Ns) [?ns :entity/name ?n] [(prefixes ?n ".") [?above ...]]
+   [(not= ?above ?n)] [(str ?above ".") ?p]])
 
-(defn longer?
-  "True when prefix `a` is longer than prefix `b`. Two prefixes that claim one namespace are both
-   prefixes of its name, so the longer is the more specific claim."
-  [a b]
-  (> (count a) (count b)))
-
-;; Registered at load, which is when a vocabulary's ports are expected to arrive: a registration
-;; retires any compiled rule index built before it. Each argument arrives already compiled to a
-;; CozoScript term, so a builder only splices.
-(cq/register-predicate-port!
-  `segment-prefix? [:text :text]
-  (fn [[n p]]
-    [(str "if(ends_with(" p ", '.'), starts_with(" n ", " p "), "
-          "or(" n " == " p ", starts_with(" n ", concat(" p ", '.'))))")
-     #{}])
-  {})
-
-(cq/register-predicate-port!
-  `longer? [:text :text]
-  (fn [[a b]] [(str "length(" a ") > length(" b ")") #{}])
-  {})
-
-;; `(claimable ?p ?ns)`: prefix ?p claims namespace ?ns, as `segment-prefix?` says: ?p is ?ns's name
-;; or a name above it, with or without the `.` that ends it. It is derived from the names, so a
-;; prefix is LOOKED UP: a name has few names above it, where testing every prefix against every
-;; namespace costs their product (`region-scale-test`).
-;;
-;; The count is there for what it prevents. Cozo pushes a caller's bound ?p into a rule it can
-;; rewrite, and would derive every name again for each prefix; it never rewrites one that
-;; aggregates, so this is derived once and probed by key.
-(cq/register-rule!
-  'claimable '[?p ?ns]
-  ["ns_above[p, ns] := *t_str[ns, 'structure/of', 'fukan.common.extraction.clojure.module/Ns'], *t_str[ns, 'entity/name', p]"
-   "ns_above[p, ns] := ns_above[q, ns], str_includes(q, '.'), p = regex_replace(q, '[.][^.]*$', '')"
-   "claimable_whole[p, ns, count(p)] := ns_above[p, ns]"
-   "claimable_whole[p, ns, count(p)] := ns_above[q, ns], not *t_str[ns, 'entity/name', q], p = concat(q, '.')"
-   "r_claimable[p, ns] := claimable_whole[p, ns, _n]"])
+(s/defrelation :longer?
+  "Text ?a is longer than text ?b. Two prefixes that claim one namespace are both prefixes of its name,
+   so the longer is the more specific claim."
+  [?a ?b]
+  [[(count ?a) ?m] [(count ?b) ?n] [(> ?m ?n)]])
 
 (s/defrelation :interior
   "Membership — an interior child: contained, and HIDDEN. Nothing outside the container's own
@@ -278,7 +243,7 @@
   "The claim prefix ?p makes on namespace ?ns is outranked: a longer prefix claims ?ns too."
   [?ns ?p]
   [(region-claims ?ns ?_r ?p) (region-claims ?ns ?_r2 ?p2)
-   [(fukan.common.vocab.code.region/longer? ?p2 ?p)]])
+   (longer? ?p2 ?p)])
 
 (s/defrelation :module-claims
   "Namespace ?ns is claimed by Module ?m — the `Module ↦ Ns` pairing, and ONLY for a Module that is

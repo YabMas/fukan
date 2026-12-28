@@ -203,9 +203,9 @@
    another part or for a region."
   [?ns ?p]
   [(part-claims ?ns ?_r ?p) (region-claims ?ns ?_r2 ?p2)
-   [(fukan.common.vocab.code.region/longer? ?p2 ?p)]]
+   (longer? ?p2 ?p)]
   [(part-claims ?ns ?_r ?p) (part-claims ?ns ?_r2 ?p2)
-   [(fukan.common.vocab.code.region/longer? ?p2 ?p)]])
+   (longer? ?p2 ?p)])
 
 (defrelation :in-part
   "Namespace ?ns is in the part ?r."

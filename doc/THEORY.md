@@ -66,8 +66,9 @@ resemblance to record subtyping is spelling rather than semantics.
 The supported sentence language is the Datalog subset compiled by the Cozo
 engine, including stratified negation, regular-path expansion, and stratified
 aggregation, together with an explicit set of configured semantic built-ins.
-Scalar validators and explicitly configured predicate ports belong to that
-configuration: they affect satisfaction and are not mere harness wiring. Every
+Scalar validators belong to that configuration: they affect satisfaction and are
+not mere harness wiring. The functions a condition may call are the language's own
+(`lexicon.condition/functions`); no vocabulary adds one. Every
 accepted law must be evaluable; unsupported laws make `check` fail rather than
 silently count as satisfied.
 
@@ -238,8 +239,7 @@ The old declaration-versus-registration rule is refined by semantic effect:
 
 - `reader`, inline `syntax`, and law-combinator machinery are surface elaborators;
 - extractors are model producers;
-- the type dialect and predicate ports are semantic built-ins or compiler backend
-  configuration because they can affect satisfaction;
+- the type dialect is a semantic built-in, because it can affect satisfaction;
 - declaration lowering is closed and exhaustive: unknown declaration kinds fail.
 
 The core may keep genuine configuration behind registries, but registration does
@@ -287,10 +287,10 @@ constrained enough to make that freedom dependable.
   collisions are loud, but rule calls still resolve through one global namespace
   and slot-only relations have no declaring `Vocabulary`. Namespace fragments are
   useful modules, not yet independent formal signatures.
-- **Configured built-ins.** Scalar validation and registered predicate ports do not
-  compile entirely to CozoScript. They are explicit semantic configuration of
-  the current evaluator. Moving them to materialized relations or compiled rules
-  would narrow this boundary further.
+- **Configured built-ins.** Scalar validation does not compile entirely to
+  CozoScript. It is explicit semantic configuration of the current evaluator.
+  Moving it to materialized relations or compiled rules would narrow this
+  boundary further.
 - **One logic.** The sentence language is not a plug-point. Generalizing to
   multiple institutions is neither implemented nor required by the current
   verified-modelling aim.

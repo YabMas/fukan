@@ -147,6 +147,13 @@
     (gen/let [v (gen/elements '[?n ?m]), p (gen/elements ["" "a" "B"])] [(list 'starts-with? v p)])
     (gen/let [x (terms :item), a (gen/elements [:item/name :item/rank :item/next :item/tags])] [(list 'missing? x a)])]))
 
+(def ^:private a-value
+  "A computed value, one or each of several."
+  (gen/let [n (gen/elements '[?n ?m]), m (gen/elements '[?n ?m]), r (gen/elements '[?r ?s])
+            s (gen/elements ["a" "b"])]
+    (gen/elements [[(list 'count n) r] [(list 'str n s) m] [(list 'str s n) m]
+                   [(list 'prefixes n s) [m '...]] [(list 're-seq "a|b" n) [m '...]]])))
+
 (defn- a-call [rules]
   (gen/let [nm (gen/elements rules), x (terms :item), y (terms :item)] (list nm x y)))
 
@@ -184,7 +191,7 @@
                     (gen/let [cs several, vs (sharing [cs])] (list* 'not-join vs cs))
                     (gen/fmap #(list* 'or (map branch %)) several-ways)
                     (gen/let [css several-ways, vs (sharing css)] (list* 'or-join vs (map branch css)))])))
-   (gen/frequency [[5 a-pattern] [2 a-test] [2 (a-call rules)]])))
+   (gen/frequency [[10 a-pattern] [4 a-test] [1 a-value] [4 (a-call rules)]])))
 
 (def ^:private a-case
   "Patterns that bind, clauses of any form, mostly with what binds their variables, in any order; two

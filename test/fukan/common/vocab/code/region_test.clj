@@ -3,7 +3,8 @@
    extracted call graph. What has to hold: every namespace sits in exactly one region even where
    prefixes overlap, so an undeclared dependency is one finding; and every law is silent in a
    project that declares no region."
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :as s]
             [fukan.cozo.build :as build]
             [fukan.cozo.law :as law]
@@ -93,33 +94,30 @@
 ;; the namespace a dot-terminated prefix must NOT claim: `app.web.` claims below `app.web` only
 (clj-module/Ns ^{:name "app.web"} r-ns-web-root)
 
-(deftest the-cozo-lowering-agrees-with-the-clojure-predicate
-  (testing "laws only ever run the CozoScript lowering, so it is checked against the Clojure
-            definition over real names"
-    (let [db    (build/vars->cozo (conj fact-vars #'r-ns-web-root))
-          names (set (cq/q '[:find [?n ...]
-                             :where [?e :structure/of :fukan.common.extraction.clojure.module/Ns]
-                                    [?e :entity/name ?n]]
-                           db))]
-      (is (contains? names "app.web"))
-      (doseq [p ["app.server" "app.server." "app.db" "app.db.execute" "app.web." "app.web" "app"]]
-        (is (= (set (filter #(region/segment-prefix? % p) names))
-               (set (cq/q [:find '[?n ...]
-                           :where '[?e :structure/of :fukan.common.extraction.clojure.module/Ns]
-                                  '[?e :entity/name ?n]
-                                  [(list `region/segment-prefix? '?n p)]]
-                          db)))
-            (str "prefix " (pr-str p)))
-        (is (= (set (filter #(region/segment-prefix? % p) names))
-               (set (cq/q [:find '[?n ...] :in '$ '% :where (list 'claimable p '?e) '[?e :entity/name ?n]] db (s/vocab-rules))))
-            (str "looked up, prefix " (pr-str p)))))))
+(defn claims?
+  "What `claimable` is to say, over names: prefix `p` claims the namespace named `n` where `n` is `p`, or
+   lies below it at a `.`. A `p` ending in `.` already spells its boundary and claims only what lies below."
+  [p n]
+  (if (str/ends-with? p ".") (str/starts-with? n p) (or (= n p) (str/starts-with? n (str p ".")))))
 
-(deftest segment-prefix-reads-a-trailing-dot-as-the-boundary
-  (is (region/segment-prefix? "app.server" "app.server"))
-  (is (region/segment-prefix? "app.server.http" "app.server"))
-  (is (not (region/segment-prefix? "app.server-components.sse" "app.server")))
-  (is (region/segment-prefix? "app.web.handler" "app.web."))
-  (is (not (region/segment-prefix? "app.web" "app.web.")) "a trailing dot claims only below"))
+(deftest a-prefix-is-looked-up
+  (let [db    (build/vars->cozo (conj fact-vars #'r-ns-web-root))
+        names (set (cq/q '[:find [?n ...]
+                           :where [?e :structure/of :fukan.common.extraction.clojure.module/Ns]
+                                  [?e :entity/name ?n]]
+                         db))]
+    (is (contains? names "app.web"))
+    (doseq [p ["app.server" "app.server." "app.db" "app.db.execute" "app.web." "app.web" "app"]]
+      (is (= (set (filter #(claims? p %) names))
+             (set (cq/q [:find '[?n ...] :in '$ '% :where (list 'claimable p '?e) '[?e :entity/name ?n]] db (s/vocab-rules))))
+          (str "prefix " (pr-str p))))))
+
+(deftest the-longer-of-two-texts
+  (let [db (build/vars->cozo fact-vars)
+        longer? (fn [a b] (seq (cq/q [:find '?e :in '$ '% :where '[?e :entity/name "app.server"] (list 'longer? a b)] db (s/vocab-rules))))]
+    (is (longer? "app.server" "app"))
+    (is (not (longer? "app" "app.server")))
+    (is (not (longer? "app" "api")))))
 
 ;; ── coverage ─────────────────────────────────────────────────────────────────
 

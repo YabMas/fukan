@@ -11,7 +11,6 @@
   (:require [fukan.common.vocab.code.kind :refer [Kind]]
             [fukan.common.vocab.code.operation :refer [Operation]]
             [fukan.common.vocab.code.module :refer [Module]]
-            [fukan.common.vocab.patterns.plug-point :refer [PlugPoint]]
             [canvas.architecture.cozo.db :as db]
             [canvas.architecture.kernel.structure :as kstructure]))
 
@@ -19,22 +18,12 @@
   "The Cozo query primitive — compile a datalog query/where to CozoScript and run it; resolve
    an eid to its attributes. The clause/rule compiler the law engine and readers share."
   (Kind Clause "A datalog clause — a where/rule fragment the compiler lowers. Owned here (the datalog primitive); consumers adopt this one Kind.")
-  (Operation register-predicate-port! "Register a vocab fn-predicate's CozoScript port (sym, what it takes, builder, synthetic rule defs) into the compiler's atom-backed registry. Vocab calls this at load (the typing-plug-point pattern)."
-    {:signature [:=> [:catn [:sym :symbol] [:takes [:vector :keyword]] [:builder :any] [:synthetic :map]] :nil]
-     :performs  [:state]})
-  (Operation register-rule! "Register a rule the datalog cannot state, one that computes a value (sym, params, CozoScript lines), into the compiler's atom-backed registry; a clause calls it as any relation."
-    {:signature [:=> [:catn [:sym :symbol] [:params [:vector :symbol]] [:lines [:vector :string]]] :nil]
-     :performs  [:state]})
   (Operation cvar "A datalog var → its CozoScript name (?e → e)."
     {:signature [:=> [:catn [:t :any]] :string]})
-  (Operation compiled-generation "What the compiled world is made of — the kernel's vocabulary generation paired with the engine's port generation. ONE answer to `has the vocabulary moved`, so the caches derived from the rules cannot disagree about it."
-    {:signature [:=> [:cat] [:vector :int]]
-     :performs  [:state]                           ; reads the vocab registry + the port counter
-     :delegates [kstructure/vocabulary-generation]})
-  (Operation vocab-index "The vocabulary's rules compiled into a name→{:lines :refs} index (+ the synthetic fn-predicate rules), held against the generation and bucket index it was compiled from."
+  (Operation vocab-index "The vocabulary's rules compiled into a name→{:lines :refs} index, held against the generation and bucket index it was compiled from."
     {:signature [:=> [:cat] :any]
      :performs  [:throws :state]                   ; reads vocab registries; may reject unsupported forms
-     :delegates [compiled-generation kstructure/vocab-rules]})
+     :delegates [kstructure/vocabulary-generation kstructure/vocab-rules]})
   (Operation compile-body "Compile where-clauses + caller rules + outer-scope vars (find vars / law offenders, which the where must bind) → [rule-lines body-str], emitting the reachable vocab rules. A PURE compiler (content-named helpers, threaded wildcard counter)."
     {:signature [:=> [:catn [:where :any] [:rules :any] [:index :any] [:outer-vars :any]] :any]
      :performs  [:throws]
@@ -79,12 +68,3 @@
     {:signature [:=> [:catn [:cdb db/CozoDb] [:eid :int]] [:sequential :map]]
      :performs  [:throws :state]
      :delegates [q]}))
-
-;; the compiler's plug-point — a pattern-tier node drawn OVER the module (it names its :owner; the
-;; module stays closed): vocab plugs domain fn-predicates in, the generic compiler names none.
-(PlugPoint PredicatePort
-  "The fn-predicate CozoScript-port plug-point (`register-predicate-port!`): a vocab fn-predicate's
-   port (builder + synthetic rule defs) so the GENERIC compiler lowers a domain predicate to CozoScript
-   without naming it. Vocab registers ports at load; the compiler consults whatever is registered."
-  {:shape [:map [:builder :any] [:synthetic :map]]
-   :owner cozo-query})

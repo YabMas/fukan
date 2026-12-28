@@ -596,6 +596,9 @@
 ;; relations their laws read, and `Nameable`, the genus above `NamedType`.
 ;; 2026-12-26 (what a variable is made with): terms 417→427, `Var`: its kind rule and the slot rules of
 ;; `:variable`, `:defined-in` and `:made-with`, each with its closure pair.
+;; 2026-12-28 (every rule is said in the language): terms 561→568, `claimable`, two bodies, and
+;; `longer?`, each with its closure pair. `region-claim-outranked` calls `longer?` where it
+;; tested it; nothing else moves.
 ;; 2026-12-27 (the Lexicon producer reads a domain): the vocabulary's lifecycles become `State`
 ;; and `Edge` sorts on `Attribute` (`:state`, `:edge`), and the domain's behaviour eleven sorts of
 ;; its own (`fukan.common.extraction.lexicon.domain`: Domain, Actor, Query, Requirement, Outcome,
@@ -613,7 +616,7 @@
 ;; and `:body-of` (`fukan.common.vocab.interior`) and the Clojure extractor's four feeders. Terms
 ;; 536→561, none removed: each feeder's rule (`:through-hidden-fn` has two), the rule by which it
 ;; feeds its relation, and the closure pair of all eight.
-(def ^:private golden-terms {:count 561 :hash 220735542})
+(def ^:private golden-terms {:count 568 :hash -895187027})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether

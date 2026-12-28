@@ -14,7 +14,8 @@
             ;; the composition root — registers the Clojure FACT extractor and the Cozo check engine
             [fukan.infra.model]
             [fukan.common.extraction.clojure.module :as clj-module]
-            [fukan.common.vocab.code.region :as region]))
+            [fukan.common.vocab.code.region :as region]
+            [fukan.common.vocab.code.region-test :as region-test]))
 
 (def ^:private areas 300)
 
@@ -52,8 +53,8 @@
         rows  (set (cq/q '[:find ?n ?p :in $ % :where (region-claims ?ns ?r ?p) [?ns :entity/name ?n]]
                          db (s/vocab-rules)))
         secs  (/ (- (System/nanoTime) t0) 1e9)]
-    (testing "every claim `segment-prefix?` makes, and no other"
-      (is (= (set (for [n names, p (by-ns (area n)) :when (region/segment-prefix? n p)]
+    (testing "every claim `claims?` makes, and no other"
+      (is (= (set (for [n names, p (by-ns (area n)) :when (region-test/claims? p n)]
                     [n p]))
              rows)))
     (testing "in a small part of the time the product takes"

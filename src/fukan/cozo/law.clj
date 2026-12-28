@@ -139,8 +139,8 @@
   "The verdicts `check-structural` decided, kept in the snapshot scope on the three things any
    answer about a model depends on:
 
-     `query/compiled-generation` — the vocabulary and the registered predicate ports; declaring a
-       structure, a correspondence or a port bumps it, and the compiled rule index keys on the
+     `structure/vocabulary-generation` — the vocabulary; declaring a structure, a relation or a
+       correspondence bumps it, and the compiled rule index keys on the
        same value, so the two cannot disagree about whether the vocabulary moved.
      the db's snapshot id (`db/snapshot-id`) — which db, and which state of it: a db written to in
        place keeps its handle and gets a new id.
@@ -294,7 +294,7 @@
    budget — it is part of the verdict, and the key says so — but a caller who wants the retry
    wants a different budget, which misses the memo by construction."
   [cdb]
-  (let [k      [(query/compiled-generation) (db/snapshot-id cdb) *law-budget-ms*]
+  (let [k      [(structure/vocabulary-generation) (db/snapshot-id cdb) *law-budget-ms*]
         fresh? (volatile! false)
         results (db/cached structural-cache k
                            (fn [] (vreset! fresh? true)

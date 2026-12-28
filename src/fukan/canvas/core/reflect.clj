@@ -135,7 +135,7 @@
 
 (defn- rule-calls
   "The NAMES of the rules `clauses` call, those inside another clause too. A test's name is no rule's:
-   a predicate is a Clojure var, a different category."
+   it is a function of the language's."
   [clauses]
   (into #{} (map name) (:calls (condition/words clauses))))
 

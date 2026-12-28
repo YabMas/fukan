@@ -64,7 +64,7 @@
             [fukan.cozo.db :as db]
             [fukan.cozo.law :as law]
             [fukan.cozo.query :as cq]
-            [fukan.fabric.claim :as claim]
+            [fukan.fabric.claim]
             [fukan.fabric.calculus :as calculus]
             [fukan.fabric.decision]
             [fukan.fabric.role]
@@ -118,17 +118,19 @@
       (re-find conjunction t)    (conj :conjunction))))
 
 (defn- cited-premises
-  "Which of `statements` (claims and generics) cite another of them in brackets in their own text:
-   `[{:claim :cites [id]}]`, by claim. A bracketed word naming no statement is no citation."
-  [statements]
-  (let [cite   (re-pattern claim/bracket-cite)
-        named  (update-vals (group-by :entity/name statements) #(mapv :entity/id %))]
+  "Which of `statements` (eids of claims and generics, each read by `ent`) cite another of them in
+   brackets in their own text: `[{:claim :cites [id]}]`, by claim. A bracketed word naming no statement
+   is no citation."
+  [db statements ent]
+  (let [cites (grouped (q db '[:find ?s ?m :in $ % :where (or (is ?s :fukan.fabric.claim/Claim) (is ?s :fukan.fabric.generic/Generic))
+                               [?s :entity/doc ?d] (fabric-bracketed ?d ?m)]))
+        named (update-vals (group-by (comp :entity/name ent) statements) (partial mapv (comp :entity/id ent)))]
     (vec (sort-by :claim
                   (for [s statements
-                        :let [names (map #(subs % 1 (dec (count %))) (re-seq cite (or (:entity/doc s) "")))
-                              ids   (into (sorted-set) (comp (mapcat named) (remove #{(:entity/id s)})) names)]
+                        :let [names (map #(subs % 1 (dec (count %))) (cites s))
+                              ids   (into (sorted-set) (comp (mapcat named) (remove #{(:entity/id (ent s))})) names)]
                         :when (seq ids)]
-                    {:claim (:entity/id s) :cites (vec ids)})))))
+                    {:claim (:entity/id (ent s)) :cites (vec ids)})))))
 
 ;; ── the rules a computed claim is answered by ─────────────────────────────────
 
@@ -479,7 +481,7 @@
                   :accepted-relies     (named (:accepted-relies flagged))
                   ;; a claim naming another in its own text: a premise no argument states, so its
                   ;; verdict rests on what nothing propagates — make it an argument
-                  :cited-premises      (cited-premises (map ent (concat (remove instance-of claims) (map first generics))))
+                  :cited-premises      (cited-premises db (concat (remove instance-of claims) (map first generics)) ent)
                   ;; what only superseded decisions introduced: remove it, or rehome it
                   :retired             (named (:retired flagged))
                   ;; a requirement stating no fit is not ready to accept

@@ -221,6 +221,11 @@
    {:case :collection-held :says "What a function finds several of may be held as one, and counted."
     :find '[?m ?n] :where '[["g1" :gift/wrap ?w] [(re-seq "p" ?w) ?ms] [(count ?ms) ?m] [(prefixes ?w "p") ?ps] [(count ?ps) ?n]]
     :rows #{[2 3]}}
+   {:case :value-denied :says "What a function finds may be denied."
+    :find '[?x] :entities '{?x :item} :where '[[?x :item/name ?n] (not [(count ?n) 1]) (not [(prefixes ?n "b") [?n ...]] [(count ?n) 0])] :rows #{[i2]}}
+   {:case :computed-from-itself :says "A value found from the variable it is given to is compared with it."
+    :find '[?x] :entities '{?x :item} :where '[[?x :item/name ?n] [(prefixes ?n "a") [?n ...]] (not-join [?n] [(str ?n "a") ?n] [_ :item/name ?n])]
+    :rows #{[i1] [i2] [i3]}}
    {:case :computed-by-a-rule :says "A rule may compute from what it is given."
     :rules '[[(longer ?a ?b) [(count ?a) ?m] [(count ?b) ?n] [(> ?m ?n)]]]
     :find '[?x] :entities '{?x :item} :where '[[?x :item/name ?a] ["i1" :item/name ?b] (longer ?a ?b)] :rows #{[i2]}}
