@@ -40,7 +40,8 @@
    Schema instances — a data reference, not a code dependency."
   (:require [clojure.string :as str]
             [fukan.canvas.core.structure :as s :refer [defstructure]]
-            [fukan.canvas.core.typing :as typing]))
+            [fukan.canvas.core.typing :as typing]
+            [lexicon.condition :as condition]))
 
 (def ^:private this-ns (str (ns-name *ns*)))
 
@@ -133,20 +134,10 @@
 (defn- target-ns [t] (when (and (keyword? t) (namespace t)) (namespace t)))
 
 (defn- rule-calls
-  "The rule NAMES called by a seq of datalog clauses — every list clause `(rule …)`, recursing
-   through the negation/disjunction/measure wrappers. Conservative: vector clauses (datom
-   patterns and `[(pred …)]` predicate bindings) call no rules — a predicate is a Clojure var,
-   a different category."
+  "The NAMES of the rules `clauses` call, those inside another clause too. A test's name is no rule's:
+   a predicate is a Clojure var, a different category."
   [clauses]
-  (letfn [(walk [c]
-            (when (and (seq? c) (symbol? (first c)))
-              (let [[op & args] c]
-                (case op
-                  (not or and)       (mapcat walk args)
-                  (not-join or-join) (mapcat walk (rest args))    ; drop the leading var vector
-                  measure            (mapcat walk (drop 2 args))  ; (measure ?out (agg ?v) body…)
-                  [(name op)]))))]
-    (set (mapcat walk clauses))))
+  (into #{} (map name) (:calls (condition/words clauses))))
 
 (defn- sdef-clauses
   "Every datalog clause an sdef's own declarations carry: its laws' `:where` (+ the bodies of any

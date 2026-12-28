@@ -17,7 +17,6 @@
    instance that left its role while holding (`:unbound`, `fukan.fabric.liveness`), and says whether
    its player is still in the model: one deleted was not fixed out of its role."
   (:require [clojure.edn :as edn]
-            [clojure.string :as str]
             [fukan.cozo.query :as cq]
             [fukan.fabric.facts :as facts]
             [fukan.fabric.role :as role]
@@ -36,13 +35,9 @@
    names no relation of the fabric's own (`fabric-…`), no claim, generic, ledger record or found
    pairing, and not `instance-of`."
   [rid form]
-  (doseq [x (tree-seq coll? seq form)
-          :let [bad (cond
-                      (and (symbol? x) (str/starts-with? (name x) "fabric-")) x
-                      (and (symbol? x) (#{"instance-of" "Claim" "Generic" "Plays" "of-role" "player"
-                                          "Evidence" "Rebuttal" "Acceptance"} (name x))) x
-                      (and (keyword? x) (forbidden-sorts x)) x)]
-          :when bad]
+  (when-let [bad (selection/reading-through form forbidden-sorts
+                                            #{"instance-of" "Claim" "Generic" "Plays" "of-role" "player"
+                                              "Evidence" "Rebuttal" "Acceptance"})]
     (throw (ex-info (str "the role " rid " describes its players through " (pr-str bad)
                          " — a description reads the design and the code, never claims, verdicts or found players")
                     {:role rid :clause bad}))))
