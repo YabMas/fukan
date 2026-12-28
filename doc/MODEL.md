@@ -128,8 +128,7 @@ of one joint model, not an amalgamation theorem.
 - **`focus-nodes`** runs datalog `:where` clauses (binding `?n`) with the
   vocab-derived rules → the focus node-set; the sub-graph is those nodes and their
   induced relations. `(path ?from E ?to)` composes relation paths (the shared
-  regular-expression language E); `(via R Scope P)` transports a property along a
-  relation's closure.
+  regular-expression language E).
 - **`evaluate-lens`** runs a Lens's own stored `:select`; a prose-only lens yields
   `nil` (not evaluable — a Maybe, never a throw). **`projection-focus`** resolves a
   Projection's focus three ways: its inline `:select`, its `:through` Lens, or —

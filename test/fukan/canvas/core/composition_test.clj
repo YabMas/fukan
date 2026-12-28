@@ -140,10 +140,10 @@
       (is (= #{"comp-c" "comp-throws"} (names db eff))
           ":throws is an effect; consumers that only care about a subset filter downstream"))))
 
-(deftest via-composes-a-property-along-a-transitive-relation
-  (testing "(via :delegates Operation effectful) = ops that transitively delegate to a directly-effectful op"
+(deftest a-focus-reads-a-property-along-a-transitive-relation
+  (testing "ops that transitively delegate to a directly-effectful op"
     (let [db    (build/vars->cozo [#'op-a #'op-b #'op-c])
-          focus (lens/focus-nodes db '[(via :delegates Operation effectful)])]
+          focus (lens/focus-nodes db '[(Operation ?n) (delegates+ ?n ?o) (effectful ?o)])]
       (is (= #{"comp-a" "comp-b"} (names db focus))
           "a and b reach the effectful c through delegation; c reaches no effectful op via delegation"))))
 
