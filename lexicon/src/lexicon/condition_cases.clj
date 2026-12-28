@@ -212,6 +212,24 @@
     :find '[?x] :entities '{?x :item} :where '[[?x :item/rank ?r] [(<= ?r 1)] [(>= ?r 1)]] :rows #{[i1]}}
    {:case :str :says "Texts are put together."
     :find '[?s] :where '[["i1" :item/name ?n] [(str "item " ?n) ?s]] :rows #{["item b"]}}
+   {:case :prefixes :says "What a text begins with, up to each place it is parted, and the whole of it."
+    :find '[?p] :where '[["g1" :gift/wrap ?w] [(prefixes ?w "p") [?p ...]]] :rows #{["red "] ["red pa"] ["red paper"]}}
+   {:case :prefixes-of-one :says "A text that is parted nowhere has only itself, and one that begins with what parts it, nothing before that."
+    :find '[?n ?p] :where '[[_ :item/name ?n] [(prefixes ?n "a") [?p ...]]] :rows #{["b" "b"] ["c" "c"] ["aa" ""] ["aa" "a"] ["aa" "aa"]}}
+   {:case :re-seq :says "What a pattern matches in a text, each as a text whatever groups the pattern has."
+    :find '[?m] :where '[["g1" :gift/wrap ?w] [(re-seq "(p|r)[a-z]" ?w) [?m ...]]] :rows #{["re"] ["pa"] ["pe"]}}
+   {:case :collection-held :says "What a function finds several of may be held as one, and counted."
+    :find '[?m ?n] :where '[["g1" :gift/wrap ?w] [(re-seq "p" ?w) ?ms] [(count ?ms) ?m] [(prefixes ?w "p") ?ps] [(count ?ps) ?n]]
+    :rows #{[2 3]}}
+   {:case :computed-by-a-rule :says "A rule may compute from what it is given."
+    :rules '[[(longer ?a ?b) [(count ?a) ?m] [(count ?b) ?n] [(> ?m ?n)]]]
+    :find '[?x] :entities '{?x :item} :where '[[?x :item/name ?a] ["i1" :item/name ?b] (longer ?a ?b)] :rows #{[i2]}}
+   {:case :not-computed-by-a-rule :says "And be denied."
+    :rules '[[(longer ?a ?b) [(count ?a) ?m] [(count ?b) ?n] [(> ?m ?n)]]]
+    :find '[?x] :entities '{?x :item} :where '[[?x :item/name ?a] ["i1" :item/name ?b] (not (longer ?a ?b))] :rows #{[i1] [i3]}}
+   {:case :computes-itself :says "A rule computes nothing from its own rows, which would have no end."
+    :rules '[[(more ?n) [_ :item/rank ?n]] [(more ?n) (more ?m) [(inc ?m) ?n]]]
+    :find '[?n] :where '[(more ?n)] :refused :circular}
 
    ;; tests of a value, and of nothing
    {:case :nothing-given :says "What is handed in may be nothing, which is asked for and never compared."

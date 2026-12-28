@@ -23,7 +23,8 @@
      test needs and nothing binds is refused (`:unbound`), never read as false.
 
    A rule is `[(name ?a ..) clause ..]`; several of one name are alternatives. A rule may call itself:
-   its rows are the least set the definitions allow, so it may neither deny nor count its own rows. A head may count, `(count ?v)`, per the head's
+   its rows are the least set the definitions allow, so it may neither deny, count nor compute from its
+   own rows: a value made of the last one has no end. A head may count, `(count ?v)`, per the head's
    other variables. A parameter no clause of the body binds must be bound where the rule is called."
   (:require [clojure.set :as set]
             [clojure.string :as str]))
@@ -89,6 +90,13 @@
    'get       {:answers :value :takes [:any :any] :means "What a map holds under a key."}
    'identity  {:answers :value :takes [:any] :means "The value itself."}
    'str       {:answers :value :takes [[:any]] :nil :value :means "The arguments' texts, one after the other."}
+   'prefixes  {:answers :value :takes [:text :text]
+               :means "The first text, and what stands in it before each place it holds the second: of
+                       \"a.b.c\" and \".\", \"a\", \"a.b\" and \"a.b.c\"."}
+   're-seq    {:answers :value :takes [:text :text]
+               :means "What the pattern, given first, matches in the text, from left to right, each as a
+                       text. A pattern is written in what every engine reads alike: classes, groups,
+                       alternatives and repetition, nothing that looks around or back."}
    '+         {:answers :value :takes [[:number]] :means "The sum."}
    '-         {:answers :value :takes [[:number]] :means "The first less the rest."}
    'inc       {:answers :value :takes [:number] :means "One more."}})
@@ -101,7 +109,7 @@
    :no-such-rule     "no rule has that name"
    :arity            "it is given the wrong number of arguments"
    :unbound          "a variable is needed and nothing binds it"
-   :circular         "a rule denies or counts its own rows"
+   :circular         "a rule denies, counts or computes from its own rows"
    :unlike           "two values are compared that have no common order, or a function is given a value it does not take"
    :unsupported      "the engine does not evaluate it"})
 
@@ -238,12 +246,16 @@
         base (when (str/ends-with? s "+") (symbol (subs s 0 (dec (count s)))))]
     (when (and base (not (contains? rules nm)) (contains? rules base)) base)))
 
-(defn- function-problems [functions c at]
+(defn- function-problems [{:keys [functions rules]} c at]
   (let [[f & args] (call-parts c)
         {:keys [answers takes] :as known} (get functions f)
         many? (vector? (first takes))]
     (cond
-      (nil? known) [(problem :no-such-function c at (str "no function is named " (pr-str f)))]
+      (nil? known) [(problem :no-such-function c at
+                             (let [r (when (symbol? f) (symbol (name f)))]
+                               (if (and r (or (contains? rules r) (closure-of rules r)))
+                                 (str r " is a rule, which is called: " (pr-str (cons r args)))
+                                 (str "no function is named " (pr-str f)))))]
       (not= answers (if (= :value (form c)) :value :test))
       [(problem :malformed c at (if (= :test answers)
                                   (str f " is a test, written [(" f " ..)]")
@@ -254,7 +266,7 @@
 
 (defn- shape-problems
   "What is wrong with how clause `c` alone is written."
-  [{:keys [rules functions]} c at]
+  [{:keys [rules] :as ctx} c at]
   (let [vs?   #(and (vector? %) (every? variable? %))
         says  #(vector (problem :malformed c at %))
         inner (fn [k n] (when (empty? (drop n c)) (says (str k " holds no clause"))))]
@@ -266,7 +278,7 @@
       :is       (when-not (and (= 3 (count c)) (not (coll? (second c)))) (says "a sort is asked as (is ?e sort)"))
       :missing  (let [[_ e a :as call] (first c)]
                   (when-not (and (= 3 (count call)) (not (blank? e)) (keyword? a)) (says "written [(missing? ?e attribute)]")))
-      (:test :value) (function-problems functions c at)
+      (:test :value) (function-problems ctx c at)
       :not      (inner "not" 1)
       :or       (inner "or" 1)
       (:not-join :or-join) (if (vs? (second c)) (inner (first c) 2) (says (str (first c) " names its shared variables first, in a vector")))
@@ -289,7 +301,8 @@
   (let [each (fn [ss] (if (seq ss) (apply set/intersection (map #(set (mapcat (partial finds ctx) %)) ss)) #{}))]
     (case (form c)
       (:pattern :is) (set (filter variable? (terms c)))
-      :value (let [out (second c)] (set (filter variable? (if (vector? out) out [out]))))
+      ;; computed from itself, it is only compared
+      :value (let [[[_ & args] out] c] (set (remove (set args) (filter variable? (if (vector? out) out [out])))))
       :call (reduce disj (set (filter variable? (rest c))) (asked-of-caller ctx c))
       :or (each (scopes c))
       :or-join (set/intersection (set (second c)) (each (scopes c)))
@@ -301,12 +314,38 @@
   [clauses rules]
   (into #{} (mapcat #(finds {:rules rules} %)) clauses))
 
+(defn binds-alone
+  "The variables the condition `clauses` binds with nothing given it, calls among them being of `rules`:
+   not one computed from what only its surroundings bind."
+  [clauses rules]
+  (let [found (fn found [bound c]
+                (case (form c)
+                  (:pattern :is) (finds {:rules rules} c)
+                  :value         (when (every? bound (filter variable? (rest (first c)))) (finds {:rules rules} c))
+                  :call          (when (every? bound (filter variable? (asked-of-caller {:rules rules} c))) (finds {:rules rules} c))
+                  (:or :or-join) (let [shared (if (= :or-join (form c)) (set (second c)) (constantly true))]
+                                   (->> (scopes c)
+                                        (map (fn [cs] (reduce (fn [b _] (into b (mapcat #(found b %)) cs)) (set (filter shared bound)) cs)))
+                                        (apply set/intersection) (filter shared)))
+                  nil))]
+    ;; each pass binds what the one before made ready, and there are no more passes to make than clauses
+    (reduce (fn [bound _] (into bound (mapcat #(found bound %)) clauses)) #{} clauses)))
+
 (defn- of-anything?
   "Whether the condition `cs`, sharing no variable, is of the whole world: no clause in it is about an
    entity or an argument that is written out, and one is about any."
   [cs]
   (let [about (for [c (every-clause cs) :when (empty? (scopes c))] (if (= :pattern (form c)) (take 1 c) (terms c)))]
     (boolean (and (some seq about) (every? #(every? symbol? %) about)))))
+
+(defn- denied-as-is?
+  "Whether a `not` stands before clause `c`, which shares the variables `shared` with what is around it:
+   finding a value takes a scope of its own, and so does what is asked of nothing outside."
+  [c shared]
+  (case (form c)
+    :value           false
+    (:call :or-join) (boolean (seq shared))
+    true))
 
 (declare arrange)
 
@@ -351,7 +390,7 @@
                     :problems (when (some blank? asked)
                                 [(problem :unbound c at (str (first c) " must be given a value where _ stands"))])})
         :not     (let [cs (first (scopes c)), shared (filterv around (variables cs))]
-                   (negated shared #(if (and (= 1 (count %)) (or (seq shared) (not (of-anything? cs))))
+                   (negated shared #(if (and (= 1 (count %)) (denied-as-is? (first %) shared) (or (seq shared) (not (of-anything? cs))))
                                       (list 'not (first %))
                                       (apply list 'not-join shared %))))
         :not-join (negated (second c) #(apply list 'not-join (second c) %))
@@ -430,8 +469,8 @@
 
 (defn check
   "Condition `clauses` read: `{:clauses normal-form :problems [..]}`. The normal form is a condition
-   that says the same in fewer forms: `:pattern`, `:is`, `:test`, `:value`, a `:not` of one clause
-   about something its surroundings or itself name, `:not-join`, `:or-join` and `:call`, each clause
+   that says the same in fewer forms: `:pattern`, `:is`, `:test`, `:value`, a `:not` of one clause,
+   no `:value`, about something its surroundings or itself name, `:not-join`, `:or-join` and `:call`, each clause
    after those that bind what it needs.
 
    Options: `:given`, the variables bound before it is read; `:find`, those it must bind; `:rules`, as
@@ -461,12 +500,13 @@
 
 (defn- calls-of
   "What each of `rules` calls: `{name #{name ..}}`, a closure calling the rule it is of. `denied?`, only
-   what it calls inside a negation, or in a definition whose head counts."
+   what it calls inside a negation, or in a definition whose head counts or whose body computes a value."
   [rules denied?]
   (let [inside-not (fn inside-not [cs]
                      (mapcat (fn [c] (if (#{:not :not-join} (form c)) (every-clause (first (scopes c))) (mapcat inside-not (scopes c)))) cs))
         called (fn [{:keys [params body]}]
-                 (:calls (words (if (and denied? (not-any? seq? params)) (inside-not body) body))))]
+                 (let [whole? (or (some seq? params) (some #(= :value (form %)) (every-clause body)))]
+                   (:calls (words (if (and denied? (not whole?)) (inside-not body) body)))))]
     (into {} (for [[nm {:keys [definitions]}] rules]
                [nm (into #{} (comp (mapcat called) (mapcat (fn [x] (if-let [b (closure-of rules x)] [x b] [x])))) definitions)]))))
 
@@ -497,7 +537,7 @@
     (for [[nm denied] (sort-by (comp str key) (calls-of rules true))
           d (sort-by str denied) :when (or (= d nm) (contains? (reached calls d) nm))]
       (assoc (problem :circular (first (keep (fn [{:keys [params]}] (apply list nm params)) (:definitions (get rules nm)))) []
-                      (str nm " denies or counts " (if (= d nm) "its own rows" (str d ", which rests on it"))))
+                      (str nm " denies, counts or computes from " (if (= d nm) "its own rows" (str d ", which rests on it"))))
              :rule nm))))
 
 (defn- rule-gaps

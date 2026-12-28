@@ -65,3 +65,17 @@
     (is (= '[?x ?n ?r] (c/variables cs)))
     (is (= cs (c/rewrite identity cs)))
     (is (= '[(not (big ?r))] (c/rewrite #(if (= :call (c/form %)) (list 'big (second %)) %) '[(not (huge ?r))])))))
+
+(deftest a-rule-is-asked-with-a-call-and-nothing-else
+  (let [rule  '[(near ?a ?b) [?a :item/next ?b]]
+        told  #(mapv (juxt :refused :says) (:problems %))]
+    (doseq [[written says] '{[(near ?x ?y)]          "near is a rule, which is called: (near ?x ?y)"
+                             [(some.where/near ?x ?y)] "near is a rule, which is called: (near ?x ?y)"
+                             [(near+ ?x ?y)]         "near+ is a rule, which is called: (near+ ?x ?y)"
+                             [(nearby ?x ?y)]        "no function is named nearby"}]
+      (is (= [[:no-such-function says]]
+             (told (c/check ['[?x :item/id _] '[?y :item/id _] written] {:rules (:rules (c/check-rules [rule]))})))
+          "in a condition")
+      (is (= [[:no-such-function says]]
+             (told (c/check-rules [rule ['(far ?x ?y) '[?x :item/id _] '[?y :item/id _] written]])))
+          "and in a rule"))))
