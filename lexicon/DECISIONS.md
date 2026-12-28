@@ -1317,3 +1317,54 @@ verdict in memory, and both take what a violation is from here.
 
 **Still open:** what a clause itself means. The two evaluators agree by
 habit, with no specification both are tested against.
+
+## 2026-12-28: one condition language, defined here
+
+**Decision:** what a condition may say and what it means is defined once, in
+`lexicon.condition`: the forms, the functions and the refusals as data, and a
+reader that checks a condition and answers it in normal form. An engine
+evaluates the normal form, answers the shared cases
+(`lexicon.condition-cases`), and names what it does not evaluate, which is
+then refused by name. Verdict is one, and fukan's store the other.
+
+**Why:** two evaluators agreeing by habit is two languages. They differed
+where nobody had looked: verdict ran clauses in the order written, so one
+standing before what bound it was an error or, inside a negation, quietly
+false; it compared a number with a text by their printed forms; and it took
+two entities of two kinds with one id for the same.
+
+**The meanings settled:**
+
+- *Order says nothing.* A condition is a conjunction. The reader puts each
+  clause after what binds it, otherwise leaves the order alone, and refuses
+  a clause that needs what nothing binds.
+- *A negation shares what its surroundings bind;* any other variable is its
+  own. One that shares nothing says there is none at all.
+- *Only what every branch of an `or` binds is bound by it.*
+- *Two entities are the same when kind and id are.* An id handed in from
+  outside has no kind known, and is compared by id.
+- *Texts and keywords compare alphabetically, numbers by size,* and one with
+  the other is refused rather than answered.
+- *A keyword is not a text.* A store that keeps none turns one into text at
+  its own edge, and lists that among its differences.
+- *Nothing is no fact.* A test of nil is false and a value of nil is no
+  answer, but for the few functions that ask about nil.
+- *A rule may call itself,* its rows being the least set its definitions
+  allow, and so may neither deny nor count its own.
+
+**The normal form is a condition** in the same notation with fewer forms, not
+a second representation: what reads a clause reads both, and reading it again
+changes nothing. It is never what is stored or digested; the authored text is.
+
+**The core is as it was.** It carries conditions as written and requires
+nothing of the reader. "Declares, never evaluates" holds: the reader answers
+no condition.
+
+**Left out, having no user:** sums, extremes and means in a head, a closure
+that includes its start, a counting clause within a condition, and the
+functions `dec`, `name`, `max`, `min`, `vector` and `hash-map` verdict offered.
+
+**Supersedes** "Still open" of 2026-12-27, "a condition is declared, never
+evaluated", and narrows 2026-11-17, "Lexicon declares and never evaluates".
+That one refused to hold half a definition here with the other half elsewhere;
+all of it stands here now.
