@@ -155,7 +155,7 @@
   (let [ps (set (m/problems (m/index doors)))]
     (testing "a word a condition names that does not exist"
       (is (contains? ps {:problem :unknown-attribute :at [:action :door/lock :where] :attribute :door/colour}))
-      (is (contains? ps {:problem :undefined-rule :rule 'painted})))
+      (is (some #(and (= :no-such-rule (:problem %)) (= 'painted (first (:clause %)))) ps)))
     (testing "every lifecycle edge is taken by something"
       (is (contains? ps {:problem :edge-unenacted :attribute :door/state :from :locked :to :jammed}))
       (is (contains? ps {:problem :edge-unenacted :attribute :door/state :from :broken :to :shut})))

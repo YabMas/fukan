@@ -7,7 +7,8 @@
 
    The declarations are Lexicon's (`lexicon.core/domain`), read back through
    `describe-domain`; this namespace gives them their meaning. A condition is
-   a vector of Datalog clauses (`verdict.query`).
+   written in Lexicon's condition language (`lexicon.condition`), and
+   `verdict.query` evaluates it.
 
    An INDEX is what everything here takes: `(index domain opts)`, where `opts`
    is
@@ -21,6 +22,7 @@
    triggered by `[:passes ?e attr]` fires for each entity whose `attr` the
    clock passed."
   (:require
+   [lexicon.condition :as condition]
    [lexicon.core :as lexicon]
    [malli.core :as mc]
    [verdict.query :as q]))
@@ -75,6 +77,9 @@
       :attrs attrs
       :entities (set (keys (:entities described)))
       :rules (q/compile-rules (mapcat query->rules (:queries d)))
+      ;; what each reference names, and the conditions read so far (`q/context`)
+      :refs (into {} (for [[k a] attrs :when (and (#{:ref :refs} (:kind a)) (keyword? (:to a)))] [k (:to a)]))
+      :plans (atom {})
       :queries (by-name (:queries d))
       :requirements (by-name (:requirements d))
       :actions (by-name actions)
@@ -91,7 +96,10 @@
                 :opaque (let [o (:opaque compare)] (if (map? o) o (zipmap o (repeat nil))))}
       :passes-attrs (vec (distinct (for [c consequences :let [[k _ a] (:when c)] :when (= :passes k)] a)))})))
 
-(defn ctx [ix world] {:world world :rules (:rules ix)})
+(defn ctx
+  "What a condition of the domain is asked of, in `world`."
+  [ix world]
+  (q/context world (:rules ix) (select-keys ix [:refs :plans])))
 
 (defn action-of [ix nm] (or (get-in ix [:actions nm]) (throw (ex-info (str "no action " nm) {:action nm}))))
 
@@ -719,22 +727,29 @@
                                                who)))}
              (= f t) (assoc :self? true))))))
 
-(defn- arity-problems
-  "Calls to a query with the wrong number of arguments."
-  [ix where clauses]
-  (for [c (q/clause-seq clauses)
-        :when (and (seq? c) (not ('#{not not-join or or-join and} (first c))))
-        :let [qd (get-in ix [:queries (first c)])]
-        :when (and qd (not= (count (rest c)) (count (:params qd))))]
-    {:problem :query-arity :at where :query (first c) :takes (count (:params qd)) :given (count (rest c))}))
+(defn- condition-problems
+  "What is wrong with how the conditions of `ix` are written, each `{:problem reason :clause :says}`
+   (`condition/refusals`) and `:at` the declaration it stands in. Whether a variable is bound is left
+   to the queries, whose parameters say what they are given: elsewhere that is settled when the
+   condition is asked."
+  [ix]
+  (let [{:keys [rules problems]} (:rules ix)
+        told (fn [where ps] (for [{:keys [refused clause says]} ps]
+                              {:problem refused :at where :clause clause :says says}))]
+    (concat
+     (told [:queries] problems)
+     (for [[where cs] (clause-sets ix) :when (not= :query (first where))
+           :let [read (condition/check cs {:rules rules :gaps q/gaps :given (condition/variables (condition/every-clause cs))})]
+           p (told where (:problems read))]
+       p))))
 
 (defn problems
   "What the declarations get wrong, read without running anything: words a
    condition names that do not exist, and the domain laws.
 
      :unknown-attribute      a condition reads an attribute the vocabulary lacks
-     :undefined-rule / :recursive-rule / :query-arity   a query called that is not declared,
-                             calls itself, or is given the wrong number of arguments
+     a reason of `condition/refusals`   a condition that is not one of the language, or asks what
+                             verdict does not evaluate: `:no-such-rule`, `:arity`, `:unsupported` ..
      :group-member-param     a requirement group member takes a parameter the group does not
      :edge-unenacted         a lifecycle edge no action or consequence takes
      :state-without-exit     a state that is not terminal and has no edge out
@@ -757,8 +772,7 @@
         entered (fn [a] (into (set (mapcat val (get-in ix [:lifecycles a :edges]))) (get-in ix [:lifecycles a :initial])))]
     (vec
      (concat
-      (q/rule-problems (:rules ix) (map second sets))
-      (for [[where cs] sets, p (arity-problems ix where cs)] p)
+      (condition-problems ix)
       (distinct (for [[where cs] sets, a (q/attributes cs {}) :when (not (known a))]
                   {:problem :unknown-attribute :at where :attribute a}))
       (for [r (vals (:requirements ix)) :when (:all r)

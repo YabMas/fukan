@@ -31,20 +31,23 @@
   (is (= #{6} (ids '?n '[[11 :line/qty ?q] [(inc ?q) ?n]])))
   (is (= #{2} (ids '?o '[[?o :order/id _] [(missing? ?o :order/tags)]])))
   (is (= #{:gift :rush} (ids '?t '[[(identity #{:gift :rush}) [?t ...]]])) "a collection binding")
-  (is (thrown? Exception (doall (q/q c '[[(> ?q 3)]]))) "an unbound argument is an error, never false")
   (is (= #{[10 11] [10 12] [11 12]}
          (set (map (juxt '?a '?b) (q/q c '[[?a :line/id _] [?b :line/id _] [(compare ?a ?b) ?n] [(< ?n 0)]]))))
-      "compare orders two values of one kind, so distinct entities are counted by a chain")
-  (is (= #{} (ids '?n '[[(compare 1 "a") ?n]])) "values of different kinds have no order"))
+      "compare orders two values of one kind, so distinct entities are counted by a chain"))
 
 (deftest negation-disjunction-and-rules
   (is (= #{2} (ids '?o '[[?o :order/id _] (not [?o :order/status :open])])))
   (is (= #{2} (ids '?o '[[?o :order/id _] (not-join [?o] [?l :line/order ?o] (big ?l))])))
   (is (= #{1 2} (ids '?o '[(or [?o :order/status :open] [?o :order/status :paid])])))
   (is (= #{1} (ids '?o '[(open-or-big ?o)])))
-  (is (= #{11} (ids '?l '[(big ?l)])))
-  (is (= [{:problem :recursive-rule :rule 'r}] (q/rule-problems (q/compile-rules '[[(r ?x) (r ?x)]]) [])))
-  (is (= :undefined-rule (:problem (first (q/rule-problems (q/compile-rules rules) ['[(huge ?l)]]))))))
+  (is (= #{11} (ids '?l '[(big ?l)]))))
+
+(deftest a-condition-that-is-none-is-refused
+  (let [why (fn [f] (:refused (try (doall (f)) nil (catch clojure.lang.ExceptionInfo e (ex-data e)))))]
+    (is (= :unbound (why #(q/q c '[[(> ?q 3)]]))) "an unbound argument is refused, never false")
+    (is (= :unlike (why #(q/q c '[[(compare 1 "a") ?n]]))) "values with no order between them are not compared")
+    (is (= :no-such-rule (why #(q/q c '[(huge ?l)]))))
+    (is (= :unsupported (why #(q/q (q/context world '[[(r ?x) [?x :line/order _]] [(r ?x) (r ?x)]]) '[(r ?x)]))))))
 
 (deftest read-without-running
   (is (= #{:line/qty :order/status} (q/attributes '[[?l :line/qty ?q] (not [?o :order/status :open])] {})))

@@ -51,8 +51,13 @@ newer.
 The world is `{kind {id {attribute value}}}`. An attribute holding nil is
 no fact, and one holding a collection is one fact per element. An entity
 is `[?e :<kind>/id ?id]`. A string or number in the entity position is an
-id. A predicate or function given an unbound variable is an error, never
-false. `verdict.query` is the language; `query`, `q`, `holds?`.
+id.
+
+The language is Lexicon's (`lexicon.condition`: its forms, what each means,
+and the reader that checks one). `verdict.query` is an engine for it, held to
+the shared cases, and names in `gaps` what it does not evaluate: sorts, a rule
+that calls itself, a head that counts. A condition asking for one of these is
+refused by name.
 
 ## What the declarations mean
 
@@ -191,8 +196,7 @@ the final world.
 
 **Problems.** `verdict.model/problems` reads, without running anything,
 what the declarations get wrong: a word a condition names that does not
-exist; a query undefined, recursive or given the wrong number of
-arguments; a lifecycle edge no action or consequence takes; a state that
+exist; a condition the reader refuses, for its reason; a lifecycle edge no action or consequence takes; a state that
 is not terminal and has no edge out; a requirement nothing requires; an
 obligation its actor cannot discharge; a multiplicity that is ill-formed
 or says nothing; a consequence waiting for a state never entered, or for
@@ -212,7 +216,7 @@ is introduced by its `:doc`, its condition after it as code.
 
 | namespace | |
 |---|---|
-| `verdict.query` | the Datalog subset: `q`, `query`, `holds?`, `compile-rules`, `attributes`, `rule-problems` |
+| `verdict.query` | the engine for conditions: `q`, `holds?`, `context`, `compile-rules`, `gaps`, `attributes` |
 | `verdict.model` | the domain executed: `index`, `admission`, `execute`, `owed`, `obligations-held`, `violations`, `world-diff`, `problems`, `edge-report` |
 | `verdict.generate` | steps drawn from a world: `engine`, `draw-step`, `candidates`, `fill-missing`, `mint` |
 | `verdict.check` | the harness: `spec`, `check-step`, `run-case`, `run`, `replay`, `shrink`, `signature`, `scenarios`, `coverage` |
