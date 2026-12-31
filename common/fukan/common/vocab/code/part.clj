@@ -252,10 +252,17 @@
   [(area-of ?ns ?a) (owns-resource ?a ?r)]
   [(injects-resources ?ns) (registers ?_s ?r)])
 
+(defrelation :declared-signature
+  "?sig says what ?f takes and answers: its own signature, or, where ?f supplies a surface another
+   function declares (a multimethod's method), that function's."
+  [?f ?sig]
+  [(signature ?f ?sig)]
+  [(fulfils ?f ?g) (signature ?g ?sig)])
+
 (defrelation :takes-resource
-  "The signature of the function ?f takes the resource ?r."
+  "The declared signature of the function ?f takes the resource ?r."
   [?f ?r]
-  [(is ?r :fukan.common.vocab.code.resource/Resource) (names-type ?s ?r) (signature-in ?sig ?s) (signature ?f ?sig)])
+  [(is ?r :fukan.common.vocab.code.resource/Resource) (names-type ?s ?r) (signature-in ?sig ?s) (declared-signature ?f ?sig)])
 
 (defrelation :uses-resource
   "The function ?f has the resource ?r. Open: a project may say where its code still has one without being
@@ -288,9 +295,9 @@
    (signature ?g ?sig) (child ?ns ?g) (area-of ?ns ?a) (owns-resource ?a ?r)])
 
 (defrelation :borrows-resource
-  "The signature of the function ?f takes what the resource ?r lends."
+  "The declared signature of the function ?f takes what the resource ?r lends."
   [?f ?r]
-  [(lent-type ?r ?t) [?s :val/ref ?t] (is ?s :fukan.common.typing.malli/Schema) (signature-in ?sig ?s) (signature ?f ?sig)])
+  [(lent-type ?r ?t) [?s :val/ref ?t] (is ?s :fukan.common.typing.malli/Schema) (signature-in ?sig ?s) (declared-signature ?f ?sig)])
 
 (defrelation :opens-resource
   "The function ?f opens the resource ?r through ?g, from outside the area that owns it."
