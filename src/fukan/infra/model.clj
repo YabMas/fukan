@@ -70,12 +70,14 @@
            "fukan-extraction"))
 
 (defn- files-under
-  "Every regular file under `f` (itself when it is one), sorted by path, skipping `.cache` dirs."
+  "Every regular file under `f` (itself when it is one), sorted by path, skipping the `.cache` dirs
+   below `f`. Where `f` itself sits says nothing: a tree checked out under a `.cache` is read whole."
   [^java.io.File f]
-  (->> (file-seq f)
-       (remove (fn [^java.io.File x] (some #{".cache"} (str/split (str x) #"/"))))
-       (filter #(.isFile ^java.io.File %))
-       (sort-by str)))
+  (let [root (.toPath f)]
+    (->> (file-seq f)
+         (remove (fn [^java.io.File x] (some #(= ".cache" (str %)) (.relativize root (.toPath x)))))
+         (filter #(.isFile ^java.io.File %))
+         (sort-by str))))
 
 (defn- kondo-config-dirs
   "The clj-kondo configuration directories that apply to a process working in `dir`: every

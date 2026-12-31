@@ -43,6 +43,27 @@
       (testing "the tree the key named reads as itself, not as what it was while it was extracted"
         (is (= (real [src]) (remembered real [src])))))))
 
+(deftest a-tree-under-a-cache-directory-is-read-whole
+  (testing "two trees that sit below a `.cache` and differ are two keys, and neither is the key of an
+            empty tree"
+    (let [key   (var-get #'fukan.infra.model/remembered-key)
+          cache (java.io.File. (temp-dir "fukan-home") ".cache")
+          tree  (fn [nm body]
+                  (let [d (java.io.File. cache nm)]
+                    (.mkdirs (java.io.File. d "src"))
+                    (when body (spit (str d "/src/one.clj") body))
+                    d))
+          keys  [(key (tree "a" "(ns one)\n\n(defn f [xs] (map inc xs))\n") ["src"])
+                 (key (tree "b" "(ns one)\n\n(defn f [xs] (map dec xs))\n") ["src"])
+                 (key (tree "empty" nil) ["src"])]]
+      (is (every? some? keys))
+      (is (apply distinct? keys))
+      (testing "and the same tree outside of one is the same key"
+        (let [out (temp-dir "fukan-tree")]
+          (.mkdirs (java.io.File. out "src"))
+          (spit (str out "/src/one.clj") "(ns one)\n\n(defn f [xs] (map inc xs))\n")
+          (is (= (first keys) (key out ["src"]))))))))
+
 (deftest a-tree-is-remembered-wherever-it-is-checked-out
   (testing "the same files under the same relative path, in two directories, are one key: the
             second checkout reads back what the first kept, as a change's base checked out
