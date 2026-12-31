@@ -126,6 +126,11 @@ structure substrate **is** the model (no separate model-map).
   of their bodies took fukan's own 93 laws from 0.87s to 236s. Orienting against head vars is for
   SCORING only — head vars are not treated as bound, or a predicate over them would be emitted ahead
   of what this body binds and hit the failure above.
+  ⚠ AND A HEAD VAR IS NO REASON TO OPEN A HALF THAT JOINS NOTHING: where no clause left shares a var
+  with the rows a body already has, what follows is a product, and its opening clause is paid once
+  per row. There a literal decides before a head var. Measured on brian (2026-12-31):
+  `may-have-resource`'s `(injects-resources ?ns) (registers ?_s ?r)`, read under a `not`, crossed 399
+  namespaces with all 172,506 edges, 74 s; opened on the edge's kind, 23 ms.
   ⚠ BUT NOT ACROSS A NEGATION: whatever a `not`/`not-join` reaches is evaluated over its WHOLE
   domain — the compiler turns a `not-join` into a helper rule over its join vars, and no caller
   binding reaches inside it. Measured on nido (2026-11-27): the malli dialect's multi-arity

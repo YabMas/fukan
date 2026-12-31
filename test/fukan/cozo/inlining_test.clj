@@ -209,6 +209,34 @@
       (is (< (.indexOf bound "'rel/from', e]") (.indexOf bound "'rel/kind', 'inl-holds'"))
           (str "?e bound: the clause joining it must still lead; got: " bound)))))
 
+(deftest a-half-that-joins-nothing-opens-on-its-literal
+  (testing "a body whose next half shares no var with its rows is a product, so what opens that half is
+            paid once per row. A head var the caller MAY bind is no reason to open it on a scan: read
+            under a `not`, `[(injects ?ns) (registers ?_s ?r)]` crossed 399 namespaces with every edge
+            of brian's model. 74 s, and 23 ms opened on the edge's kind. Where the half does join the
+            rows, or opens the body, the vars still decide.
+
+            Asserts the LOWERING — the answer is the same either way."
+    (let [d     (db)
+          rule  (fn [head & body]
+                  (let [lines (first (binding [cq/*attr-buckets* (cq/buckets-of d)]
+                                       (cq/compile-body [head]
+                                                        [(into [head] body) [head '[?a :val/other ?b]]]
+                                                        (cq/vocab-index) '[?a ?b])))]
+                    (first (filter #(re-find #"'registers'" %) lines))))
+          ^String apart  (rule '(may ?a ?b) '[?a :val/injects "yes"]
+                               '[?e :rel/to ?b] '[?e :rel/kind :registers] '[?e :rel/from ?s])
+          ^String joined (rule '(may ?a ?b) '[?a :val/injects "yes"]
+                               '[?e :rel/kind :registers] '[?e :rel/from ?a] '[?e :rel/to ?b])
+          ^String opens  (rule '(may ?a ?b) '[?e :rel/kind :registers] '[?e :rel/to ?b] '[?e :rel/from ?a])]
+      (is (and apart joined opens) "precondition: each union is emitted as rules")
+      (is (< (.indexOf apart "'rel/kind', 'registers'") (.indexOf apart "'rel/to', b]"))
+          (str "nothing joins the rows: the literal must lead; got: " apart))
+      (is (< (.indexOf joined "'rel/from', a]") (.indexOf joined "'rel/kind', 'registers'"))
+          (str "?a joins the rows: the clause on it must lead; got: " joined))
+      (is (re-find #":= \*t_int\[e, 'rel/(to', b|from', a)\]" opens)
+          (str "nothing has rows yet: a head var still leads; got: " opens)))))
+
 (deftest a-negation-binds-nothing-for-the-clauses-ordered-after-it
   (testing "the orderer is positional — a clause taken is a clause whose vars count as bound — and a
             negation binds nothing. Taken early it seeded `bound` with vars nobody had produced, so
