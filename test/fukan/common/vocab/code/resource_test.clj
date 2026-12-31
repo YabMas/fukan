@@ -4,6 +4,7 @@
    the resource that lends it, and a design that declares no resource asserts nothing."
   (:require [clojure.test :refer [deftest is testing]]
             [fukan.canvas.core.structure :refer [defrelation defstructure]]
+            [fukan.common.extraction.clojure.method :as clj-method]
             [fukan.common.extraction.clojure.module :as clj-module]
             [fukan.common.extraction.clojure.operation :as clj-op]
             [fukan.common.typing.malli]
@@ -123,6 +124,29 @@
 
 (clj-op/Fn ^{:name "page-step"} page-step {:calls [licence-row]})
 (clj-module/Ns ^{:name "app.web.step"} ns-page-step {:child [page-step]})
+
+;; A multimethod says what its methods are handed; a method has no signature of its own.
+(clj-op/Fn ^{:name "panel"} panel {:signature [:=> [:cat Pool :map] :any]})
+(clj-method/Method ^{:name "panel/cards"} panel-cards {:fulfils panel :calls [licence-view]})
+(clj-op/Fn ^{:name "row-part"} row-part {:signature [:=> [:cat Conn] :any]})
+(clj-method/Method ^{:name "row-part/licence"} row-part-licence {:fulfils row-part :calls [licence-row]})
+(clj-op/Fn ^{:name "plain"} plain {})
+(clj-method/Method ^{:name "plain/cards"} plain-cards {:fulfils plain :calls [licence-view licence-row]})
+(clj-module/Ns ^{:name "app.domain.book.panel"} ns-panel
+  {:child [panel panel-cards row-part row-part-licence plain plain-cards]})
+(clj-module/Ns ^{:name "app.domain.hello.panel"} ns-elsewhere {:child [panel-cards]})
+
+(deftest a-method-takes-what-its-multimethod-declares
+  (let [db (built [] #'panel #'panel-cards #'row-part #'row-part-licence #'plain #'plain-cards #'ns-panel)]
+    (testing "the resource, and a method of a multimethod that declares nothing takes nothing"
+      (is (= #{["app.domain.book.panel" "Pool" "plain/cards" "licence-view"]}
+             (found db :resource/not-handed))))
+    (testing "the loan"
+      (is (= #{["app.domain.book.panel" "Pool" "plain/cards" "licence-row"]}
+             (found db :resource/not-lent)))))
+  (testing "so it is held to what its own area may have, wherever the multimethod is"
+    (is (= #{["app.domain.hello.panel" "Pool" "panel/cards"]}
+           (found (built [] #'panel #'panel-cards #'ns-elsewhere) :resource/not-allowed)))))
 
 (deftest where-resources-are-injected-no-loan-is
   (is (= #{["app.web.step" "Pool" "page-step" "licence-row"]}

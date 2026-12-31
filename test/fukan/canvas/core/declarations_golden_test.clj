@@ -616,7 +616,10 @@
 ;; and `:body-of` (`fukan.common.vocab.interior`) and the Clojure extractor's four feeders. Terms
 ;; 536→561, none removed: each feeder's rule (`:through-hidden-fn` has two), the rule by which it
 ;; feeds its relation, and the closure pair of all eight.
-(def ^:private golden-terms {:count 568 :hash -895187027})
+;; 2026-12-31 (a method takes what its multimethod declares): terms 568→572, the four rules of
+;; `:declared-signature` (two clauses and its closure); `:takes-resource` and `:borrows-resource` read
+;; it in place of `:signature`. Laws unchanged.
+(def ^:private golden-terms {:count 572 :hash 189494601})
 ;; 2026-09-22 (later still): every authored law in the shipped vocabulary carries a stable `:key`
 ;; — Region, Band, Subsystem, Stratum, Kind and the malli dialect were reachable only by matching
 ;; their DESCRIPTION, which goes silently green when the sentence is reworded and silent altogether
