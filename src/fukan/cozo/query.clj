@@ -532,7 +532,13 @@
    against every relation in the model, per row of the join it landed in (52.9s → 1.9s).
 
    Both are TIE-breaks and deliberately no more: the var count still decides first, so an ordering
-   the var count already settled is exactly what it was."
+   the var count already settled is exactly what it was.
+
+   One place is no tie: a body that has rows, where no clause left shares a var with them. What comes
+   next is a product, so its opening clause is paid once per row, and an assumed var is too weak a bet
+   to open it on. There the literal decides first. `[(injects ?ns) (registers ?_s ?r)]`, read under a
+   `not`, opened its second half on `:rel/to ?r` because `?r` is of the head: 399 namespaces by 172,506
+   edges on brian, 74 s. Opened on its `:rel/kind` it is 23 ms."
   ([clauses bound] (order-expansion clauses bound #{}))
   ([clauses bound assumed]
    (loop [pending (vec clauses), bound bound, out []]
@@ -540,13 +546,17 @@
        out
        (let [ready? (fn [i] (every? bound (needed (pending i))))
              scored (into bound assumed)
-             score  (fn [i] (let [c (pending i), vs (condition/variables [c])]
-                              [(count (filter scored vs))
-                               (count (filter bound vs))
-                               (if (literal-datom? c) 1 0)]))
              idxs   (range (count pending))
              usable (filterv ready? idxs)
              pool   (if (seq usable) usable (vec idxs))
+             apart? (and (seq bound)
+                         (not-any? #(some bound (condition/variables [(pending %)])) pool))
+             score  (fn [i] (let [c (pending i), vs (condition/variables [c])
+                                  literal (if (literal-datom? c) 1 0)
+                                  shared  (count (filter scored vs))]
+                              (if apart?
+                                [literal shared 0]
+                                [shared (count (filter bound vs)) literal])))
              best   (reduce (fn [b i] (if (pos? (compare (score i) (score b))) i b))
                             (first pool) (rest pool))
              c      (pending best)]
